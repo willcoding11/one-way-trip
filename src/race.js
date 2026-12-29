@@ -1,7 +1,7 @@
 // Racing friends: the room screen, the other missiles, knocks between missiles, places and results.
 // Every browser flies its own missile; the others are shown where they should be right now, judged from their last report.
 import * as THREE from 'three';
-import { Net, WHY, REC, LIMIT, TIMED, RANDOM, ROUNDS, POINTS, delayOf, tubed, ranked, winners, cleanCode, cleanName, letters, tab } from './net.js';
+import { Net, WHY, REC, LIMIT, TIMED, RANDOM, ROUNDS, POINTS, LIVES, livesOf, checked, delayOf, tubed, ranked, winners, cleanCode, cleanName, letters, tab } from './net.js';
 import { LEVELS, ARENAS, isArena, levelOf, styleScrap } from './data.js';
 import { Missile, EMOTES, groundSpot } from './missile.js';
 import { lane } from './lanes.js';
@@ -90,6 +90,11 @@ export class Race {
   ghost(slot) { return this.on ? this.ghosts.get(slot) : null; }
   // seconds between the start of the race and the own launch, and the own clock: it starts at the own launch
   get delay() { return delayOf(this.net.R, this.net.self?.slot); }
+  // limited lives: missiles lost in this round, also before a reload of the page, and whether that was the last one
+  get lost() { return this.base.lost + (this.c.sim?.crashes || 0); }
+  get spent() { const n = this.on && !this.watching && livesOf(this.net.R); return !!n && this.lost >= n; }
+  crashed() { const R = this.net.R, n = this.on && livesOf(R); if (n) this.net.tell({ k: 'lost', race: this.race, n: Math.min(n, this.lost), far: Math.round(this.far) }); return this.spent; }
+  alive(m) { const g = this.ghosts.get(m.slot); return !!g && g.state < 3 && !(m.out && performance.now() - g.outT > 1200); } // still worth watching
   get arena() { return this.on && isArena(this.net.R?.level); }
   get timed() { return this.arena && this.net.R.timed; }
   // the clock on screen
@@ -105,24 +110,27 @@ export class Race {
     else if (this.on && this.race === R.race) {
       if (phase === 'load' && this.loaded && !me.ready) this.net.tell({ k: 'ready', race: R.race });
       if (phase === 'race' && this.fin && me.racing && !R.fins.some(f => f.pid === me.pid)) this.net.tell({ k: 'fin', race: R.race, ...this.fin });
+      if (phase === 'race' && this.loaded && !this.fin && me.racing && !this.watching && livesOf(R) && Math.min(R.lives, this.lost) > me.lost) this.crashed();
       if (phase === 'race' && !me.racing && !this.watching && this.loaded) this.watch();
     }
     if (this.on && this.race !== R.race) { this.stop(); this.show(); }
-    if (this.on && (phase === 'done' || phase === 'lobby') && !this.closing) { this.closing = true; const race = this.race; setTimeout(() => { if (this.on && this.race === race) { this.stop(); this.show(); } }, this.c.sim?.state === 'done' ? Math.max(3500, this.c.blast.left * 1000 + 200) : 1300); }
+    if (this.on && (phase === 'done' || phase === 'lobby') && !this.closing) { this.closing = true; const race = this.race; setTimeout(() => { if (this.on && this.race === race) { this.stop(); this.show(); } }, this.c.sim?.state === 'done' ? Math.max(3500, this.c.blast.left * 1000 + 200) : this.spent ? 1900 : 1300); }
     if (this.on) this.cast(); else if (['room', 'tally'].includes(this.c.screen) && this.c.screen !== this.page) return this.show();
     if (R.then && this.wanted !== R.then) { this.wanted = R.then; clearTimeout(this.fetchT); this.fetchT = setTimeout(() => this.c.prefetch(R.then), phase === 'done' ? 0 : 1500); } this.fill();
   }
   async enter(watch) {
-    const R = this.net.R, race = this.race = R.race, me = this.net.self; this.on = true; this.watching = watch; this.loaded = this.closing = false; this.fin = null; this.safe = SAFE_START; this.last = 'ready'; this.waits = true; this.sentT = 0; this.shotT = -9; this.count = 9; this.follow1 = this.yaw = null; this.tilt = 0; this.look = V(); this.emo = null; this.seq = 0; this.places = []; this.landT = 0; this.dismiss(); this.label(isArena(R.level) ? 'Restart' : 'Checkpoint'); this.base = { combo: me.combo, total: me.total }; this.top = 0; this.buzz = false;
+    const R = this.net.R, race = this.race = R.race, me = this.net.self; this.on = true; this.watching = watch; this.loaded = this.closing = false; this.fin = null; this.safe = SAFE_START; this.last = 'ready'; this.waits = true; this.sentT = 0; this.shotT = -9; this.count = 9; this.follow1 = this.yaw = null; this.tilt = 0; this.look = V(); this.emo = null; this.seq = 0; this.places = []; this.landT = 0; this.dismiss(); this.label(isArena(R.level) ? 'Restart' : checked(R) ? 'Checkpoint' : 'Start'); this.base = { combo: me.combo, total: me.total, lost: me.lost }; this.far = me.far; this.top = 0; this.buzz = false;
     document.body.classList.toggle('race', true); document.body.classList.toggle('timed', this.timed); document.body.classList.toggle('watch', watch);
     try { await this.c.load(R.level, l => ({ ...l.meta, start: lane(l.world, l.meta, this.place(me.slot)) })); } catch (e) { if (e.message !== 'stale' && this.on && this.race === race) { this.leave(); this.err = 'Could not load that route.'; this.c.menu('room'); this.fill(); } return; }
-    if (!this.on || this.race !== race) return; this.loaded = true; this.safe = Math.max(SAFE_START + this.delay, this.T + SAFE_START); this.cast(); if (watch || this.net.R.fins.some(f => f.pid === this.net.pid)) this.watch(); else this.net.tell({ k: 'ready', race });
+    if (!this.on || this.race !== race) return; this.loaded = true; this.c.sim.checks = checked(R); this.safe = Math.max(SAFE_START + this.delay, this.T + SAFE_START); this.cast(); if (watch || this.net.self.out || this.net.R.fins.some(f => f.pid === this.net.pid)) this.watch(); else this.net.tell({ k: 'ready', race });
   }
   // one missile for every other racer
   cast() {
     if (!this.loaded || !this.net.R) return; const want = this.net.R.members.filter(m => m.racing && m.pid !== this.net.pid), L = this.c.level;
     for (const [s, g] of this.ghosts) if (!want.some(m => m.slot === s && m.pid === g.pid)) { if (g.shown) this.c.fx.puff(g.pos, 14, 6, 1.6); g.gone(); this.ghosts.delete(s); }
+    for (const m of want) if (m.out && this.ghosts.has(m.slot)) this.ghosts.get(m.slot).outT ??= performance.now();
     for (const m of want) if (!this.ghosts.has(m.slot)) { const g = new Ghost(this.c, m); g.place(lane(L.world, L.meta, this.place(m.slot))); g.inTube = tubed(this.net.R); g.shot = first => { if (first || this.guns.get(this.place(m.slot))?.home.distanceTo(g.p) < 8) { this.fire(m.slot); this.c.far('launch', g.pos, g.inTube ? 0.4 : 0.22); } }; this.ghosts.set(m.slot, g); this.arm(); this.guns.get(this.place(m.slot))?.pose(g.pos, g.dir); g.p.copy(g.pos); g.prev.copy(g.pos); g.nose.copy(g.dir); g.ahead.copy(g.dir); }
+    for (const m of want) if (m.out) this.ghosts.get(m.slot).outT ??= -1e9; // was out before this browser came in
     this.arm();
   }
   // where a player starts: everybody at an own place, or all in the first one
@@ -136,7 +144,7 @@ export class Race {
   fire(slot) { const g = this.guns.get(this.place(slot)); if (!g) return; g.fire(); g.pose(t1, t2); this.c.fx.muzzle(g.muzzle(t1), t2); }
   dismiss() { for (const g of this.ghosts.values()) g.gone(); this.ghosts.clear(); for (const g of this.guns.values()) if (g !== this.c.launcher) g.gone(); this.guns.clear(); }
   label(s) { for (const e of [$('cRestart'), document.querySelector('#pause [data-go=restart]')]) { e.textContent = s; e.setAttribute('aria-label', s); } }
-  stop() { this.on = this.watching = false; this.dismiss(); this.label('Restart'); document.body.classList.remove('race', 'watch', 'timed'); if (this.c.sim) { this.c.sim.state = 'watch'; this.c.missile.stop(); } }
+  stop() { this.on = this.watching = false; this.dismiss(); this.label('Restart'); this.c.msg(''); document.body.classList.remove('race', 'watch', 'timed'); if (this.c.sim) { this.c.sim.checks = true; this.c.sim.state = 'watch'; this.c.missile.stop(); } }
   // the scoreboard after a round, otherwise the room
   get page() { return this.net.R?.phase === 'done' ? 'tally' : 'room'; }
   show() { this.c.input.clear(); if (this.page === 'room') this.c.blast.quiet(); /* the wreck behind the lobby burns on unheard */ this.opened = performance.now(); this.fill(); this.c.show(this.page); if (this.page === 'tally') this.tally(); document.activeElement?.blur?.(); }
@@ -164,6 +172,7 @@ export class Race {
     const s = this.c.sim, T = this.T, now = performance.now() / 1000, cam = this.c.gfx.cam;
     if (s.state === 'ready') { const c = Math.ceil(-T), R = this.net.R, k = tubed(R) && R.order.length > 1 ? R.order.indexOf(this.net.self?.slot) + 1 : 0; this.c.msg(c > 20 ? 'WAITING FOR THE OTHERS' : c > 3 ? k ? `YOU GO ${k}${['TH', 'ST', 'ND', 'RD'][k] || 'TH'}` : 'GET READY' : c > 0 ? String(c) : '', 0.2); if (c < this.count) { if (c <= 3) this.c.snd.play('click', 0.35, c === 1 ? 0.8 : 0.7); this.count = c; } }
     if (s.state === 'fly' && (this.last === 'dead' || this.last === 'done')) { this.waits = true; this.safe = Math.max(this.safe, T + SAFE_BACK); } this.last = s.state; for (const g of this.guns.values()) if (g !== this.c.launcher) g.update(dt);
+    if (s.state === 'fly') this.far = Math.max(this.far, s.progS);
     if (s.state === 'fly' && this.waits) { if (s.landed) this.safe = Math.max(this.safe, T + SAFE_BACK); else this.waits = false; } // nobody is knocked off its start or respawn place before it took off
     if (this.timed && !this.buzz && T >= TIMED) { this.buzz = true; if (s.state === 'fly') { s.flush(); s.tricks.bank(); } this.note('Time is up'); } // what is under way still counts
     const lt = this.landT; this.landT = s.state === 'fly' && s.landed && T > 4 ? lt + dt : 0; if (lt < 1.2 && this.landT >= 1.2) this.note(this.c.input.touch ? 'Thrust to take off again' : 'Space to take off again');
@@ -206,16 +215,18 @@ export class Race {
   // a start place of the freestyle map, everybody beside the others
   at(s) { const L = this.c.level; this.grace(); return { ...lane(L.world, { ...L.meta, start: s }, this.place(this.net.self.slot)), name: s.name }; }
   grace() { this.waits = true; this.safe = Math.max(this.safe, this.T + SAFE_BACK); }
-  // back to the last checkpoint, the clock keeps running
+  // back to the last checkpoint or the start, the clock keeps running. Costs a missile like any crash
   reset() { if (this.c.screen === 'pause') this.c.resume(); if (this.arena) { if (this.c.sim && !['ready', 'watch'].includes(this.c.sim.state)) { this.grace(); this.c.free.again(); } return; } if (this.c.sim?.state === 'fly') this.c.sim.crash('reset'); }
 
   // ---- watching
+  // out of missiles. When that ended the round the wreck stays in view
+  retire() { if (!this.closing) { this.c.msg(''); this.watch(); } }
   watch() { const s = this.c.sim; if (!this.on || !s) return; s.state = 'watch'; s.vel.set(0, 0, 0); this.watching = true; this.c.missile.stop(); this.c.input.clear(); this.c.input.active = false; document.body.classList.add('watch'); }
-  next(d) { const l = this.order().filter(m => this.ghosts.get(m.slot)?.state < 3).map(m => m.slot); this.yaw = null; if (l.length) this.follow1 = l[(l.indexOf(this.follow1) + d + l.length) % l.length]; }
+  next(d) { const l = this.order().filter(m => this.alive(m)).map(m => m.slot); this.yaw = null; if (l.length) this.follow1 = l[(l.indexOf(this.follow1) + d + l.length) % l.length]; }
   key(c) { if (!this.watching || !this.on) return false; if (['ArrowRight', 'ArrowDown', 'Space', 'KeyD'].includes(c)) this.next(1); else if (['ArrowLeft', 'ArrowUp', 'KeyA'].includes(c)) this.next(-1); else return false; return true; }
   // camera behind another missile, or around the tank when nobody is left
   follow(dt) {
-    const c = this.c.gfx.cam, s = this.c.sim, W = this.c.level.world; if (!this.on) s.time += dt; let g = this.ghosts.get(this.follow1); if (!g || g.state === 3) { this.follow1 = this.order().map(m => m.slot).find(x => this.ghosts.get(x)?.state < 3) ?? null; g = this.ghosts.get(this.follow1); }
+    const c = this.c.gfx.cam, s = this.c.sim, W = this.c.level.world; if (!this.on) s.time += dt; let g = this.ghosts.get(this.follow1); const f = this.net.R?.members.find(m => m.slot === this.follow1); if (!g || !f || !this.alive(f)) { this.follow1 = this.order().find(m => this.alive(m))?.slot ?? null; g = this.ghosts.get(this.follow1); }
     if (g && this.on) { s.doors.from(g.prog); // the doors as that player sees them
       // turns with the flight, but slowly enough to follow when it reverses
       const v = g.v, sp = v.length(), hs = Math.hypot(v.x, v.z); this.yaw ??= hs > 3 ? Math.atan2(-v.x, -v.z) : Math.hypot(g.dir.x, g.dir.z) > 0.1 ? Math.atan2(-g.dir.x, -g.dir.z) : this.c.level.meta.start.yaw; if (hs > 4 && !g.landed) { const e = Math.atan2(-v.x, -v.z) - this.yaw; this.yaw += clamp(Math.atan2(Math.sin(e), Math.cos(e)) * 2.6 * Math.min(1, hs / 20), -2.4, 2.4) * dt; }
@@ -228,7 +239,7 @@ export class Race {
 
   // ---- display
   // racers, first to last
-  order() { const R = this.net.R; if (!R) return []; if (this.arena) { const k = R.timed ? 'total' : 'combo'; return R.members.filter(m => m.racing).sort((a, b) => b[k] - a[k] || a.n - b.n); } const T = this.c.sim?.state === 'fly' ? this.c.sim.time : this.T, pr = m => m.pid === this.net.pid ? this.c.sim?.progS || 0 : this.ghosts.get(m.slot)?.along(T) || 0, fin = m => { const i = R.fins.findIndex(f => f.pid === m.pid); return i < 0 ? 99 : i; }; const old = m => { const i = this.places?.indexOf(m.pid) ?? -1; return i < 0 ? 99 : i; };
+  order() { const R = this.net.R; if (!R) return []; if (this.arena) { const k = R.timed ? 'total' : 'combo'; return R.members.filter(m => m.racing).sort((a, b) => b[k] - a[k] || a.n - b.n); } const T = this.c.sim?.state === 'fly' ? this.c.sim.time : this.T, pr = m => m.out ? m.far : m.pid === this.net.pid ? this.c.sim?.progS || 0 : this.ghosts.get(m.slot)?.along(T) || 0, fin = m => { const i = R.fins.findIndex(f => f.pid === m.pid); return i < 0 ? 99 : i; }; const old = m => { const i = this.places?.indexOf(m.pid) ?? -1; return i < 0 ? 99 : i; };
     // from the places before: a pass counts from 2.5 m on, or two missiles side by side would swap all the time
     const l = R.members.filter(m => m.racing).sort((a, b) => fin(a) - fin(b) || old(a) - old(b)); for (let k = 1; k < l.length; k++) for (let i = 1; i < l.length; i++) if (fin(l[i - 1]) === 99 && pr(l[i]) > pr(l[i - 1]) + 2.5) [l[i - 1], l[i]] = [l[i], l[i - 1]];
     this.places = l.map(m => m.pid); return l;
@@ -236,12 +247,14 @@ export class Race {
   tags() { const c = this.c.gfx.cam; c.updateMatrixWorld(); for (const g of this.ghosts.values()) g.name(c, innerWidth, innerHeight, this.watching && g.slot === this.follow1, this.T < 1.5 ? g.slot % 3 : 0); } // side by side at the start: the names on different lines
   board() {
     if (!this.on || !this.loaded || !this.net.R) return; const R = this.net.R, o = this.order(), i = o.findIndex(m => m.pid === this.net.pid), box = $('rank'), A = this.arena, small = innerWidth < 700 || innerHeight < 500, rows = small && o.length > 4 ? o.slice(clamp(i - 1, 0, o.length - 4), clamp(i - 1, 0, o.length - 4) + 4) : o; if (R.phase === 'load') { box.textContent = ''; return; }
-    box.textContent = ''; if (i >= 0 && !A) { const p = el('div', 'place', String(i + 1)); p.append(el('small', '', `/${o.length}`)); box.append(p); }
-    for (const m of rows) { const f = R.fins.find(x => x.pid === m.pid), g = this.ghosts.get(m.slot), r = el('div', m.pid === this.net.pid ? 'me' : m.away || g && this.T > 1 && !g.shown && g.state < 2 ? 'off' : ''), c = el('i'); c.style.background = COLORS[m.slot]; r.append(el('b', '', String(o.indexOf(m) + 1)), c, el('span', '', m.name)); if (f) r.append(el('em', '', this.c.fmt(f.t))); if (A && m[R.timed ? 'total' : 'combo']) r.append(el('em', '', this.c.num(m[R.timed ? 'total' : 'combo']))); box.append(r); }
+    box.textContent = ''; if (i >= 0 && !A) { const p = el('div', 'place', String(i + 1)); p.append(el('small', '', `/${o.length}`)); if (livesOf(R) && !this.watching) p.append(this.stock(R.lives - this.lost)); box.append(p); }
+    for (const m of rows) { const f = R.fins.find(x => x.pid === m.pid), g = this.ghosts.get(m.slot), r = el('div', m.out ? 'off' : m.pid === this.net.pid ? 'me' : m.away || g && this.T > 1 && !g.shown && g.state < 2 ? 'off' : ''), c = el('i'); c.style.background = COLORS[m.slot]; r.append(el('b', '', String(o.indexOf(m) + 1)), c, el('span', '', m.name)); if (f) r.append(el('em', '', this.c.fmt(f.t))); else if (m.out) r.append(el('em', '', 'out')); if (A && m[R.timed ? 'total' : 'combo']) r.append(el('em', '', this.c.num(m[R.timed ? 'total' : 'combo']))); box.append(r); }
     const end = (R.over || R.t0 + LIMIT) - this.net.now(); if (R.phase === 'race' && end < 41 && !A) box.append(el('div', 'left', `Ends in ${Math.max(0, Math.ceil(end))}`));
     if (this.watching) $('specName').textContent = this.ghosts.has(this.follow1) ? `Watching ${R.members.find(m => m.slot === this.follow1)?.name || ''}` : 'Waiting for the results';
   }
-  hint(touch) { return this.watching ? '' : '<span>The tube fires by itself</span><br>' + (touch ? '<span>Left thumb turns the nose</span><span><b>Go</b> burns: tap it</span>' : '<span><b>Space</b> burns: tap it</span><span><b>Arrows</b> turn the nose</span><span><b>R</b> ' + (this.arena ? 'the same again' : 'back to the last checkpoint') + '</span>'); }
+  // one small missile for each that is left, the one in flight included
+  stock(n) { const e = this.lives ||= el('p', 'lives'), id = this.c.D.skin; if (e.dataset.of !== id + n) { e.dataset.of = id + n; e.textContent = ''; for (let i = 0; i < n; i++) e.append(this.c.icon(id)); } return e; }
+  hint(touch) { return this.watching ? '' : '<span>The tube fires by itself</span><br>' + (touch ? '<span>Left thumb turns the nose</span><span><b>Go</b> burns: tap it</span>' : '<span><b>Space</b> burns: tap it</span><span><b>Arrows</b> turn the nose</span><span><b>R</b> ' + (this.arena ? 'the same again' : checked(this.net.R) ? 'back to the last checkpoint' : 'back to the start') + '</span>'); }
 
   // ---- room screen
   wire() {
@@ -252,6 +265,8 @@ export class Race {
     const S = $('oPick'); for (const [v, n] of [[RANDOM, 'Random'], ...LEVELS.map((l, i) => [l.id, `${i + 1}. ${l.name}`]), ...ARENAS.map(l => [l.id, `Freestyle: ${l.name}`])]) { const o = el('option', '', n); o.value = v; S.append(o); } S.onchange = () => { const v = S.value; edit(R => { R.queue[R.look] = v; })(); S.blur(); };
     $('oLess').onclick = edit(R => { if (R.queue.length > 1) R.queue.pop(); }); $('oMore').onclick = edit(R => { if (R.queue.length < ROUNDS) { R.queue.push(RANDOM); R.look = R.queue.length - 1; } });
     $('oMix').onclick = edit(R => { R.queue.fill(RANDOM); }); $('oSame').onclick = edit(R => { R.queue.fill(R.queue[0]); }); $('oTube').onclick = edit(R => { if (isArena(R.queue[R.look])) R.timed = !R.timed; else R.tube = !R.tube; });
+    $('oChecks').onclick = edit(R => { R.checks = !R.checks; });
+    const H = $('oLives'); for (let i = 1; i <= LIVES + 1; i++) { const o = el('option', '', i > LIVES ? 'Infinite lives' : i > 1 ? `${i} lives` : '1 life'); o.value = i % (LIVES + 1); H.append(o); } H.onchange = () => { const v = +H.value; edit(R => { R.lives = v; })(); H.blur(); };
     $('oShop').onclick = go(() => this.c.openShop(() => this.show())); $('oReady').onclick = go(() => this.net.tell({ k: 'up', up: !this.net.self?.up })); $('oScene').onclick = () => this.cheer();
     addEventListener('keydown', e => { if (this.c.screen === 'room' && this.net.R && !e.repeat && !e.ctrlKey && !e.metaKey && /^(Digit[1-4]|KeyE)$/.test(e.code)) this.cheer(e.code === 'KeyE' ? undefined : +e.code[5] - 1); });
     $('oStart').onclick = go(() => { if (performance.now() - this.opened < 700) return; this.c.full(); this.net.start(); }); const next = quit => go(() => { if (performance.now() - this.opened > 700) this.net.skip(quit); }); $('tNext').onclick = next(false); $('tQuit').onclick = next(true); $('tLeave').onclick = () => this.c.go('home');
@@ -285,7 +300,7 @@ export class Race {
     const slot = R.queue[R.look], lv = levelOf(slot), Q = $('oQueue'), can = host && !running; this.paint($('oView'), slot); $('oRound').textContent = `Round ${R.look + 1}`; $('oLevel').textContent = lv?.name || 'Random'; $('oVia').textContent = lv?.via || 'Drawn when the round begins'; const S = $('oPick'); S.value = slot; S.hidden = !can; $('oPrev').hidden = $('oFwd').hidden = !can;
     while (Q.children.length > R.queue.length) Q.lastChild.remove(); while (Q.children.length < R.queue.length) { const b = el('button'), i = Q.children.length; b.append(el('b', '', String(i + 1))); b.onclick = () => { if (!this.net.isHost || this.net.R.phase !== 'lobby') return; this.c.snd.play('click', 0.28); this.net.edit(x => { x.look = i; }); }; Q.append(b); }
     R.queue.forEach((x, i) => { const b = Q.children[i]; b.className = i === R.look ? 'on' : ''; b.disabled = !can; b.setAttribute('aria-label', `Round ${i + 1}: ${levelOf(x)?.name || 'Random'}`); this.paint(b, x); });
-    $('oRounds').textContent = `${R.queue.length} ${R.queue.length > 1 ? 'rounds' : 'round'}`; $('oTube').textContent = isArena(slot) ? R.timed ? '3 minutes' : 'Free play' : R.tube ? 'Same tube' : 'Own cannons'; for (const i of ['oLess', 'oMore', 'oMix', 'oSame', 'oTube']) $(i).disabled = !can; $('oLess').disabled ||= R.queue.length < 2; $('oMore').disabled ||= R.queue.length >= ROUNDS;
+    $('oRounds').textContent = `${R.queue.length} ${R.queue.length > 1 ? 'rounds' : 'round'}`; $('oTube').textContent = isArena(slot) ? R.timed ? '3 minutes' : 'Free play' : R.tube ? 'Same tube' : 'Own cannons'; $('oLives').value = R.lives; $('oLivesT').textContent = $('oLives').selectedOptions[0].textContent; $('oChecks').textContent = `Checkpoints ${R.checks ? 'on' : 'off'}`; for (const i of ['oLess', 'oMore', 'oMix', 'oSame', 'oTube', 'oLives', 'oChecks']) $(i).disabled = !can; if (isArena(slot)) $('oLives').disabled = $('oChecks').disabled = true; $('oLess').disabled ||= R.queue.length < 2; $('oMore').disabled ||= R.queue.length >= ROUNDS;
     $('oStart').hidden = !can; $('oReady').hidden = host || running; $('oReady').textContent = me.up ? 'Not ready' : 'Ready'; $('oReady').classList.toggle('solid', !me.up); this.lobby.sync(R, me.pid, [[`ROUND ${R.look + 1}`, (lv?.name || 'Random').toUpperCase()], ['RETURN', 'NEVER']]); $('oWatch').hidden = R.phase !== 'race' && R.phase !== 'load';
     const h = R.members.find(m => m.pid === R.host)?.name || ''; $('oWait').textContent = running ? `Round ${R.round} of ${R.queue.length} is on. You are in the next one.` : host ? (R.members.length < 2 ? 'Send friends the link or the code.' : up < others.length ? `${up} of ${others.length} ready` : 'All aboard') : me.up ? 'Tap the platform for an emote.' : `${h} sets up the match.`; if (this.c.screen === 'tally') { this.tally(); this.foot(); }
   }
@@ -300,10 +315,10 @@ export class Race {
   tally() {
     const R = this.net.R; if (this.told === `${R.code}${R.race}`) return; this.told = `${R.code}${R.race}`; clearTimeout(this.tallyT); const last = R.round >= R.queue.length, all = POINTS[0] * R.queue.length, box = $('tRows'), M = R.members.map(m => ({ ...m, was: m.pts - m.gain, f: R.fins.find(f => f.pid === m.pid) })), N = M.length;
     box.textContent = ''; box.style.setProperty('--n', N); $('tally').classList.remove('final'); $('tTitle').textContent = last ? 'Last round' : `Round ${R.round} of ${R.queue.length}`; $('tMap').textContent = levelOf(R.level).name; this.foot();
-    const put = l => l.forEach((m, i) => { m.row.style.setProperty('--y', i); m.no.textContent = i + 1; }), snd = this.c.snd, mine = this.told, steps = [];
+    const put = l => l.forEach((m, i) => { m.row.style.setProperty('--y', i); m.no.textContent = i + 1; }), snd = this.c.snd, mine = this.told, steps = [], L = this.c.level, len = livesOf(R) && L?.id === R.level && L.meta.route.at(-1).s, got = m => len ? `${Math.min(99, Math.floor(m.far / len * 100))}%` : '';
     for (const m of M) {
-      m.row = el('div', 'tr' + (m.pid === this.net.pid ? ' me' : '')); m.row.style.setProperty('--c', COLORS[m.slot]); m.no = el('b'); const k = el('i', 'rk'); k.append(this.c.icon(m.skin)); m.bar = el('i', 'bar'); m.bar.append(el('u')); m.sum = el('strong', '', String(m.was)); m.plus = el('em', 'plus', m.gain ? `+${m.gain}` : '');
-      const late = !m.ran; m.row.append(m.no, k, el('span', '', m.name), m.bar, el('small', '', m.f ? this.c.fmt(m.f.t) : m.ran && isArena(R.level) ? R.timed ? `${this.c.num(m.total)} points` : `best combo ${this.c.num(m.combo)}` : late ? 'joins next round' : 'not home'), m.plus, m.sum); m.bar.style.setProperty('--w', m.was / all); box.append(m.row);
+      m.row = el('div', 'tr' + (m.pid === this.net.pid ? ' me' : '') + (m.out ? ' out' : '')); m.row.style.setProperty('--c', COLORS[m.slot]); m.no = el('b'); const k = el('i', 'rk'); k.append(this.c.icon(m.skin)); m.bar = el('i', 'bar'); m.bar.append(el('u')); m.sum = el('strong', '', String(m.was)); m.plus = el('em', 'plus', m.gain ? `+${m.gain}` : '');
+      const late = !m.ran; m.row.append(m.no, k, el('span', '', m.name), m.bar, el('small', '', m.f ? this.c.fmt(m.f.t) : m.ran && isArena(R.level) ? R.timed ? `${this.c.num(m.total)} points` : `best combo ${this.c.num(m.combo)}` : late ? 'joins next round' : m.out ? `out ${got(m)}` : got(m) || 'not home'), m.plus, m.sum); m.bar.style.setProperty('--w', m.was / all); box.append(m.row);
     }
     put([...M].sort((a, b) => b.was - a.was || a.slot - b.slot)); const at = (t, f) => steps.push([t, f]); let t = 0.7, k = 0;
     for (const m of [...M].filter(x => x.gain).sort((a, b) => a.gain - b.gain)) { const rate = 0.7 + k++ * 0.07; at(t, () => { m.row.classList.add('hop'); m.bar.style.setProperty('--w', m.pts / all); snd.play('click', 0.4, rate); count(m.sum, m.was, m.pts); }); t += 0.34; }

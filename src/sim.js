@@ -25,7 +25,7 @@ export class Sim {
   constructor(world, meta) {
     this.world = world; this.meta = meta; this.route = meta.route; this.tune = T; this.views = VIEWS[meta.id] || []; this.doors = new Doors(meta, world);
     this.pos = V(); this.vel = V(); this.nose = V(); this.side = V(); this.spot = V(); this.ev = []; // side: the axis up/down turns about
-    this.target = new Vector3(...meta.target.p); this.tricks = new Tricks(this); this.free = meta.arena ? new Free(this) : null; // free: an open map without a route
+    this.target = new Vector3(...meta.target.p); this.tricks = new Tricks(this); this.free = meta.arena ? new Free(this) : null; this.checks = true; /* false: no checkpoints, every crash goes back to the start */ // free: an open map without a route
     this.lava = !!(meta.theme?.lava || THEMES[meta.theme]?.lava); // looks like water in the level file, carries nobody
     this.reset();
   }
@@ -187,7 +187,7 @@ export class Sim {
     if (!moving && n.y > 0.7 && mat !== 5 && !this.thrusting && upright && vn < T.land && slide < T.slide) {
       const h = this.world.ray(_a.copy(this.pos).addScaledVector(UP, 0.5), DOWN, 6);
       if (h) {
-        v.set(0, 0, 0); this.landed = true; this.pos.y = h.point.y + T.stand; if (!this.inWay(this.pos)) { if (this.free) this.free.landed(this.spot, this.spotYaw, this.barrel); this.spot.copy(this.pos); this.spotYaw = this.doors.list.length ? this.wayYaw() : this.view; this.spotProg = this.prog; this.barrel = false; } this.emit('land', { hard: vn, mat });
+        v.set(0, 0, 0); this.landed = true; this.pos.y = h.point.y + T.stand; if (this.checks && !this.inWay(this.pos)) { if (this.free) this.free.landed(this.spot, this.spotYaw, this.barrel); this.spot.copy(this.pos); this.spotYaw = this.doors.list.length ? this.wayYaw() : this.view; this.spotProg = this.prog; this.barrel = false; } this.emit('land', { hard: vn, mat });
         if (this.fall > 26 && (this.free ? this.time > this.lateS + 2 : this.progS > this.lateS + 40)) { this.tricks.pay('LATE BURN', 60 + (this.fall - 26) * 6); this.lateS = this.free ? this.time : this.progS; } this.fall = 0; if (this.free) this.tricks.bank(); return;
       }
     }
@@ -205,7 +205,7 @@ export class Sim {
     if (this.doors.step(p)) this.emit('door'); const D = this.doors, near = nearest(this.route, p.x, p.y, p.z, clamp(this.prog, D.lo, D.hi - 1), 45, D.lo, D.hi); this.prog = near.i;
     this.progS = this.route[this.prog].s;
     const cps = this.meta.checkpoints;
-    while (near.d < 45 && this.cp < cps.length - 1 && this.progS > cps[this.cp + 1]) {
+    while (this.checks && near.d < 45 && this.cp < cps.length - 1 && this.progS > cps[this.cp + 1]) {
       this.cp++; const s = at(this.route, cps[this.cp]), g = this.world.ray(_a.set(...s.p), DOWN, 120);
       if (g && g.mat !== 5) { this.spot.copy(g.point).y += T.stand; this.spotYaw = Math.atan2(-s.d[0], -s.d[2]); this.spotProg = s.i; this.barrel = false; } this.emit('checkpoint', { i: this.cp });
     }
