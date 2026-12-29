@@ -238,7 +238,7 @@ def('clockwork', {
   valley: [[0, 7, 130, 40], [0, 7, -262, 44], [152, 7, -262, 44], [390, 7, -262, 40]], checkpoints: [0, 195, 400]
 }, L => {
   L.terrain = valley({ wall: 46, run: 30, rough: 2.4, hills: 20, seed: 141 }); for (const [x, z, r] of WHEELS) L.carve(p => Math.max(Math.hypot(p[0] - x, p[2] - z) - r - 5, 8 - p[1]), [[x - r - 14, 0, z - r - 14], [x + r + 14, 140, z + r + 14]], 2, 0);
-  for (const [a, b] of [[[-14, 8, -20], [14, 90, -90]], [[-14, 8, -145], [14, 90, -240]], [[-20, 8, -145], [20, 90, -178]], [[30, 8, -276], [125, 90, -248]], [[28, 8, -282], [62, 90, -242]], [[180, 8, -282], [262, 90, -242]]]) box(L, a, b, 0);
+  for (const [a, b] of [[[-14, 8, -20], [14, 90, -90]], [[-14, 8, -145], [14, 90, -240]], [[-24, 8, -145], [24, 90, -178]], [[30, 8, -276], [125, 90, -248]], [[28, 8, -287], [62, 90, -237]], [[180, 8, -287], [262, 90, -237]]]) box(L, a, b, 0);
   for (const [x, z, r, , , w, n] of WHEELS) L.movers.push({ type: 'spin', flat: true, c: [x, 26, z], arms: n, speed: w, phase: 0.4, r0: 7, size: [r - 8.4, 1.8, 35], yaw: 0, mat: 9, trim: 7 });
   L.after = () => {
     const gear = (x, y, z, yaw, r, teeth = 10, mat = 1) => {
@@ -247,14 +247,14 @@ def('clockwork', {
     };
     for (const [x, z, r, a, b] of WHEELS) { // drum of plates with two openings, hub in the middle
       const N = 32, off = (t, q) => Math.abs(Math.atan2(Math.sin(t - q), Math.cos(t - q)));
-      for (let i = 0; i < N; i++) { const t = (i + 0.5) / N * 6.28319; if (off(t, a) < 0.33 || off(t, b) < 0.48) continue; const X = x + Math.cos(t) * (r + 1.6), Z = z + Math.sin(t) * (r + 1.6), yaw = Math.atan2(Math.cos(t), Math.sin(t)); L.box([X, 27, Z], [7.2, 42, 3], yaw, i % 2 ? 1 : 6); L.box([X, 46.5, Z], [7.6, 2.4, 4], yaw, 3); L.box([X - Math.cos(t) * 1.7, 34, Z - Math.sin(t) * 1.7], [1, 5, 0.5], yaw, 11); }
-      for (const q of [a, b]) for (const s of [-1, 1]) { const t = q + s * (q === b ? 0.5 : 0.335); L.box([x + Math.cos(t) * (r + 1.4), 27, z + Math.sin(t) * (r + 1.4)], [2.2, 43, 5.4], Math.atan2(Math.cos(q), Math.sin(q)), 7); }
+      for (let i = 0; i < N; i++) { const t = (i + 0.5) / N * 6.28319; if (off(t, a) < 0.33 || off(t, b) < 0.6) continue; const X = x + Math.cos(t) * (r + 1.6), Z = z + Math.sin(t) * (r + 1.6), yaw = Math.atan2(Math.cos(t), Math.sin(t)); L.box([X, 27, Z], [7.2, 42, 3], yaw, i % 2 ? 1 : 6); L.box([X, 46.5, Z], [7.6, 2.4, 4], yaw, 3); L.box([X - Math.cos(t) * 1.7, 34, Z - Math.sin(t) * 1.7], [1, 5, 0.5], yaw, 11); }
+      for (const q of [a, b]) for (const s of [-1, 1]) { const t = q + s * (q === b ? 0.62 : 0.335); L.box([x + Math.cos(t) * (r + 1.4), 27, z + Math.sin(t) * (r + 1.4)], [2.2, 43, 5.4], Math.atan2(Math.cos(q), Math.sin(q)), 7); }
       L.cyl([x, 4, z], [x, 50, z], 6.5, 6.5, 3, 16); L.cyl([x, 50, z], [x, 53, z], 9, 9, 6, 16); L.cyl([x, 8, z], [x, 12, z], 8, 6.6, 7, 16); L.cyl([x, 6.6, z], [x, 7.9, z], r + 1.4, r + 1.4, 1, 32);
       for (let i = 0; i < 12; i++) { const t = i / 12 * 6.28319; L.box([x + Math.cos(t) * 30, 8, z + Math.sin(t) * 30], [i % 3 ? 1 : 2, 0.4, 5], Math.atan2(Math.cos(t), Math.sin(t)), 6); } // the face of a clock
     }
     // ways between the wheels
     const wall = (x0, z0, x1, z1) => { const l = Math.hypot(x1 - x0, z1 - z0), yaw = Math.atan2(x1 - x0, z1 - z0), n = Math.round(l / 12); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; L.box([lerp(x0, x1, t), 26, lerp(z0, z1, t)], [2.6, 40, l / n], yaw, i % 2 ? 1 : 6); } L.beam([x0, 46.6, z0], [x1, 46.6, z1], 3.4, 1.6, 3); };
-    wall(-13, -60, -13, -84); wall(13, -60, 13, -84); wall(-18, -151, -13, -176); wall(18, -151, 13, -176); wall(-13, -176, -13, -228); wall(13, -176, 13, -228); wall(33, -280, 60, -275); wall(33, -244, 60, -249); wall(60, -275, 118, -275); wall(60, -249, 118, -249); wall(185, -280, 212, -275); wall(185, -244, 212, -249);
+    wall(-13, -60, -13, -84); wall(13, -60, 13, -84); wall(-22.5, -149, -13, -176); wall(22.5, -149, 13, -176); wall(-13, -176, -13, -228); wall(13, -176, 13, -228); wall(31, -284.5, 60, -275); wall(31, -239.5, 60, -249); wall(60, -275, 118, -275); wall(60, -249, 118, -249); wall(183, -284.5, 212, -275); wall(183, -239.5, 212, -249);
     for (const s of [-1, 1]) { L.box([s * 40, 26, -60], [54, 40, 4], 0, 1); L.box([212, 26, -262 + s * 40], [4, 40, 54], 0, 1); gear(s * 32, 27, -57, 0, 11, 12, 6); gear(s * 48, 40, -57.4, 0, 7, 10, 3); gear(214.6, 27, -262 + s * 32, Math.PI / 2, 11, 12, 6); }
     gear(-11, 30, -190, Math.PI / 2, 7, 10, 6); gear(11, 24, -172, Math.PI / 2, 5.5, 9, 3); gear(11, 32, -206, Math.PI / 2, 7, 10, 6); gear(60, 30, -251, 0, 6.6, 10, 6); gear(94, 28, -273, 0, 7.5, 11, 6); gear(74, 24, -273, 0, 5, 9, 3);
     for (const [x, z] of [[-26, 0], [26, 0], [-26, -36], [26, -36], [244, -240], [244, -284], [290, -238], [290, -286]]) { L.box([x, 14, z], [1.4, 18, 1.4], 0, 3); L.ball([x, 24, z], 2, 11); }

@@ -26,7 +26,9 @@ export const medalFor = (l, t) => { const m = medalTimes(l); return t <= m[0] ? 
 
 // Stretches with a steady picture, e.g. shafts. s: from, to in metres along the route. yaw: the way it looks, 0 is -z. pitch: how far up, in radians. light: extra light from all round
 export const VIEWS = {
-  'the-chimney': [{ s: [262, 500], yaw: 0, pitch: 0.55, light: 2.2 }]
+  'the-chimney': [{ s: [262, 500], yaw: 0, pitch: 0.55, light: 2.2 }],
+  sinkhole: [{ s: [120, 490], yaw: 0, pitch: -1.15, follow: 0.2, out: 40 }],
+  storeys: [{ s: [842, 890], yaw: 0, pitch: 0.55, follow: 0.25, out: 25 }]
 };
 
 // sun: direction towards the sun. fog: distance at which haze reaches about 63 %
