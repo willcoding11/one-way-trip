@@ -164,8 +164,8 @@ export class Net {
       if (x.t < 4 || x.t > this.now() - R.t0 + 1.5) return; if (!R.fins.length) R.over = this.now() + CLOSING;
       R.fins.push({ pid: m.pid, slot: m.slot, name: m.name, t: Math.floor(x.t * 100) / 100, style: num(Math.round(x.style), 0, 99999) }); R.fins.sort((a, b) => a.t - b.t); this.check(); this.push();
     } else if (x.k === 'skin' && m.skin !== x.skin) { m.skin = cleanSkin(x.skin); this.push(); }
-    else if (x.k === 'hit' && R.phase === 'race' && Number.isInteger(x.to) && Array.isArray(x.n) && Array.isArray(x.p) && Number.isFinite(x.j) && !(sec() - this.hitT[m.slot] < 0.1)) {
-      this.hitT[m.slot] = sec(); const h = { k: 'hit', from: m.slot, to: x.to, n: x.n.slice(0, 3), p: x.p.slice(0, 3), j: x.j }; for (const l of this.links.values()) if (l.pid && l.pid !== m.pid) l.send(h); if (m.pid !== this.pid) this.on.hit(h);
+    else if (x.k === 'hit' && R.phase === 'race' && Number.isInteger(x.to) && Array.isArray(x.n) && Number.isFinite(x.j) && !(sec() - this.hitT[m.slot] < 0.1)) {
+      this.hitT[m.slot] = sec(); const h = { k: 'hit', from: m.slot, to: x.to, n: x.n.slice(0, 3), j: x.j }; for (const l of this.links.values()) if (l.pid && l.pid !== m.pid) l.send(h); if (m.pid !== this.pid) this.on.hit(h);
     }
   }
   tell(x) { if (!this.R) return; if (this.isHost) this.act(this.self, x); else this.up?.send(x); }

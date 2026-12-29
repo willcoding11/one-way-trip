@@ -169,7 +169,7 @@ export class Sim {
       }
     }
   }
-  touch(n, mat, moving) {
+  touch(n, mat, moving) { // shieldT: a race opponent just knocked it, walls do not wreck it for a moment
     const v = this.vel, vn = -v.dot(n), sp = v.length();
     if (vn <= 0) return;
     if (!moving && n.y > 0.6 && mat !== 5 && !this.thrusting && vn < T.landSpeed && sp < T.landSpeed + 6 && this.time > 0.5) {
@@ -179,7 +179,7 @@ export class Sim {
       this.emit('land', { hard: vn, mat }); return;
     }
     if (mat === 5 && !this.thrusting && sp < T.landSpeed) { this.crash('water'); return; } // it does not float
-    if (vn > (mat === 5 ? T.crash + 5 : T.crash)) { this.crash(mat === 5 ? 'water' : moving ? 'mover' : 'wall'); return; }
+    if (vn > (mat === 5 ? T.crash + 5 : T.crash) && (moving || !(this.time < this.shieldT))) { this.crash(mat === 5 ? 'water' : moving ? 'mover' : 'wall'); return; }
     v.addScaledVector(n, vn + Math.min(3.5, vn * 0.3));
     v.multiplyScalar(1 - DT * 0.5);
     if (this.contact <= 0 || vn > 5) this.emit('bump', { vn, mat, n: n.clone() });

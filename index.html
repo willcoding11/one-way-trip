@@ -22,7 +22,11 @@
   <div id="msg" class="px"></div>
   <div id="hint"></div>
   <div id="fuel"><i></i></div>
+  <div id="tags"></div>
+  <div id="rank"></div>
 </div>
+<div id="note" class="px" role="status"></div>
+<div id="spec"><button id="specPrev" aria-label="Previous player">&lt;</button><span id="specName"></span><button id="specNext" aria-label="Next player">&gt;</button><button id="specMenu">Menu</button></div>
 
 <div id="touch">
   <div id="stick"><i></i></div>
@@ -33,7 +37,7 @@
 
 <main id="home" class="scr">
   <h1 class="px"><span>ONE WAY</span><span>TRIP</span></h1>
-  <nav class="list"><button data-go="play">Launch<small id="nextName"></small></button><button data-go="board">Departures</button><button data-go="shop">Shop</button><button data-go="settings">Settings</button></nav>
+  <nav class="list"><button data-go="play">Launch<small id="nextName"></small></button><button data-go="board">Departures</button><button data-go="room">Race friends</button><button data-go="shop">Shop</button><button data-go="settings">Settings</button></nav>
 </main>
 
 <main id="board" class="scr">
@@ -62,7 +66,25 @@
   <button class="back" data-go="back">Back</button>
 </main>
 
-<main id="pause" class="scr"><h2 class="px" id="pName"></h2><nav class="list"><button data-go="resume">Resume</button><button data-go="restart">Restart</button><button data-go="settings">Settings</button><button data-go="board">Departures</button></nav></main>
+<main id="room" class="scr" data-v="enter">
+  <div class="panel"><header><h2 id="oTitle">Race friends</h2><span id="oCount"></span></header>
+    <div class="oEnter">
+      <label class="set">Your name<input id="oName" maxlength="12" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="Pilot"></label>
+      <div class="set"><span>New room</span><button id="oNew" class="solid">Create a room</button></div>
+      <div class="set"><label for="oIn">Friend's code</label><input id="oIn" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"><button id="oJoin" class="solid">Join</button></div>
+      <p id="oMsg" role="status"></p>
+      <p class="fine">Up to eight players, by code or link only. The browsers in a room connect to each other directly, so the people in it could find out each other's internet address. Only play with people you know.</p>
+    </div>
+    <div class="oIn">
+      <div class="set code"><span>Code</span><b id="oCode"></b><button id="oShare" class="solid">Share link</button></div>
+      <div id="oList"></div>
+      <div class="set route"><button id="oPrev" aria-label="Previous route">&lt;</button><div><b id="oLevel"></b><small id="oVia"></small></div><button id="oFwd" aria-label="Next route">&gt;</button></div>
+      <footer><p id="oWait"></p><button id="oWatch" class="solid">Watch</button><button id="oNext">Next route</button><button id="oStart" class="solid">Start</button></footer>
+    </div></div>
+  <button class="back" id="oBack" data-go="home">Back</button>
+</main>
+
+<main id="pause" class="scr"><h2 class="px" id="pName"></h2><p id="pNote" class="px">The race goes on.</p><nav class="list"><button data-go="resume">Resume</button><button data-go="restart">Restart</button><button data-go="settings">Settings</button><button data-go="board">Departures</button><button data-go="leave">Leave room</button></nav></main>
 
 <main id="result" class="scr">
   <div class="ticket">

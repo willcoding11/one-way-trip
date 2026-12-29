@@ -11,6 +11,7 @@ import { LEVELS, medalFor, medalTimes } from './data.js';
 import { Audio } from './audio.js';
 import { Input } from './input.js';
 import { save } from './save.js';
+import { Race } from './race.js';
 
 const $ = id => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), rnd = (a, b) => a + Math.random() * (b - a), D = save.d;
@@ -35,13 +36,14 @@ const input = new Input($('view'), {
   key(c) {
     snd.unlock();
     if (screen === 'fly') {
+      if (race.key(c)) return;
       if (c === 'KeyR') restart(); else if (c === 'Escape' || c === 'KeyP') setPause(true); else if (c === 'KeyE') emote(D.emote); else if (/^Digit[1-7]$/.test(c)) { const e = EMOTES.filter(x => D.emotes.includes(x.id))[+c[5] - 1]; if (e) emote(e.id); }
       return;
     }
     if (screen === 'pause' && (c === 'Escape' || c === 'KeyP') && performance.now() - pausedAt > 250) return go('resume');
     if ((screen === 'pause' || screen === 'result') && c === 'KeyR') return go('restart');
     if (screen === 'result' && c === 'Escape') return go('board');
-    if (c === 'Escape' && ['board', 'shop', 'settings'].includes(screen)) return go(screen === 'settings' ? 'back' : 'home');
+    if (c === 'Escape' && ['board', 'shop', 'settings'].includes(screen) || c === 'Escape' && screen === 'room' && !race.net.R) return go(screen === 'settings' ? 'back' : 'home');
     if (c === 'ArrowDown' || c === 'ArrowUp' || c === 'ArrowLeft' || c === 'ArrowRight') {
       const b = [...$(screen)?.querySelectorAll('button:not(:disabled),input,a') || []].filter(e => e.offsetParent); if (!b.length || document.activeElement?.type === 'range' && /Left|Right/.test(c)) return;
       const i = b.indexOf(document.activeElement); b[(i + (/Down|Right/.test(c) ? 1 : -1) + b.length) % b.length].focus();
@@ -49,7 +51,11 @@ const input = new Input($('view'), {
   },
   tap() { snd.unlock(); }, unlock() { if (screen === 'fly') setPause(true); }, device() { document.body.classList.toggle('touch', input.touch); hints(); }
 });
-let pausedAt = 0; document.body.classList.toggle('touch', input.touch);
+let pausedAt = 0, loads = 0; // rooms with friends; stays out of the way until one is opened
+const race = new Race({ gfx, fx, snd, missile, input, save, D, GAIN, fmt, num, msg, show, menu, go, rp, pan: p => pan(p), full, prefetch(id) { fetchLevel(id).catch(() => {}); }, resume() { setPause(false); }, pause() { setPause(true); }, shake(k) { shake = Math.max(shake, k); },
+  async load(id, meta) { await useLevel(id, LEVELS.find(l => l.id === id).name); sim = new Sim(level.world, meta(level)); restart(true); },
+  get sim() { return sim; }, get level() { return level; }, get screen() { return screen; }, get acc() { return acc; } });
+document.body.classList.toggle('touch', input.touch);
 addEventListener('pointerdown', () => snd.unlock(), true);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (screen === 'fly') setPause(true); snd.suspend(true); } else snd.suspend(false); });
 
@@ -64,34 +70,36 @@ async function fetchLevel(id) {
 }
 const frame = () => new Promise(r => { const t = setTimeout(r, 120); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r); }); });
 async function useLevel(id, name) {
-  if (level?.id !== id) {
+  const n = ++loads; if (level?.id !== id) {
     show('load'); $('lName').textContent = name; $('lErr').textContent = ''; await frame();
-    try { level = await fetchLevel(id); } catch (e) { $('lErr').textContent = 'Could not load this route. Check the connection and reload the page.'; throw e; }
-    gfx.setLevel(level.meta, level.geo); const t = level.meta.target; tank.position.set(...t.p); tank.rotation.y = t.yaw || 0;
+    let l; try { l = await fetchLevel(id); } catch (e) { $('lErr').textContent = 'Could not load this route. Check the connection and reload the page.'; throw e; }
+    if (n !== loads) throw new Error('stale'); level = l; gfx.setLevel(level.meta, level.geo); const t = level.meta.target; tank.position.set(...t.p); tank.rotation.y = t.yaw || 0;
     const g = level.world.ray(t1.set(t.p[0], t.p[1] + 3, t.p[2]), t2.set(0, -1, 0), 14); if (g) tank.position.y = g.point.y + 1.28;
   }
   fx.clear(); tank.wreck(false); lv = LEVELS.find(l => l.id === id);
 }
+function full() { if (input.touch && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); }
 async function play(id) {
-  const l = LEVELS.find(x => x.id === id); if (input.touch && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+  const l = LEVELS.find(x => x.id === id); full();
   input.lock(); await useLevel(id, l.name); sim = new Sim(level.world, level.meta); restart(); D.last = id; save.write();
 }
-function restart() {
-  if (!sim) return; sim.reset(); sim.reset(); missile.stop(); fx.clear(); tank.wreck(false); splits = []; acc = deadT = doneT = 0; shake = kick = 0; slow = 1; lag.set(0, 0, 0); input.clear(); pp.copy(sim.pos); pn.copy(sim.nose); nearWas = 99; snapTail();
+function restart(fresh) {
+  if (race.on && fresh !== true) return race.reset(); if (!sim) return; sim.reset(); sim.reset(); missile.stop(); fx.clear(); tank.wreck(false); splits = []; acc = deadT = doneT = 0; shake = kick = 0; slow = 1; lag.set(0, 0, 0); input.clear(); pp.copy(sim.pos); pn.copy(sim.nose); nearWas = 99; snapTail();
   shownStyle = 0; $('style').lastChild.textContent = '0'; $('pops').textContent = ''; $('split').textContent = ''; msg(''); $('fuel').classList.remove('on'); hold = true; hints(); show('fly'); if (!input.locked) input.lock();
 }
 let hold = true, shownStyle = 0;
 const snapTail = () => { lastTail.copy(sim.pos).addScaledVector(sim.nose, -1.6); };
-function setPause(on) { if (on === (screen === 'pause')) return; if (on) { pausedAt = performance.now(); input.release(); input.clear(); $('pName').textContent = lv.name; show('pause'); snd.hush(); } else { input.lock(); input.clear(); show('fly'); } }
-function emote(id) { if (!sim || sim.state === 'ready' || sim.state === 'dead' || sim.state === 'done') return; missile.play(id); }
+function setPause(on) { if (on === (screen === 'pause')) return; if (on) { pausedAt = performance.now(); input.release(); input.clear(); $('pName').textContent = lv.name; show('pause'); snd.hush(); } else { if (!race.watching) input.lock(); input.clear(); show('fly'); } }
+function emote(id) { if (!sim || sim.state === 'ready' || sim.state === 'dead' || sim.state === 'done' || sim.state === 'watch') return; missile.play(id); }
 
 // ---- screens
-function show(s) { screen = s; document.body.dataset.screen = s; input.active = s === 'fly'; if (s !== 'fly') { $('wheel').classList.remove('on'); snd.hush(); } if (s !== 'load' && s !== 'fly' && !input.touch) $(s).querySelector(s === 'shop' ? '.good.sel' : s === 'board' ? '.row.cur' : 'button')?.focus({ preventScroll: false }); }
+function show(s) { screen = s; document.body.dataset.screen = s; input.active = s === 'fly' && !race.watching; if (s !== 'fly') { $('wheel').classList.remove('on'); snd.hush(); } if (s !== 'load' && s !== 'fly' && !input.touch) $(s).querySelector(s === 'shop' ? '.good.sel' : s === 'board' ? '.row.cur' : 'button')?.focus({ preventScroll: false }); }
 const unlocked = i => i < 3 + LEVELS.filter(l => D.best[l.id]).length;
 const nextLevel = () => LEVELS.find((l, i) => unlocked(i) && !D.best[l.id]) || LEVELS.find(l => l.id === D.last) || LEVELS[0];
 async function menu(s) { sim = null; input.release(); missile.stop(); if (document.body.dataset.menu !== '1' || level?.id !== 'green-halt') { await useLevel('green-halt', 'One Way Trip'); } fx.clear(); missile.setSkin(D.skin); menuT = 0; camSnap = true; nextIdle = rnd(3, 5); show(s); }
 let camSnap = true;
 async function go(to) {
+  if (race.go(to)) return;
   snd.unlock(); if (to !== 'play' && to !== 'resume' && to !== 'restart' && to !== 'next') snd.play('click', 0.28);
   if (to === 'back') to = prevScreen === 'pause' ? 'pause' : 'home';
   if (to === 'settings') prevScreen = screen;
@@ -131,7 +139,7 @@ function fillSet() {
 $('cPause').onclick = () => setPause(true); $('cRestart').onclick = () => restart(); let hT = 0, held = false;
 $('cEmote').onpointerdown = () => { held = false; hT = setTimeout(() => { held = true; const w = $('wheel'); w.textContent = ''; for (const e of EMOTES.filter(x => D.emotes.includes(x.id))) { const b = document.createElement('button'); b.textContent = e.name; b.onclick = () => { w.classList.remove('on'); D.emote = e.id; save.write(); emote(e.id); }; w.append(b); } w.classList.add('on'); }, 320); };
 $('cEmote').onclick = () => { clearTimeout(hT); if (!held) { $('wheel').classList.remove('on'); emote(D.emote); } };
-function hints() { $('hint').innerHTML = !hold ? '' : input.touch ? '<span>Tap <b>Thrust</b> to launch</span><br><span>Stick steers</span><span>Hit the tank at the end</span><br><span><b>Brake</b> to slow down and stand up</span>' : '<span><b>Space</b> or <b>click</b> to launch</span><br><span><b>Mouse</b> or <b>WASD</b> steer</span><span><b>Shift</b> boost</span><span><b>Q</b> brake</span><span><b>E</b> emote</span><span><b>R</b> restart</span>'; }
+function hints() { $('hint').innerHTML = !hold ? '' : race.on ? race.hint(input.touch) : input.touch ? '<span>Tap <b>Thrust</b> to launch</span><br><span>Stick steers</span><span>Hit the tank at the end</span><br><span><b>Brake</b> to slow down and stand up</span>' : '<span><b>Space</b> or <b>click</b> to launch</span><br><span><b>Mouse</b> or <b>WASD</b> steer</span><span><b>Shift</b> boost</span><span><b>Q</b> brake</span><span><b>E</b> emote</span><span><b>R</b> restart</span>'; }
 let msgT = 0; function msg(s, t = 0, c = '') { const m = $('msg'); if (m.textContent !== s) m.textContent = s; m.className = 'px ' + c; msgT = t; }
 
 // ---- events from the simulation
@@ -155,7 +163,7 @@ let splitT = 0;
 function pop(e) { const d = document.createElement('div'); d.className = 'pp'; d.textContent = `+${num(e.pts)}`; const s = document.createElement('small'); s.textContent = e.name; d.append(s); const P = $('pops'); P.append(d); while (P.children.length > 4) P.firstChild.remove(); setTimeout(() => d.remove(), 1500); if (e.pts >= 60) { const q = $('style'); q.classList.remove('pop'); void q.offsetWidth; q.classList.add('pop'); } }
 let result = null;
 function win() {
-  boomAt.copy(tank.position); tank.wreck(true); missile.stop(); fx.boom(boomAt, true, tank.position.y - 1.2); snd.play('boom', 1); snd.hush(); shake = 1.6; doneT = 0; const t = Math.floor(sim.time * 100) / 100, old = D.best[lv.id], md = medalFor(lv, t), om = old ? medalFor(lv, old.t) : 0;
+  boomAt.copy(tank.position); tank.wreck(true); missile.stop(); fx.boom(boomAt, true, tank.position.y - 1.2); snd.play('boom', 1); snd.hush(); shake = 1.6; doneT = 0; if (race.on) return race.finish(); const t = Math.floor(sim.time * 100) / 100, old = D.best[lv.id], md = medalFor(lv, t), om = old ? medalFor(lv, old.t) : 0;
   const got = 40 + Math.round(sim.style / 20) + (old ? 0 : 100) + Math.max(0, md - om) * 50; D.scrap += got; D.runs++;
   result = { t, md, got, old, style: sim.style, log: { ...sim.log } }; const nb = { ...(old || { t: 1e9, style: 0 }) }; if (t < nb.t) { nb.t = t; nb.splits = splits.slice(); } nb.style = Math.max(nb.style, sim.style); D.best[lv.id] = nb; save.write();
 }
@@ -208,15 +216,15 @@ function flightSound(dt) {
 function update(dt) {
   clock += dt;
   if (sim && screen !== 'load') {
-    const live = screen === 'fly' && !frozen; if (live) {
-      const i = pilot ? pilot() : input.read(); if (!pilot) { if (sim.state === 'ready') { if (i.press && !relaunch) sim.launch(); if (!i.press) relaunch = false; } }
-      acc += Math.min(dt, 0.1) * slow; let first = true; while (acc >= DT) { acc -= DT; pp.copy(sim.pos); pn.copy(sim.nose); if (pilot && !first) Object.assign(i, pilot()); sim.step(i); if (first) { i.dyaw = i.dpitch = 0; first = false; } }
+    const live = (screen === 'fly' || race.on) && !frozen; if (live) {
+      const i = race.on && screen !== 'fly' ? {} : pilot ? pilot() : input.read(); if (!pilot && !race.on) { if (sim.state === 'ready') { if (i.press && !relaunch) sim.launch(); if (!i.press) relaunch = false; } }
+      acc += race.on ? race.clock(dt) : Math.min(dt, 0.1) * slow; let first = true; while (acc >= DT) { acc -= DT; pp.copy(sim.pos); pn.copy(sim.nose); if (pilot && !first) Object.assign(i, pilot()); sim.step(i); if (first) { i.dyaw = i.dpitch = 0; first = false; } }
       if (first) { input.dx += i.dyaw / (0.0021 * input.sens); input.dy += i.dpitch / (0.0021 * input.sens) * (input.invert ? 1 : -1); }
       for (const e of sim.ev.splice(0)) event(e);
       if (sim.state === 'dead') { if ((deadT += dt) > 0.75) sim.respawn(), sim.ev.splice(0).forEach(event); }
-      if (sim.state === 'done') { const a = doneT; doneT += dt; tank.toss(dt); for (const [q, x, y] of [[0.16, 1.6, 1], [0.38, -1.8, 0.4], [0.7, 0.4, 1.8]]) if (a < q && doneT >= q) { fx.boom(t1.copy(boomAt).add(t2.set(x, y, x)), q < 0.2, boomAt.y - 1.2); shake = Math.max(shake, 0.8); } if (doneT > 2.1) showResult(); }
+      if (sim.state === 'done') { const a = doneT; doneT += dt; tank.toss(dt); for (const [q, x, y] of [[0.16, 1.6, 1], [0.38, -1.8, 0.4], [0.7, 0.4, 1.8]]) if (a < q && doneT >= q) { fx.boom(t1.copy(boomAt).add(t2.set(x, y, x)), q < 0.2, boomAt.y - 1.2); shake = Math.max(shake, 0.8); } if (doneT > 2.1) race.on ? race.watch() : showResult(); }
     } else if (screen === 'result') doneT += dt;
-    const k = clamp(acc / DT, 0, 1); rp.lerpVectors(pp, sim.pos, k); rn.lerpVectors(pn, sim.nose, k).normalize(); if (screen !== 'pause' && screen !== 'settings') { gfx.updateMovers(sim.time); fly(dt); } hud(dt); if (live) flightSound(dt); if (sim.state === 'done') snd.hush();
+    const k = clamp(acc / DT, 0, 1); rp.lerpVectors(pp, sim.pos, k); rn.lerpVectors(pn, sim.nose, k).normalize(); if (race.on) race.frame(dt, clock); if (race.on || screen !== 'pause' && screen !== 'settings') { gfx.updateMovers(sim.time); fly(dt); } hud(dt); if (live) flightSound(dt); if (sim.state === 'done' || sim.state === 'watch') snd.hush();
   } else if (screen !== 'load') {
     menuT += dt; right.set(Math.cos(spot.yaw), 0, -Math.sin(spot.yaw)); missile.root.visible = true; tube.visible = false; missile.finMat.emissiveIntensity = 0; missile.update(dt, spot.p, UP, right, clock); if (!missile.emote && screen !== 'shop' && menuT > nextIdle) { missile.play(Math.random() < 0.6 ? 'smoke' : D.emotes[Math.random() * D.emotes.length | 0]); nextIdle = menuT + rnd(13, 19); }
     menuCam(dt); shadowAt(spot.p); const g = missile.glowK; gfx.flame.intensity = g * 6; gfx.flame.position.copy(spot.p).add(t1.set(0, 0.6, 0)).addScaledVector(gfx.cam.getWorldDirection(t2), -1); fx.tips(missile.tips(), false); gfx.updateMovers(clock); fx.update(dt);
@@ -225,6 +233,7 @@ function update(dt) {
 let tilt = 0, relaunch = false, pilot = null;
 function fly(dt) {
   const s = sim, on = s.state === 'fly' || s.state === 'ready'; missile.root.visible = on; const ready = s.state === 'ready'; tube.visible = s.time < 6;
+  if (s.state === 'watch') { tube.visible = shadow.visible = false; gfx.flame.intensity = 0; race.follow(dt); fx.tips(missile.tips(), false); fx.update(dt); return; }
   if (ready) { tube.position.copy(s.pos); tube.quaternion.setFromUnitVectors(UP, s.aim); }
   if (s.state === 'done') { const c = gfx.cam, a = doneT * 0.16 + s.yaw + 0.4, R = 15 + Math.min(doneT, 1.5) * 5; mc.P.copy(boomAt).add(t1.set(Math.sin(a) * R, 6.5, Math.cos(a) * R)); t2.copy(mc.P).sub(boomAt).normalize(); const h = level.world.ray(t1.copy(boomAt).setY(boomAt.y + 2.5), t2, R); if (h) mc.P.copy(h.point).addScaledVector(t2, -1); c.position.lerp(mc.P, 1 - Math.exp(-dt * 2.2)); c.lookAt(t1.copy(boomAt).setY(boomAt.y + (innerHeight > innerWidth ? -4 : -1.5))); doShake(dt); gfx.flame.intensity = Math.max(0, 900 * (1 - doneT * 2)); gfx.flame.position.copy(boomAt).setY(boomAt.y + 3); shadow.visible = false; fx.tips(missile.tips(), false); fx.update(dt); return; }
   if (s.state === 'dead') { doShake(dt); shadow.visible = false; gfx.flame.position.copy(boomAt); gfx.flame.intensity = Math.max(0, 400 * (1 - deadT * 3)); fx.tips(missile.tips(), false); fx.update(dt); return; }
@@ -237,7 +246,7 @@ function fly(dt) {
 function shadowAt(p) { const S = t2.copy(gfx.u.uSun.value).negate(), h = level.world.ray(p, S, 70); shadow.visible = !!h && !tube.visible; if (!h) return; shadow.position.copy(h.point).addScaledVector(h.normal, 0.06); t1.copy(h.point).add(h.normal); shadow.up.copy(UP); shadow.lookAt(t1); const k = 1 - h.distance / 70; shadow.scale.set(0.65, sim ? 0.9 : 1.3, 1); shadow.material.opacity = 0.42 * k; }
 const S3 = V();
 function hud(dt) {
-  if (screen !== 'fly') return; const s = sim; $('time').textContent = fmt(s.time); if (shownStyle !== s.style) { shownStyle = Math.min(s.style, shownStyle + Math.max(1, Math.ceil((s.style - shownStyle) * Math.min(1, dt * 14)))); $('style').lastChild.textContent = num(shownStyle); }
+  if (screen !== 'fly') return; const s = sim; if (race.on) race.tags(); $('time').textContent = fmt(s.time); if (shownStyle !== s.style) { shownStyle = Math.min(s.style, shownStyle + Math.max(1, Math.ceil((s.style - shownStyle) * Math.min(1, dt * 14)))); $('style').lastChild.textContent = num(shownStyle); }
   $('fuel').classList.toggle('on', s.fuel < 0.995 && s.state === 'fly'); $('fuel').firstChild.style.transform = `scaleX(${s.fuel})`; $('fuel').classList.toggle('low', !s.boosting && s.fuel < 0.22);
   if (splitT > 0 && (splitT -= dt) <= 0) $('split').textContent = ''; if (s.warn > 0.15 && s.state === 'fly') msg(`TURN BACK ${Math.max(0, 3 - s.warn).toFixed(1).replace('.', ',')}`, 0.1, 'warn'); else if (msgT > 0 && (msgT -= dt) <= 0) msg('');
   // marker: next waypoint, or the tank once it is the last leg
@@ -250,7 +259,7 @@ let manual = false;
 
 // ---- start
 apply(); snd.preload();
-(async () => { const s = await fetchLevel('green-halt'); level = null; await useLevel('green-halt', 'One Way Trip'); setSpot(s.meta); missile.setSkin(D.skin); fillHome(); show('home'); })().catch(e => { console.error(e); if (!$('lErr').textContent) $('lErr').textContent = window.DecompressionStream ? 'Something went wrong while loading. Reload the page to try again.' : 'This browser is too old for the game. Please update it.'; });
+(async () => { const s = await fetchLevel('green-halt'); level = null; await useLevel('green-halt', 'One Way Trip'); setSpot(s.meta); missile.setSkin(D.skin); fillHome(); const code = new URLSearchParams(location.search).get('room'); if (code) race.open(code); else show('home'); })().catch(e => { console.error(e); if (!$('lErr').textContent) $('lErr').textContent = window.DecompressionStream ? 'Something went wrong while loading. Reload the page to try again.' : 'This browser is too old for the game. Please update it.'; });
 requestAnimationFrame(loop);
 // handle for the automated flight test
-window.owt = { get s() { return { sim, screen, level, D }; }, play, go, menu, gfx, missile, fx, spot, setSpot, input, snd, step(dt) { update(dt); gfx.render(clock); }, set manual(v) { manual = v; }, set pilot(f) { pilot = f; }, set frozen(v) { frozen = v; }, view(p, l) { gfx.cam.position.set(...p); gfx.cam.lookAt(...l); gfx.render(clock); } };
+window.owt = { race, get s() { return { sim, screen, level, D }; }, play, go, menu, gfx, missile, fx, spot, setSpot, input, snd, step(dt) { update(dt); gfx.render(clock); }, set manual(v) { manual = v; }, set pilot(f) { pilot = f; }, set frozen(v) { frozen = v; }, view(p, l) { gfx.cam.position.set(...p); gfx.cam.lookAt(...l); gfx.render(clock); } };
