@@ -20,7 +20,11 @@ export function moverBoxes(m, t) {
     }
     return out;
   }
-  if (m.type === 'swing') { // hangs from c on two ropes and swings along its own x axis
+  if (m.type === 'swing' && m.parts) { // pendulum: hangs from c and swings across the way it faces. parts: [{ y: metres below c, x, z, size, mat }]
+    const Y = yawAxes(m.yaw || 0), a = m.amp * Math.sin((t / m.period + (m.phase || 0)) * Math.PI * 2), c = Math.cos(a), s = Math.sin(a), X = [Y[0][0] * c, s, Y[0][2] * c], U = [-Y[0][0] * s, c, -Y[0][2] * s];
+    return m.parts.map(p => ({ c: m.c.map((v, i) => v - U[i] * p.y + X[i] * (p.x || 0) + Y[2][i] * (p.z || 0)), q: [X, U, Y[2]], h: p.size.map(v => v / 2), m: p.mat }));
+  }
+  if (m.type === 'swing') { // without parts: a platform that hangs from c on two ropes and swings along its own x axis
     const Y = yawAxes(m.yaw || 0), a = m.amp * Math.sin((t / m.period + (m.phase || 0)) * Math.PI * 2), c = Math.cos(a), s = Math.sin(a), U = [-Y[0][0] * s, c, -Y[0][2] * s], X = [Y[0][0] * c, s, Y[0][2] * c], q = [X, U, Y[2]];
     const at = (d, z) => m.c.map((v, k) => v - U[k] * d + Y[2][k] * z), r = m.size[2] / 2 - 0.4; return [{ c: at(m.len, 0), q, h: m.size.map(v => v / 2), m: m.mat }, ...[-r, r].map(z => ({ c: at(m.len / 2, z), q, h: [0.25, m.len / 2, 0.25], m: 3 }))];
   }

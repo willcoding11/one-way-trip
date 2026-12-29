@@ -33,7 +33,7 @@ export const def = (id, o, build) => LEVELS.push({ id, make() {
   const L = new Level({ id, clearR: 9, ceil: 60, range: 110, cell: 4.5, pad: 125, ...o }), a = L.path[0], b = L.path.at(-1); slab(L, a[0], a[1] - 3, a[2]); if (o.onRoof) L.slabs.push([b[0], b[1] - 2.5, b[2], 18]); else slab(L, b[0], b[1] - 2.5, b[2]);
   build(L); L.buildTerrain(); (L.after || (() => {}))(L);
   for (const [x, y, z, s, m] of L.slabs) { L.box([x, y - 1.8, z], [s, 3.6, s], 0, 1, { t: 1 }); L.box([x, y - 0.35, z], [s + 0.8, 0.5, s + 0.8], 0, m ? 7 : 6); }
-  { const [x, y, z] = b, t = y - 2.55, q = (r, h) => [[-r, -r], [r, -r], [r, r], [-r, r]].map(([u, w]) => [x + u, h, z + w]); L.hexa([...q(34, t - 6), ...q(9.2, t)], 1); } // sloping sides: no edge to trip over just before the tank
+  if (o.skirt !== false) { const [x, y, z] = b, t = y - 2.55, q = (r, h) => [[-r, -r], [r, -r], [r, r], [-r, r]].map(([u, w]) => [x + u, h, z + w]); L.hexa([...q(34, t - 6), ...q(9.2, t)], 1); } // sloping sides: no edge to trip over just before the tank
   L.buildWater(); return L;
 } });
 
