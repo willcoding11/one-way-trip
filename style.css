@@ -188,7 +188,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:26px;border:0;border-radiu
   #slotBox{right:var(--r);bottom:auto;top:var(--t);width:180px}#slotBox .ring{--d:104px}#slotBox.wait .ring{--d:180px}#slotTip{font-size:17px;bottom:auto;top:calc(100% + 6px)}#slotBox:not(.wait) #slotTip{max-width:104px}
   .ticket{flex-direction:column}.stub{width:auto;border-left:12px solid #d8362c;border-top:3px dashed #a2967b;flex-direction:row;justify-content:space-between;padding:12px 20px}#rMedal{display:flex;align-items:center;gap:10px}#rMedal i{margin:0;width:38px;height:38px}
   .touch #pops{top:calc(var(--t) + 160px)}.pp.t3{--k:1.12}#rTrick{font-size:16px;white-space:nowrap}
-  #tGo{bottom:calc(var(--b) + 56px)}
+  #tGo{bottom:calc(var(--b) + 56px)}#tGo::before{bottom:auto;top:100%;margin:9px 0 0}
   #stick{left:calc(var(--l) + 72px);bottom:calc(var(--b) + 206px)}
   #shop .scrap{position:absolute;left:var(--l);right:auto;top:var(--t);background:rgba(22,21,20,.94);padding:7px 12px;font-size:21px}#shop .tabs{gap:13px}#shop .tabs button{font-size:22px}
 }
