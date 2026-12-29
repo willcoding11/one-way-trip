@@ -34,7 +34,7 @@ recorded them.
 | Train passing by | Soundkrampf | https://freesound.org/s/237327/ | train.mp3 |
 | Solo Clap | OwlStorm | https://freesound.org/s/151219/ | clap.mp3 |
 | Gravel Impacts and Falls.wav | lolamadeus | https://freesound.org/s/179341/ | land.mp3 |
-| Dist_Chr_Gmin_up_pm.wav | SpeedY | https://freesound.org/s/12008/ | guitar.mp3 |
+| gtr_funkRiff.wav | Vrezerino | https://freesound.org/s/7980/ | guitar.mp3 |
 | Soft UI Button Click | Jummit | https://freesound.org/s/528561/ | click.mp3 |
 | quick woosh | florianreichelt | https://freesound.org/s/683101/ | ignite.mp3, boostgo.mp3, whoosh.mp3 |
 | R27-32-Heavy Cloth Fluttering or Torch.wav | craigsmith | https://freesound.org/s/481930/ | toss.mp3, cloth.mp3 |
