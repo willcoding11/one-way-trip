@@ -39,7 +39,7 @@ export class Ghost {
     const seen = was === 1 && this.shown; if (seen) { t2.copy(t1); t4.copy(this.guess(T, t5)).add(this.err); t1.copy(t2); } // where it would be shown right now
     this.p.set(x, y, z); this.v.copy(t1); t1.set(v.getInt8(26), v.getInt8(27), v.getInt8(28)); if (t1.lengthSq() > 100) this.nose.copy(t1).normalize(); this.turn.set(v.getInt8(32), v.getInt8(33), v.getInt8(34)).multiplyScalar(0.04); this.t = t; this.seen = now; this.flags = f; this.state = st; const pr = v.getUint16(30) / 20, r = (pr - this.prog) / dt; this.rate = dt < 0.5 && st === 1 && was === 1 && Math.abs(r) < FASTEST ? this.rate + (r - this.rate) * 0.4 : 0; this.prog = pr;
     this.guess(T, t5); if (seen) this.err.copy(t4).sub(t5); if (!seen || st !== 1 || this.err.length() > 14 + this.v.length() * 0.1) { this.err.set(0, 0, 0); this.prev.copy(t5); this.jump = true; }
-    if (was === 1 && st === 2) this.c.far('crash', this.p, 0.75, () => { this.m.stop(); this.c.fx.boom(this.p, false, this.p.y - 6); }); if (was !== 3 && st === 3 && was) this.c.far('boom', this.p, 0.7, () => this.c.fx.boom(this.p, true, this.p.y - 1.2));
+    if (was === 1 && st === 2) this.c.far('crash', this.p, 0.75, () => { this.m.stop(); this.c.fx.boom(this.p, false, this.p.y - 6); }); if (was !== 3 && st === 3 && was) this.c.blast.hit(this.p, t1.copy(this.ahead).multiplyScalar(45), false);
     const e = v.getUint8(2); if (e !== this.em) { this.em = e; const q = EMOTES[(e & 15) - 1]; if (q) this.m.play(q.id); else this.m.stop(); }
   }
   get on() { return !!(this.flags & 4) && this.state === 1; }
@@ -88,7 +88,7 @@ export class Race {
       if (phase === 'race' && !me.racing && !this.watching && this.loaded) this.watch();
     }
     if (this.on && this.race !== R.race) { this.stop(); this.show(); }
-    if (this.on && (phase === 'done' || phase === 'lobby') && !this.closing) { this.closing = true; const race = this.race; setTimeout(() => { if (this.on && this.race === race) { this.stop(); this.show(); } }, this.c.sim?.state === 'done' ? 2300 : 1300); }
+    if (this.on && (phase === 'done' || phase === 'lobby') && !this.closing) { this.closing = true; const race = this.race; setTimeout(() => { if (this.on && this.race === race) { this.stop(); this.show(); } }, this.c.sim?.state === 'done' ? 3500 : 1300); }
     if (this.on) this.cast(); if (phase === 'lobby' || phase === 'done') this.c.prefetch(R.level); this.fill();
   }
   async enter(watch) {

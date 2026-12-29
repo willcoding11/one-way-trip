@@ -12,6 +12,7 @@ import { Audio } from './audio.js';
 import { Input } from './input.js';
 import { save } from './save.js';
 import { Race } from './race.js';
+import { Blast } from './blast.js';
 
 const $ = id => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), DOWN = V(0, -1, 0);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), rnd = (a, b) => a + Math.random() * (b - a), D = save.d;
@@ -29,6 +30,8 @@ const missile = new Missile(gfx.scene, {
 });
 const GAIN = { clap: 3, sip: 2.4, snore: 2.2, lighter: 1.8, guitar: 1.6, thud: 0.7, crash: 0.7, exhale: 1.4 };
 const tank = makeTank(); gfx.scene.add(tank);
+const blast = new Blast({ gfx, fx, snd, tank, world: () => level.world, pan: p => pan(p), shake(k) { shake = Math.max(shake, k); }, hit(own, p, pw, again) { // the missile touches the tank
+  const d = p.distanceTo(gfx.cam.position); snd.play('blast', own ? 1 : 0.85 * clamp(1 - d / 190, 0.06, 1) ** 2, rnd(0.97, 1.03) - (pw - 1) * 0.08, own ? 0 : pan(p), 'blast'); if (own) { shake = 1.1 + pw * 0.45; if (input.touch) navigator.vibrate?.([70, 40, 160]); } else shake = Math.max(shake, clamp(1.1 - d / 70, 0, 1)); } });
 const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 8), new THREE.MeshBasicMaterial({ color: '#0a0f08', transparent: true, opacity: 0.4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); gfx.scene.add(shadow);
 
 // ---- input
@@ -36,7 +39,7 @@ const input = new Input($('view'), {
   key(c) {
     snd.unlock();
     if (screen === 'fly') {
-      if (race.key(c)) return;
+      if (race.key(c)) return; if (sim.state === 'done' && skip(c)) return;
       if (c === 'KeyR') restart(); else if (c === 'Escape' || c === 'KeyP') setPause(true); else if (c === 'KeyE') emote(D.emote); else if (/^Digit[1-7]$/.test(c)) { const e = EMOTES.filter(x => D.emotes.includes(x.id))[+c[5] - 1]; if (e) emote(e.id); }
       return;
     }
@@ -49,10 +52,10 @@ const input = new Input($('view'), {
       const i = b.indexOf(document.activeElement); b[(i + (/Down|Right/.test(c) ? 1 : -1) + b.length) % b.length].focus();
     }
   },
-  tap() { snd.unlock(); $('wheel').classList.remove('on'); }, device() { document.body.classList.toggle('touch', input.touch); hints(); }
+  tap() { snd.unlock(); skip(); $('wheel').classList.remove('on'); }, device() { document.body.classList.toggle('touch', input.touch); hints(); }
 });
 let pausedAt = 0, loads = 0; // rooms with friends; stays out of the way until one is opened
-const race = new Race({ gfx, fx, snd, missile, input, save, D, GAIN, fmt, num, msg, show, menu, go, rp, pan: p => pan(p), full, prefetch(id) { fetchLevel(id).catch(() => {}); }, resume() { setPause(false); }, pause() { setPause(true); }, shake(k) { shake = Math.max(shake, k); },
+const race = new Race({ blast, gfx, fx, snd, missile, input, save, D, GAIN, fmt, num, msg, show, menu, go, rp, pan: p => pan(p), full, prefetch(id) { fetchLevel(id).catch(() => {}); }, resume() { setPause(false); }, pause() { setPause(true); }, shake(k) { shake = Math.max(shake, k); },
   async load(id, meta) { await useLevel(id, LEVELS.find(l => l.id === id).name); sim = new Sim(level.world, meta(level)); restart(true); },
   get sim() { return sim; }, get level() { return level; }, get screen() { return screen; }, get acc() { return acc; } });
 document.body.classList.toggle('touch', input.touch);
@@ -77,7 +80,7 @@ async function useLevel(id, name) {
     if (n !== loads) throw new Error('stale'); level = l; gfx.setLevel(level.meta, level.geo); const t = level.meta.target; tank.position.set(...t.p); tank.rotation.y = t.yaw || 0;
     const g = level.world.ray(t1.set(t.p[0], t.p[1] + 3, t.p[2]), t2.set(0, -1, 0), 14); if (g) tank.position.y = g.point.y + 1.28;
   }
-  fx.clear(); tank.wreck(false); lv = LEVELS.find(l => l.id === id);
+  fx.clear(); blast.reset(); lv = LEVELS.find(l => l.id === id);
 }
 const isFull = () => !!document.fullscreenElement, canFull = !!(document.fullscreenEnabled && document.documentElement.requestFullscreen); let keepBars = false; // whoever left full screen by the button does not get it back with every launch
 const enterFull = () => document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
@@ -90,7 +93,7 @@ async function play(id) {
   await useLevel(id, l.name); sim = new Sim(level.world, level.meta); restart(); D.last = id; save.write();
 }
 function restart(fresh) {
-  if (race.on && fresh !== true) return race.reset(); if (!sim) return; sim.reset(); sim.reset(); missile.stop(); fx.clear(); tank.wreck(false); splits = []; acc = deadT = doneT = 0; shake = 0; slow = 1; relaunch = true; input.clear(); cam.pitch = cam.side = 0; nearWas = 99; snap();
+  if (race.on && fresh !== true) return race.reset(); if (!sim) return; sim.reset(); sim.reset(); missile.stop(); fx.clear(); blast.reset(); splits = []; acc = deadT = doneT = 0; shake = 0; slow = 1; relaunch = true; input.clear(); cam.pitch = cam.side = 0; nearWas = 99; snap();
   shownStyle = 0; $('style').lastChild.textContent = '0'; $('pops').textContent = ''; $('split').textContent = ''; msg(''); hold = true; hints(); show('fly');
 }
 let hold = true, shownStyle = 0;
@@ -173,9 +176,12 @@ function event(e) {
 }
 let splitT = 0;
 function pop(e) { const d = document.createElement('div'); d.className = 'pp'; d.textContent = `+${num(e.pts)}`; const s = document.createElement('small'); s.textContent = e.name; d.append(s); const P = $('pops'); P.append(d); while (P.children.length > 4) P.firstChild.remove(); setTimeout(() => d.remove(), 1500); if (e.pts >= 60) { const q = $('style'); q.classList.remove('pop'); void q.offsetWidth; q.classList.add('pop'); } }
-let result = null;
+let result = null, skipped = false;
+const VIEW = 3.3; // seconds from the hit to the result
+// a key or tap ends the view of the wreck; R and N at once, others not in the first moments, when somebody may still be steering
+function skip(c) { if (sim?.state !== 'done' || screen !== 'fly' || c === 'KeyR' || c === 'Escape' || c === 'KeyP') return false; if (c === 'KeyN' && !race.on) { go('next'); return true; } if (doneT > 0.7 && (!c || ['Space', 'Enter', 'KeyN'].includes(c))) skipped = true; return true; }
 function win() {
-  boomAt.copy(tank.position); tank.wreck(true); missile.stop(); fx.boom(boomAt, true, tank.position.y - 1.2); snd.play('boom', 1); snd.hush(); shake = 1.6; doneT = 0; if (race.on) return race.finish(); const t = Math.floor(sim.time * 100) / 100, old = D.best[lv.id], md = medalFor(lv, t), om = old ? medalFor(lv, old.t) : 0;
+  blast.hit(sim.pos, sim.vel, true); missile.stop(); snd.hush(); doneT = 0; skipped = false; if (race.on) return race.finish(); const t = Math.floor(sim.time * 100) / 100, old = D.best[lv.id], md = medalFor(lv, t), om = old ? medalFor(lv, old.t) : 0;
   const got = 40 + Math.round(sim.style / 20) + (old ? 0 : 100) + Math.max(0, md - om) * 50; D.scrap += got; D.runs++;
   result = { t, md, got, old, style: sim.style, log: { ...sim.log } }; const nb = { ...(old || { t: 1e9, style: 0 }) }; if (t < nb.t) { nb.t = t; nb.splits = splits.slice(); } nb.style = Math.max(nb.style, sim.style); D.best[lv.id] = nb; save.write();
 }
@@ -247,9 +253,9 @@ function update(dt) {
       acc += race.on ? race.clock(dt) : Math.min(dt, 0.1) * slow; while (acc >= DT) { acc -= DT; pp.copy(sim.pos); pn.copy(sim.nose); sim.step(i); if (pilot) Object.assign(i, pilot()); for (const e of sim.ev.splice(0)) event(e); offT = sim.thrusting ? 0 : offT + DT; }
       for (const e of sim.ev.splice(0)) event(e);
       if (sim.state === 'dead') { if ((deadT += dt) > 0.75) sim.respawn(), sim.ev.splice(0).forEach(event); }
-      if (sim.state === 'done') { const a = doneT; doneT += dt; tank.toss(dt); for (const [q, x, y] of [[0.16, 1.6, 1], [0.38, -1.8, 0.4], [0.7, 0.4, 1.8]]) if (a < q && doneT >= q) { fx.boom(t1.copy(boomAt).add(t2.set(x, y, x)), q < 0.2, boomAt.y - 1.2); shake = Math.max(shake, 0.8); } if (doneT > 2.1) race.on ? race.watch() : showResult(); }
+      if (sim.state === 'done') { doneT += dt; if (doneT > VIEW || skipped) race.on ? race.watch() : showResult(); }
     } else if (screen === 'result') doneT += dt;
-    const k = clamp(acc / DT, 0, 1); rp.lerpVectors(pp, sim.pos, k); rn.lerpVectors(pn, sim.nose, k).normalize(); if (race.on) race.frame(dt, clock); if (race.on || screen !== 'pause' && screen !== 'settings') { gfx.updateMovers(sim.time); fly(dt); } hud(dt); if (live) flightSound(dt); if (sim.state === 'done' || sim.state === 'watch') snd.hush();
+    const k = clamp(acc / DT, 0, 1); rp.lerpVectors(pp, sim.pos, k); rn.lerpVectors(pn, sim.nose, k).normalize(); if (race.on) race.frame(dt, clock); if (race.on || screen !== 'pause' && screen !== 'settings') { gfx.updateMovers(sim.time); fly(dt); } hud(dt); if (live) flightSound(dt); if (sim.state === 'done' || sim.state === 'watch') snd.hush(); blast.sound();
   } else if (screen !== 'load') {
     menuT += dt; right.set(Math.cos(spot.yaw), 0, -Math.sin(spot.yaw)); missile.root.visible = true; dots.count = 0; ring.visible = false; missile.finMat.emissiveIntensity = 0; missile.update(dt, spot.p, UP, right, clock); if (!missile.emote && screen !== 'shop' && menuT > nextIdle) { missile.play(Math.random() < 0.6 ? 'smoke' : D.emotes[Math.random() * D.emotes.length | 0]); nextIdle = menuT + rnd(13, 19); }
     menuCam(dt); shadowAt(spot.p); const g = missile.glowK; gfx.flame.intensity = g * 6; gfx.flame.position.copy(spot.p).add(t1.set(0, 0.6, 0)).addScaledVector(gfx.cam.getWorldDirection(t2), -1); fx.tips(missile.tips(), false); gfx.updateMovers(clock); fx.update(dt);
@@ -257,9 +263,11 @@ function update(dt) {
 }
 let relaunch = false, pilot = null;
 function fly(dt) {
-  const s = sim, on = s.state === 'fly' || s.state === 'ready'; missile.root.visible = on; dots.count = 0; ring.visible = false;
-  if (s.state === 'watch') { shadow.visible = false; gfx.flame.intensity = 0; race.follow(dt); fx.tips(missile.tips(), false); fx.update(dt); return; }
-  if (s.state === 'done') { const c = gfx.cam, a = doneT * 0.16 + s.view + 0.4, R = 15 + Math.min(doneT, 1.5) * 5; mc.P.copy(boomAt).add(t1.set(Math.sin(a) * R, 6.5, Math.cos(a) * R)); t2.copy(mc.P).sub(boomAt).normalize(); const h = level.world.ray(t1.copy(boomAt).setY(boomAt.y + 2.5), t2, R); if (h) mc.P.copy(h.point).addScaledVector(t2, -1); c.position.lerp(mc.P, 1 - Math.exp(-dt * 2.2)); c.lookAt(t1.copy(boomAt).setY(boomAt.y + (innerHeight > innerWidth ? -4 : -1.5))); doShake(dt); gfx.flame.intensity = Math.max(150 + Math.sin(clock * 23) * 25 + Math.sin(clock * 37) * 20, 900 * (1 - doneT * 2)); if (doneT > 0.4) fx.burn(boomAt, dt); gfx.flame.position.copy(boomAt).setY(boomAt.y + 3); shadow.visible = false; fx.tips(missile.tips(), false); fx.update(dt); return; }
+  const s = sim, on = s.state === 'fly' || s.state === 'ready', bt = blast.update(dt); missile.root.visible = on; dots.count = 0; ring.visible = false;
+  if (s.state === 'watch') { shadow.visible = false; gfx.flame.intensity = 0; race.follow(dt); doShake(dt); blast.lamp(gfx.flame); fx.tips(missile.tips(), false); fx.update(dt); return; }
+  if (s.state === 'done') { // the last metres into the tank, then the view of the wreck
+    if (blast.held) { missile.root.visible = true; missile.update(dt, blast.mp, blast.mn, right, clock); } blast.camera(dt, s.view, screen === 'result'); if (!blast.held) doShake(dt); gfx.flame.intensity = 0; blast.lamp(gfx.flame); shadow.visible = false; fx.tips(missile.tips(), false); fx.update(bt); return;
+  }
   if (s.state === 'dead') { doShake(dt); shadow.visible = false; gfx.flame.position.copy(boomAt); gfx.flame.intensity = Math.max(0, 400 * (1 - deadT * 3)); fx.tips(missile.tips(), false); fx.update(dt); return; }
   flyCam(dt); path();
   missile.update(dt, rp, rn, right, clock); missile.root.updateMatrixWorld(); missile.tail(tail); const th = s.thrusting;
@@ -288,4 +296,4 @@ apply(); snd.preload();
 (async () => { const s = await fetchLevel('green-halt'); level = null; await useLevel('green-halt', 'One Way Trip'); setSpot(s.meta); missile.setSkin(D.skin); fillHome(); const code = new URLSearchParams(location.search).get('room'); if (code) race.open(code); else show('home'); })().catch(e => { console.error(e); if (!$('lErr').textContent) $('lErr').textContent = window.DecompressionStream ? 'Something went wrong while loading. Reload the page to try again.' : 'This browser is too old for the game. Please update it.'; });
 requestAnimationFrame(loop);
 // handle for the automated flight test
-window.owt = { race, get s() { return { sim, screen, level, D }; }, play, go, menu, gfx, missile, fx, spot, setSpot, input, snd, step(dt) { update(dt); gfx.render(clock); }, set manual(v) { manual = v; }, set pilot(f) { pilot = f; }, set frozen(v) { frozen = v; }, view(p, l) { gfx.cam.position.set(...p); gfx.cam.lookAt(...l); gfx.render(clock); } };
+window.owt = { race, get s() { return { sim, screen, level, D }; }, play, go, menu, gfx, missile, fx, blast, spot, setSpot, input, snd, step(dt) { update(dt); gfx.render(clock); }, set manual(v) { manual = v; }, set pilot(f) { pilot = f; }, set frozen(v) { frozen = v; }, view(p, l) { gfx.cam.position.set(...p); gfx.cam.lookAt(...l); gfx.render(clock); } };
