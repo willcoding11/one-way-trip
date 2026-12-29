@@ -56,13 +56,15 @@ export class Sim {
     if (x) { _a.copy(n); const c = Math.cos(w * x), k = Math.sin(w * x); n.multiplyScalar(c).addScaledVector(s, k); s.multiplyScalar(c).addScaledVector(_a, -k); }
     n.normalize(); s.addScaledVector(n, -s.dot(n)).normalize();
   }
-  // how much of a steady picture there is here, 0..1: comes in over the 20 m before the stretch, goes out over the 45 m after it
+  // how much of a steady picture there is here, 0..1: comes in over the 20 m before the stretch, goes out over z.out metres after it
   steady() {
-    const s = this.progS; for (const z of this.views) { const k = ramp(z.s[0] - 20, z.s[0], s) * (1 - ramp(z.s[1], z.s[1] + 45, s)); if (k > 0) return { z, k }; } return { z: null, k: 0 };
+    const s = this.progS; for (const z of this.views) { const k = ramp(z.s[0] - 20, z.s[0], s) * (1 - ramp(z.s[1], z.s[1] + z.out, s)); if (k > 0) return { z, k }; } return { z: null, k: 0 };
   }
-  // the picture turns to where the flight goes, at low speed to where the nose leans; in a steady stretch it keeps looking one way
+  // the picture turns to where the flight goes, at low speed to where the nose leans; in a steady stretch it keeps looking one way and only leans a little to where it drifts
   turnView() {
-    const { z: hold, k: held } = this.steady(); if (hold) { this.view = wrap(this.view + clamp(wrap(hold.yaw - this.view) * 3, -2.4, 2.4) * held * DT); if (held > 0.999) return; }
+    const { z: hold, k: held } = this.steady(); if (hold) {
+      const lean = Math.atan2(this.vel.x * Math.cos(hold.yaw) - this.vel.z * Math.sin(hold.yaw), 10) * hold.follow; this.view = wrap(this.view + clamp(wrap(hold.yaw - lean - this.view) * 2.2, -2.4, 2.4) * held * DT); if (held > 0.999) return;
+    }
     const v = this.vel, n = this.nose, fx = -Math.sin(this.view), fz = -Math.cos(this.view), sp = Math.hypot(v.x, v.z), k = Math.min(1.6, sp * 0.05) / (sp || 1);
     let x = v.x * k, z = v.z * k; if (n.x * fx + n.z * fz > -0.25) { const q = this.landed ? 0.8 : 0.55; x += n.x * q; z += n.z * q; }
     const m = Math.hypot(x, z); if (m < 0.12) return; const e = wrap(Math.atan2(-x, -z) - this.view);
