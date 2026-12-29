@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<base href="../">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="robots" content="noindex">
+<title>One Way Trip: flight test</title>
+<link rel="icon" href="assets/icon.png">
+<style>
+@font-face{font-family:Pixelify;src:url(assets/fonts/pixelify.woff2) format("woff2");font-weight:700;font-display:block}
+@font-face{font-family:Jersey;src:url(assets/fonts/jersey.woff2) format("woff2");font-display:block}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:#161514;color:#f6f3ea;font:22px/1.2 Jersey,monospace;-webkit-user-select:none;user-select:none;text-shadow:2px 0 #000,-2px 0 #000,0 2px #000,0 -2px #000,2px 2px #000,-2px 2px #000,2px -2px #000,-2px -2px #000}
+#view{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;display:block}
+#touch{position:fixed;inset:0;touch-action:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:6px 0;text-shadow:inherit;cursor:pointer;text-align:left}
+button:hover{color:#ffe21a}button:focus-visible{outline:2px solid #ffe21a;outline-offset:3px}
+#bar{position:fixed;left:max(20px,env(safe-area-inset-left));right:max(20px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));display:flex;justify-content:space-between;align-items:flex-start;gap:18px;pointer-events:none}
+#bar button{pointer-events:auto}
+#tune{display:flex;flex-direction:column;font-size:24px}#tune span{color:#c9c4b8}#tune .on{color:#ffe21a}#tune b{font-weight:400;display:inline-block;min-width:18px}
+#acts{display:flex;flex-direction:column;align-items:flex-end}#acts button{padding:3px 0}
+#speed{position:fixed;right:max(20px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));font:700 44px/1 Pixelify}#speed small{font:22px Jersey}
+#time{position:fixed;left:50%;transform:translateX(-50%);top:max(12px,env(safe-area-inset-top));font:700 34px/1 Pixelify}
+#msg{position:fixed;left:0;right:0;top:24%;text-align:center;font:700 44px/1 Pixelify;pointer-events:none}
+#hint{position:fixed;left:0;right:0;bottom:max(20px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;font-size:25px;pointer-events:none;padding:0 130px}
+#hint b{font-weight:400;color:#ffe21a}
+#stick,#go{display:none}
+.touch #stick{display:block;position:fixed;left:104px;top:calc(100% - 116px);width:120px;height:120px;margin:-60px;border:3px solid rgba(255,255,255,.55);border-radius:50%;opacity:.6;pointer-events:none}
+#stick i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:rgba(255,255,255,.6)}
+.touch #go{display:flex;align-items:center;justify-content:center;position:fixed;right:max(22px,env(safe-area-inset-right));bottom:max(30px,env(safe-area-inset-bottom));width:132px;height:132px;border-radius:50%;background:rgba(255,226,26,.85);color:#000;text-shadow:none;font:700 42px/1 Pixelify;pointer-events:none}
+.touch #go.on{background:#ff8412}
+.touch #speed{right:auto;left:50%;transform:translateX(-50%);font-size:34px}
+.touch #hint{bottom:auto;top:max(110px,30%);padding:0 24px;font-size:23px}
+.touch #acts{font-size:20px}.touch #time{top:52px;font-size:28px}
+#load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#161514;font:700 34px Pixelify}
+@media(max-height:480px){.touch #hint{top:64px}.touch #time{top:12px}.touch #acts{font-size:19px}}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="touch"><div id="stick"><i></i></div><div id="go">Go</div></div>
+<div id="bar"><button id="tune" aria-label="Switch tuning"></button><div id="acts"><button id="bPlace"></button><button id="bAgain"></button><button id="bInv"></button></div></div>
+<div id="time"></div><div id="msg" role="status"></div><div id="hint"></div><div id="speed"></div>
+<div id="load">Loading</div>
+<script type="module" src="feel/feel.js"></script>
+</body>
+</html>
