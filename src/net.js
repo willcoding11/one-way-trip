@@ -24,6 +24,8 @@ export const cleanName = s => letters(s).replace(/\s+/g, ' ').trim().slice(0, 12
 const num = (x, a, b, d = a) => Number.isFinite(x) ? Math.max(a, Math.min(b, x)) : d;
 const cleanSkin = s => SKINS.some(k => k.id === s) ? s : 'standard', cleanLevel = s => LEVELS.some(l => l.id === s) ? s : LEVELS[0].id;
 const cleanSlot = s => LEVELS.some(l => l.id === s) ? s : RANDOM;
+// the points of somebody who leaves in a match stay, for when they come back
+const keep = (R, m) => { if (m && R.round) R.old = [...R.old.filter(o => o.pid !== m.pid), { pid: m.pid, pts: m.pts, won: m.won }].slice(-16); };
 const okPid = s => typeof s === 'string' && /^[A-Z0-9]{12}$/.test(s);
 function cleanRoom(r) {
   if (!r || typeof r !== 'object' || !Array.isArray(r.members) || !Array.isArray(r.fins) || !['lobby', 'load', 'race', 'done'].includes(r.phase) || !okPid(r.host)) return null;
@@ -135,7 +137,7 @@ export class Net {
       catch (e) { if (off()) return; if (e.message === 'full') return this.fail('The room is full.'); await wait(0.4); }
     }
     if (off()) return;
-    try { const p = await this.open(id(old.code, next)); if (off()) return p.destroy(); this.peer?.destroy(); const R = structuredClone(this.R); R.members = R.members.filter(m => m.pid !== old.host); R.host = this.pid; R.epoch = next; if (R.phase === 'done') R.next = Math.max(R.next, this.now() + 6); /* time for the others to come back */ this.on.wait(''); return this.host(p, R); }
+    try { const p = await this.open(id(old.code, next)); if (off()) return p.destroy(); this.peer?.destroy(); const R = structuredClone(this.R); keep(R, R.members.find(m => m.pid === old.host)); R.members = R.members.filter(m => m.pid !== old.host); R.host = this.pid; R.epoch = next; if (R.phase === 'done') R.next = Math.max(R.next, this.now() + 6); /* time for the others to come back */ this.on.wait(''); return this.host(p, R); }
     catch (e) { if (off()) return; if (e.message === 'taken') try { await fresh(); await this.enter(await this.seek(this.peer, [[id(old.code, next)]], 9)); return this.on.wait(''); } catch { if (off()) return; } }
     this.fail('Connection lost. You are out of the room.');
   }
@@ -172,7 +174,7 @@ export class Net {
     l.pid = m.pid; l.slot = m.slot; delete this.away[m.pid]; this.news(old, R); this.push();
   }
   unique(n) { const has = x => this.R.members.some(m => m.name === x); if (!has(n)) return n; for (let i = 2; ; i++) if (!has(`${n.slice(0, 10)} ${i}`)) return `${n.slice(0, 10)} ${i}`; }
-  drop(slot) { const R = this.R, old = structuredClone(R), g = R.members.find(m => m.slot === slot); if (g && R.round) R.old = [...R.old.filter(o => o.pid !== g.pid), { pid: g.pid, pts: g.pts, won: g.won }].slice(-16); R.members = R.members.filter(m => m.slot !== slot); this.news(old, R); this.check(); this.push(); }
+  drop(slot) { const R = this.R, old = structuredClone(R), g = R.members.find(m => m.slot === slot); keep(R, g); R.members = R.members.filter(m => m.slot !== slot); this.news(old, R); this.check(); this.push(); }
   push() { if (!this.isHost) return; for (const l of this.links.values()) if (l.pid) l.send({ k: 'room', R: this.R, now: this.now() }); this.on.room(this.R, this.R); }
   // something a player reports, the host itself included
   act(m, x) {
