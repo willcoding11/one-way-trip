@@ -215,7 +215,7 @@ function event(e) {
     case 'takeoff': missile.stop(); if (sim.time > 0.2) fx.puff(t1.copy(sim.pos).setY(sim.pos.y - 1.4), 16, 9, 1.6); break;
     case 'land': fx.puff(t1.copy(sim.pos).setY(sim.pos.y - 1.4), 16, 9, 1.7); snd.play('land', clamp(0.35 + e.hard / 18, 0.35, 1), rnd(0.94, 1.05)); if (e.hard > 2) squeak(); shake = Math.max(shake, e.hard / 40); break;
     case 'bump': if (e.vn > 2) { snd.play('bump' + (1 + Math.random() * 3 | 0), clamp(e.vn / 16, 0.12, 0.85), rnd(0.88, 1.1)); squeak(); fx.bump(t1.copy(sim.pos).addScaledVector(e.n, -0.5), e.n); shake = Math.max(shake, e.vn / 34); } break;
-    case 'crash': missile.stop(); boomAt.copy(sim.pos); fx.boom(sim.pos, false, sim.pos.y - 6); snd.play(e.reason === 'water' ? 'splash' : 'crash', 0.75, rnd(0.94, 1.05)); shake = 1; deadT = 0; msg(WHY[e.reason] || WHY.wall, 9); break;
+    case 'crash': missile.stop(); boomAt.copy(sim.pos); fx.boom(sim.pos, false, sim.pos.y - 6); snd.play(e.reason === 'water' ? 'splash' : 'crash', 0.75, rnd(0.94, 1.05)); shake = 1; deadT = 0; msg(race.crashed() ? 'NO MISSILES LEFT' : WHY[e.reason] || WHY.wall, 9); break;
     case 'door': snd.play('clank' + (1 + Math.random() * 4 | 0), 0.5, 0.7); break;
     case 'respawn': msg(''); snap(); cam.pitch = sim.steady().k ? cam.pitch : 0; break;
     case 'checkpoint': { splits[e.i] = sim.time; const b = D.best[lv.id]?.splits?.[e.i], s = $('split'); if (b) { const d = sim.time - b; s.textContent = `${d < 0 ? '-' : '+'}${dec(Math.abs(d))}`; s.className = 'px ' + (d < 0 ? 'ahead' : 'late'); splitT = 1.6; } break; }
@@ -306,7 +306,7 @@ function update(dt) {
       const i = race.on && screen !== 'fly' ? {} : pilot ? pilot() : input.read(); if (!pilot && !race.on) { if (!i.go) relaunch = false; else if (relaunch) i.go = false; if (sim.state === 'ready' && i.go) sim.launch(); } if (screen === 'fly' && !pilot) learn(i);
       acc += race.on ? race.clock(dt) : Math.min(dt, 0.1) * slow; while (acc >= DT) { acc -= DT; pp.copy(sim.pos); pn.copy(sim.nose); sim.step(i); if (pilot) Object.assign(i, pilot()); for (const e of sim.ev.splice(0)) event(e); offT = sim.thrusting ? 0 : offT + DT; }
       for (const e of sim.ev.splice(0)) event(e);
-      if (sim.state === 'dead') { if ((deadT += dt) > 0.75) sim.respawn(), sim.ev.splice(0).forEach(event); }
+      if (sim.state === 'dead') { deadT += dt; if (race.spent) { if (deadT > 1.4) race.retire(); } else if (deadT > 0.75) sim.respawn(), sim.ev.splice(0).forEach(event); }
       if (sim.state === 'done') { doneT += dt; if (sim.free) { if (doneT > (blast.S1?.show || 0) + 1.5 || skipped) freeBack(); } else if (doneT > blast.view || skipped) race.on ? race.watch() : showResult(); }
     } else if (screen === 'result') doneT += dt;
     const k = clamp(acc / DT, 0, 1); rp.lerpVectors(pp, sim.pos, k); rn.lerpVectors(pn, sim.nose, k).normalize(); if (race.on) race.frame(dt, clock); if (race.on || !['pause', 'map', 'settings', 'help'].includes(screen)) { gfx.updateMovers(sim.time); gfx.updateDoors(sim.doors, dt); fly(dt); if (arena.on) { if (!blast.on) tank.visible = false; arena.update(clock); } } hud(dt); if (live) flightSound(dt); if (sim.state === 'done' || sim.state === 'watch') snd.hush(); if (race.on || !['pause', 'map', 'settings', 'help'].includes(screen)) blast.sound();
