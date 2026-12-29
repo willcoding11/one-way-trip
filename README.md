@@ -16,6 +16,16 @@ Play: https://willcoding11.github.io/one-way-trip/
 
 Fly close to things for style and fuel. Progress is kept in the browser.
 
+## Racing friends
+
+Menu, Race friends, Create a room, then send the link or the six-character code. Up
+to eight fly the same route at the same time and can knock each other off course.
+R, or a crash, puts you back at the last checkpoint while the clock runs.
+
+The browsers connect to each other directly (WebRTC), so players in a room could
+find out each other's IP address. There is no relay server: some school, guest and
+mobile networks block direct connections, and the game says so when that happens.
+
 ## Building
 
     npm install

@@ -56,6 +56,12 @@ Both are cut down to the characters the game uses. The licence text is in
 - three.js, MIT, Copyright 2010-2025 three.js authors
 - three-mesh-bvh, MIT, Copyright 2018 Garrett Johnson
 - meshoptimizer, MIT, Copyright 2016-2025 Arseny Kapoulkine
+- PeerJS, MIT, Copyright 2015 Michelle Bu and Eric Zhang; with eventemitter3 (MIT),
+  peerjs-js-binarypack (MIT), webrtc-adapter (BSD-3-Clause), sdp (MIT) and
+  @msgpack/msgpack (ISC)
+
+Rooms use the free public PeerJS service (https://peerjs.com) to introduce browsers
+to each other, and the public STUN servers of Google and Cloudflare.
 
 The licence texts are in `LICENSES.txt`.
 
