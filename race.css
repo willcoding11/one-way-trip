@@ -41,8 +41,8 @@
 #rank .place{font-size:64px;line-height:.86;margin-bottom:4px}#rank .place small{font-size:.5em}
 #pNote,#pause small,[data-go=end]{display:none}.race.host #pause [data-go=end]{display:block}.race #pNote{display:block}.race #pause small{display:inline}.race #pause [data-go=board],.watch #pause [data-go=restart]{display:none}#pNote{font:400 25px Jersey}
 #spec{position:fixed;display:none;left:50%;transform:translateX(-50%);bottom:max(var(--b),4vh);align-items:center;background:rgba(22,21,20,.94);font-size:22px}
-.watch[data-screen=fly] #spec{display:flex}#spec button{padding:12px 18px}#spec button:hover{background:var(--yel);color:#000}#spec span{min-width:170px;text-align:center;white-space:nowrap}
-.watch #touch,.watch #cEmote,.watch #corner>:not(.mic),.watch #speed,.watch #mark,.watch #pops,.watch #style,.watch #split{display:none!important}
+.watch[data-screen=fly] #spec{display:flex;z-index:1}#spec button{padding:12px 18px}#spec button:hover{background:var(--yel);color:#000}#spec span{min-width:170px;text-align:center;white-space:nowrap}
+.watch #corner{z-index:1}.watch #stick,.watch #tGo,.watch #cEmote,.watch #corner>:not(.mic),.watch #speed,.watch #mark,.watch #pops,.watch #style,.watch #split{display:none!important}
 .touch.race #pops{top:calc(var(--t) + 250px)}
 /* voice: the mic button is bright while the mic is live, on every screen */
 .mic{flex:none;width:46px;min-height:42px;background:#38352f var(--nomic) center/28px auto no-repeat;image-rendering:pixelated}.mic.on{background-color:#7dff5a;background-image:var(--mic)}.mic.talk{box-shadow:0 0 0 3px #fff}.mic.busy{opacity:.5}
