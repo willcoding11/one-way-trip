@@ -226,7 +226,7 @@ export class Level {
     }
   }
   write(file) {
-    const origin = this.min.map((v, k) => (v + this.max[k]) / 2), ext = Math.max(...this.max.map((v, k) => v - this.min[k])) / 2 + 60, scale = ext / 32000;
+    const origin = this.min.map((v, k) => (v + this.max[k]) / 2), room = Math.max(...this.max.map((v, k) => v - this.min[k])) / 2 + 60, ext = this.v.reduce((m, v, i) => Math.max(m, Math.abs(v - origin[i % 3])), room), scale = ext / 32000; if (ext > room) console.log(this.id, `reaches ${Math.round(ext - room)} m past its box`); // corners are 16 bit numbers: one outside would come back on the far side of the level
     const V = this.v.length / 3, big = V > 65535, bufs = []; let off = 0; const put = b => { bufs.push(b); off += b.length; const p = (4 - off % 4) % 4; if (p) { bufs.push(Buffer.alloc(p)); off += p; } };
     const groups = [{ name: 'solid', v: V, i: this.i.length, scale, origin }];
     const S = this.start || {}, a = this.route[0], b = this.route[3], sp = S.p || a.slice(0, 3), yaw = S.yaw ?? Math.atan2(-(b[0] - a[0]), -(b[2] - a[2]));
