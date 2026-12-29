@@ -1,5 +1,5 @@
 // Level construction kit: signed-distance terrain (surface nets) + hand-placed structures, written to one binary.
-// Materials: 0 terrain, 1 concrete, 2 track bed, 3 steel, 4 lining, 5 water, 6 pale stone, 7 painted hazard, 8 wood, 9 train car, 10 loco, 11 lamp
+// Materials: 0 terrain, 1 concrete, 2 track bed, 3 steel, 4 lining, 5 water, 6 pale stone, 7 painted hazard, 8 wood, 9 train car, 10 loco, 11 lamp, 12 leaves
 import fs from 'node:fs'; import zlib from 'node:zlib';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import { noise3, fbm, ridge, clamp, smooth, lerp } from '../src/noise.js';
@@ -202,6 +202,16 @@ export class Level {
     for (let i = 0; i < fr.length - 1; i++) for (let k = 0; k < sides; k++) { const a = k / sides * 6.28319, b = (k + 1) / sides * 6.28319; this.face([P(fr[i], a, r), P(fr[i], b, r), P(fr[i + 1], b, r), P(fr[i + 1], a, r)], 4, 0.7); this.face([P(fr[i], a, r + 0.6), P(fr[i + 1], a, r + 0.6), P(fr[i + 1], b, r + 0.6), P(fr[i], b, r + 0.6)], mat); }
     fr.forEach((f, i) => { if (i === 0 || i === fr.length - 1 || (ribs && i % 3 === 0)) for (let k = 0; k < sides; k++) { const a = k / sides * 6.28319, b = (k + 1) / sides * 6.28319, A = { ...f, p: add(f.p, f.d, -0.5) }, B = { ...f, p: add(f.p, f.d, 0.5) }; this.hexa([P(A, a, r - 0.05), P(A, b, r - 0.05), P(B, b, r - 0.05), P(B, a, r - 0.05), P(A, a, r + 1.3), P(A, b, r + 1.3), P(B, b, r + 1.3), P(B, a, r + 1.3)], i === 0 || i === fr.length - 1 ? 7 : mat); } });
     return this;
+  }
+  // tapered round column between two points, and a rough ball
+  cyl(a, b, ra, rb, mat, n = 8, caps = true) {
+    const d = nrm(sub(b, a)), R = nrm(cross(d, Math.abs(d[1]) > 0.95 ? [1, 0, 0] : [0, 1, 0])), U = cross(R, d), P = (o, t, r) => add(add(o, R, Math.cos(t) * r), U, Math.sin(t) * r), A = i => i / n * 6.28319;
+    for (let i = 0; i < n; i++) this.face([P(a, A(i), ra), P(a, A(i + 1), ra), P(b, A(i + 1), rb), P(b, A(i), rb)], mat, 0.9);
+    if (caps) for (const [o, r] of [[a, ra], [b, rb]]) this.face(Array.from({ length: n }, (_, i) => P(o, A(i), r)), mat, 0.9); return this;
+  }
+  ball(c, r, mat, h = r, seed = 0, n = 8, m = 5) {
+    const P = (i, j) => { const u = i % n / n * 6.28319, v = j / m * Math.PI, k = 1 + (j % m ? noise3(Math.cos(u) * 2 + seed, v * 2, Math.sin(u) * 2) * 0.35 : 0); return [c[0] + Math.cos(u) * Math.sin(v) * r * k, c[1] + Math.cos(v) * h * k, c[2] + Math.sin(u) * Math.sin(v) * r * k]; };
+    for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const q = [P(i, j), P(i, j + 1), P(i + 1, j + 1), P(i + 1, j)]; this.face(j === 0 ? q.slice(0, 3) : j === m - 1 ? [q[0], q[1], q[3]] : q, mat, 0.6 + 0.4 * (1 - j / m)); } return this;
   }
   water(y, box = null, c = 5) { this.waters.push({ y, box, c }); return this; }
   buildWater() {
