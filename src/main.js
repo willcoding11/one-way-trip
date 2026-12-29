@@ -1,4 +1,5 @@
 // Game loop, camera, screens.
+import { fmt, num, dec, NO_TIME } from './format.js';
 import * as THREE from 'three';
 import { Gfx } from './gfx.js';
 import { Fx, FLAMES } from './fx.js';
@@ -14,12 +15,11 @@ import { Audio } from './audio.js';
 import { Input } from './input.js';
 import { save } from './save.js';
 import { Race } from './race.js';
+import { makePops, trickLine } from './pops.js';
 import { Blast } from './blast.js';
 
 const $ = id => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), DOWN = V(0, -1, 0);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), rnd = (a, b) => a + Math.random() * (b - a), D = save.d;
-const fmt = t => { const c = Math.floor(t * 100 + 1e-6); return `${Math.floor(c / 6000)}:${String(Math.floor(c / 100) % 60).padStart(2, '0')},${String(c % 100).padStart(2, '0')}`; };
-const num = n => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, '.');
 
 const gfx = new Gfx($('view')), fx = new Fx(gfx.scene, gfx.cam), snd = new Audio();
 let screen = 'load', prevScreen = 'home', sim = null, level = null, lv = null, acc = 0, clock = 0, last = performance.now(), paused = false, deadT = 0, doneT = 0, shake = 0, menuT = 0, nextIdle = 5, splits = [], roomT = 0, roomV = 0, nearWas = 99, offT = 9, slow = 1, frozen = false;
@@ -50,10 +50,10 @@ const input = new Input($('view'), {
     if (screen === 'pause' && (c === 'Escape' || c === 'KeyP') && performance.now() - pausedAt > 250) return go('resume');
     if ((screen === 'pause' || screen === 'result') && c === 'KeyR') return go('restart');
     if (screen === 'result' && c === 'Escape') return go('board');
-    if (c === 'Escape' && ['board', 'shop', 'settings'].includes(screen) || c === 'Escape' && screen === 'room' && !race.net.R) return go(screen === 'settings' ? 'back' : 'home');
+    if (c === 'Escape' && ['board', 'shop', 'settings', 'help'].includes(screen) || c === 'Escape' && screen === 'room' && !race.net.R) return go(screen === 'settings' || screen === 'help' ? 'back' : 'home');
     if (c === 'ArrowDown' || c === 'ArrowUp' || c === 'ArrowLeft' || c === 'ArrowRight') {
       const b = [...$(screen)?.querySelectorAll('button:not(:disabled),input,a') || []].filter(e => e.offsetParent); if (!b.length || document.activeElement?.type === 'range' && /Left|Right/.test(c)) return;
-      const i = b.indexOf(document.activeElement); b[(i + (/Down|Right/.test(c) ? 1 : -1) + b.length) % b.length].focus();
+      const i = b.indexOf(document.activeElement), d = /Down|Right/.test(c) ? 1 : -1, tile = j => b[j]?.classList.contains('good'); b[/Down|Up/.test(c) && tile(i) && tile(i + d * 3) ? i + d * 3 : (i + d + b.length) % b.length].focus(); // the shop's tiles stand in threes
     }
   },
   up() { ringUp(); }, pick(i) { ringPick(i); }, tap() { snd.unlock(); skip(); }, device() { document.body.classList.toggle('touch', input.touch); hints(); }
@@ -78,7 +78,7 @@ async function fetchLevel(id) {
 }
 const frame = () => new Promise(r => { const t = setTimeout(r, 120); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r); }); });
 async function useLevel(id, name) {
-  const n = ++loads; if (level?.id !== id) {
+  const n = ++loads; blast.quiet(); if (level?.id !== id) {
     show('load'); $('lName').textContent = name; $('lErr').textContent = ''; await frame();
     let l; try { l = await fetchLevel(id); } catch (e) { $('lErr').textContent = 'Could not load this route. Check the connection and reload the page.'; throw e; }
     if (n !== loads) throw new Error('stale'); level = l; gfx.setLevel(level.meta, level.geo); const t = level.meta.target; tank.position.set(...t.p); tank.rotation.y = t.yaw || 0;
@@ -98,15 +98,16 @@ async function play(id) {
 }
 function restart(fresh) {
   if (race.on && fresh !== true) return race.reset(); if (!sim) return; sim.reset(); sim.reset(); missile.stop(); fx.clear(); blast.reset(); splits = []; acc = deadT = doneT = 0; shake = 0; slow = 1; relaunch = true; input.clear(); cam.pitch = cam.side = 0; nearWas = 99; snap();
-  shownStyle = 0; $('style').lastChild.textContent = '0'; $('pops').textContent = ''; $('split').textContent = ''; msg(''); hold = true; hints(); show('fly');
+  shownStyle = 0; $('style').lastChild.textContent = '0'; pops.clear(); $('split').textContent = ''; $('split').className = 'px'; msg(''); show('fly');
 }
-let hold = true, shownStyle = 0;
+let shownStyle = 0;
 const snap = () => { pp.copy(sim.pos); pn.copy(sim.nose); lastTail.copy(sim.pos).addScaledVector(sim.nose, -1.6); };
 function setPause(on) { if (on === (screen === 'pause')) return; if (on) { pausedAt = performance.now(); input.clear(); $('pName').textContent = lv.name; show('pause'); snd.hush(); } else { input.clear(); show('fly'); } }
 const canEmote = () => screen === 'fly' && sim?.state === 'fly';
 function emote(id) { if (!canEmote() || !D.emotes.includes(id)) return; if (D.emote !== id) { D.emote = id; save.write(); } missile.play(id); }
 // the emote ring: opens while E (or the button) is held, a quick tap plays the last one. The flight goes on meanwhile
 const RING = { on: false, down: false, t: 0, i: -1 };
+let squeakT = -9; const squeak = () => { if (D.skin === 'duck' && clock - squeakT > 1.4) { squeakT = clock; snd.play('squeak', 0.5, rnd(0.92, 1.1)); } };
 function ringDown() { if (!canEmote()) return; Object.assign(RING, { down: true, t: 0, i: D.emotes4.indexOf(D.emote) }); input.ring = true; }
 function ringShow() { if (!RING.on) { RING.on = input.still = true; $('ring').classList.add('on'); } drawRing($('ringIn'), D.emotes4.map(e => e && emoteById(e)), RING.i, { keys: !input.touch }); $('ringName').textContent = D.emotes4[RING.i] ? emoteById(D.emotes4[RING.i]).name : ''; }
 function ringPick(i) { if (!RING.down || RING.on && RING.i === i) return; if (D.emotes4[i]) RING.i = i; ringShow(); }
@@ -115,28 +116,28 @@ function ringTick(dt) { if (!RING.down) return; if (!input.ring || !canEmote()) 
 
 // ---- screens
 for (const b of document.querySelectorAll('.list button')) b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') b.focus({ preventScroll: true }); });
-function show(s) { if (screen === 'shop' && s !== 'shop') shop.left(); screen = s; if (input.touch) document.activeElement?.blur(); document.body.dataset.screen = s; input.active = s === 'fly' && !race.watching; if (s !== 'fly') { ringUp(false); snd.hush(); } if (s !== 'load' && s !== 'fly' && !input.touch) $(s).querySelector(s === 'shop' ? '.good.sel' : s === 'board' ? '.row.cur' : 'button')?.focus({ preventScroll: false }); }
+function show(s) { if (screen === 'shop' && s !== 'shop') shop.left(); screen = s; if (input.touch) document.activeElement?.blur(); document.body.dataset.screen = s; hints(); input.active = s === 'fly' && !race.watching; if (s !== 'fly') { ringUp(false); snd.hush(); } if (s !== 'load' && s !== 'fly' && !input.touch) $(s).querySelector(s === 'shop' ? '.good.sel' : s === 'board' ? '.row.cur' : 'button')?.focus({ preventScroll: false }); }
 const unlocked = i => i < 3 + Math.max(D.open || 0, LEVELS.filter(l => D.best[l.id]).length);
 const nextLevel = () => LEVELS.find((l, i) => unlocked(i) && !D.best[l.id]) || LEVELS.find(l => l.id === D.last) || LEVELS[0];
-async function menu(s) { sim = null; input.clear(); missile.stop(); if (document.body.dataset.menu !== '1' || level?.id !== 'green-halt') { await useLevel('green-halt', 'One Way Trip'); } fx.clear(); missile.setSkin(D.skin); menuT = 0; camSnap = true; nextIdle = rnd(3, 5); show(s); }
+async function menu(s) { sim = null; blast.reset(); input.clear(); missile.stop(); if (document.body.dataset.menu !== '1' || level?.id !== 'green-halt') { await useLevel('green-halt', 'One Way Trip'); } fx.clear(); missile.setSkin(D.skin); menuT = 0; camSnap = true; nextIdle = rnd(3, 5); show(s); }
 let camSnap = true;
 async function go(to) {
   if (screen === 'shop' && to === 'home' && shop.back) { snd.play('click', 0.28); return shop.back(); } if (race.go(to)) return;
   snd.unlock(); if (to !== 'play' && to !== 'resume' && to !== 'restart' && to !== 'next') snd.play('click', 0.28);
   if (to === 'full') return toggleFull();
   if (to === 'back') to = prevScreen === 'pause' ? 'pause' : 'home';
-  if (to === 'settings') prevScreen = screen;
+  if (to === 'settings' || to === 'help') prevScreen = screen;
   if (to === 'play') return play(nextLevel().id); if (to === 'resume') return setPause(false); if (to === 'restart') return restart();
   if (to === 'next') { const i = LEVELS.indexOf(lv); return play(LEVELS[(i + 1) % LEVELS.length].id); }
   if (to === 'pause') return show('pause');
-  if (to === 'board') fillBoard(); if (to === 'shop') shop.open(); if (to === 'settings') fillSet(); if (to === 'home') fillHome();
-  if (sim && to !== 'settings') return menu(to); show(to);
+  if (to === 'board') fillBoard(); if (to === 'shop') shop.open(); if (to === 'settings') fillSet(); if (to === 'help') fillKeys(); if (to === 'home') fillHome();
+  if (sim && to !== 'settings' && to !== 'help') return menu(to); show(to);
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
 function fillHome() { $('nextName').textContent = nextLevel().name; }
 function fillBoard() {
   const n = LEVELS.filter(l => D.best[l.id]).length; $('bCount').textContent = `${n} of ${LEVELS.length} delivered`; const R = $('rows'); R.textContent = ''; const cur = nextLevel();
-  LEVELS.forEach((l, i) => { const b = document.createElement('button'), r = D.best[l.id], ok = unlocked(i); b.className = 'row' + (l === cur ? ' cur' : ''); b.disabled = !ok; b.innerHTML = `<span class="no">${i + 1}</span><span class="nm">${l.name}</span><span class="via">${ok ? l.via : `Opens after ${i - 2} deliveries`.replace(' 1 deliveries', ' 1 delivery')}</span><span class="n best">${r ? fmt(r.t) : ok ? '-:--,--' : ''}</span><span class="n sty">${r ? num(r.style) : ''}</span><i class="medal m${r ? medalFor(l, r.t) : 0}"></i>`; b.onclick = () => play(l.id); R.append(b); if (ok) flap(b.querySelector('.nm'), i); });
+  LEVELS.forEach((l, i) => { const b = document.createElement('button'), r = D.best[l.id], ok = unlocked(i); b.className = 'row' + (l === cur ? ' cur' : ''); b.disabled = !ok; b.innerHTML = `<span class="no">${i + 1}</span><span class="nm">${l.name}</span><span class="via">${ok ? l.via : `Opens after ${i - 2} deliveries`.replace(' 1 deliveries', ' 1 delivery')}</span><span class="n best">${r ? fmt(r.t) : ok ? NO_TIME : ''}</span><span class="n sty">${r ? num(r.style) : ''}</span><i class="medal m${r ? medalFor(l, r.t) : 0}"></i>`; b.onclick = () => play(l.id); R.append(b); if (ok) flap(b.querySelector('.nm'), i); });
 }
 // split-flap letters settling, once per visit
 function flap(el, i) { const w = el.textContent, A = 'ABCDEFGHIKLMNOPRSTUW'; let k = -i * 0.8; const f = () => { k += 1.4; if (k >= w.length || !el.isConnected) { el.textContent = w; return; } el.textContent = [...w].map((c, j) => j < k || c === ' ' ? c : A[Math.random() * A.length | 0].toLowerCase()).join(''); setTimeout(f, 28); }; f(); }
@@ -149,7 +150,7 @@ function fillSet() {
   document.querySelectorAll('.tg').forEach(b => { const k = b.dataset.set, w = () => { b.lastChild.textContent = s[k] ? 'On' : 'Off'; b.lastChild.className = s[k] ? '' : 'off'; }; w(); b.onclick = () => { s[k] = !s[k]; w(); apply(); save.write(); fillKeys(); snd.play('click', 0.28); }; }); fillKeys();
 }
 function fillKeys() {
-  const p = D.set.plane; $('keys').innerHTML = (input.touch ? [['Left thumb', `turns the nose, pull ${p ? 'down' : 'up'} to raise it`], ['Go', 'burns: tap it'], ['Emote', 'tap: the last one, hold: pick'], ['Restart', 'at once']] : [['Left, right', 'turn the nose, A and D too'], [p ? 'Down' : 'Up', `nose up, ${p ? 'S' : 'W'} too`], [p ? 'Up' : 'Down', `nose down, ${p ? 'W' : 'S'} too`], ['Space', 'burn: tap it'], ['E', 'last emote, hold to pick with WASD'], ['R', 'restart at once'], ['Esc', 'pause']]).map(a => `<span><b>${a[0]}</b> ${a[1]}</span>`).join('');
+  const p = D.set.plane; $('keys').innerHTML = $('keys2').innerHTML = (input.touch ? [['Left thumb', `turns the nose, pull ${p ? 'down' : 'up'} to raise it`], ['Go', 'hold it to burn'], ['Emote', 'tap: the last one, hold: pick'], ['Restart', 'at once']] : [['Left, right', 'turn the nose, A and D too'], [p ? 'Down' : 'Up', `nose up, ${p ? 'S' : 'W'} too`], [p ? 'Up' : 'Down', `nose down, ${p ? 'W' : 'S'} too`], ['Space', 'hold it to burn'], ['E', 'last emote, hold to pick with WASD'], ['R', 'restart at once'], ['Esc', 'pause']]).map(a => `<span><b>${a[0]}</b> ${a[1]}</span>`).join('');
 }
 // touch corner buttons
 $('cPause').onclick = () => setPause(true); $('cRestart').onclick = () => restart();
@@ -157,9 +158,12 @@ $('cPause').onclick = () => setPause(true); $('cRestart').onclick = () => restar
   b.addEventListener('pointerdown', e => { if (id !== null) return; e.preventDefault(); id = e.pointerId; x = e.clientX; y = e.clientY; try { b.setPointerCapture(id); } catch { /* synthetic */ } b.classList.add('on'); ringDown(); });
   b.addEventListener('pointermove', e => { if (e.pointerId !== id) return; const a = e.clientX - x, c = e.clientY - y, l = Math.hypot(a, c), k = Math.min(1, 30 / (l || 1)); $('ringKnob').style.transform = `translate(${a * k}px,${c * k}px)`; if (l > 18) ringPick(Math.abs(a) > Math.abs(c) ? a > 0 ? 1 : 3 : c > 0 ? 2 : 0); });
   const up = ok => e => { if (e.pointerId !== id) return; id = null; b.classList.remove('on'); ringUp(ok); }; b.addEventListener('pointerup', up(true)); b.addEventListener('pointercancel', up(false)); b.addEventListener('lostpointercapture', up(false)); }
+// for whoever never finished a level: a pulse on the control that is needed next, one at a time, until it was used once
+const known = { go: false, steer: false };
 function hints() {
-  const pull = D.set.plane ? 'down' : 'up'; $('hint').innerHTML = !hold ? '' : race.on ? race.hint(input.touch) : (input.touch ? `<span><b>Go</b> burns: tap it</span><br><span>Left thumb turns the nose, pull ${pull} to raise it</span><br>` : `<span><b>Space</b> burns: tap it</span><span><b>Arrows</b> turn the nose, <b>${pull}</b> raises it</span><br>`) + '<span>The ring shows where you drift. Point away from it and burn to turn or stop</span><br><span>Hit the tank at the end</span>' + (input.touch ? '' : '<span><b>E</b> emote, hold to pick</span><span><b>R</b> restart</span>');
+  const b = document.body.dataset, h = screen !== 'fly' || race.watching || race.on && sim?.state !== 'fly' || Object.keys(D.best).length || D.open ? '' : !known.go ? 'go' : !known.steer ? 'steer' : ''; if ((b.hint || '') === h) return; if (h) b.hint = h; else delete b.hint;
 }
+function learn(i) { if (known.go && known.steer) return; if (sim.state === 'fly') { if (i.go) known.go = true; if (known.go && Math.abs(i.x) + Math.abs(i.y) > 0.3) known.steer = true; } hints(); }
 let msgT = 0; function msg(s, t = 0, c = '') { const m = $('msg'); if (m.textContent !== s) m.textContent = s; m.className = 'px ' + c; msgT = t; }
 
 // ---- events from the simulation
@@ -167,33 +171,33 @@ const WHY = { wall: 'SIGNAL LOST', water: 'SUNK', mover: 'MIND THE GAP', airspac
 const pan = p => t1.copy(p).sub(gfx.cam.position).normalize().dot(right) * 0.7;
 function event(e) {
   switch (e.type) {
-    case 'launch': fx.launch(t1.copy(sim.pos).setY(sim.pos.y - 1.2)); snd.play('launch', 0.7); shake = 0.35; hold = false; hints(); break;
+    case 'launch': fx.launch(t1.copy(sim.pos).setY(sim.pos.y - 1.2)); snd.play('launch', 0.7); shake = 0.35; break;
     case 'burn': if (offT > 0.35) snd.play('ignite', 0.4, rnd(0.95, 1.06)); break;
     case 'takeoff': missile.stop(); if (sim.time > 0.2) fx.puff(t1.copy(sim.pos).setY(sim.pos.y - 1.4), 16, 9, 1.6); break;
-    case 'land': fx.puff(t1.copy(sim.pos).setY(sim.pos.y - 1.4), 16, 9, 1.7); snd.play('land', clamp(0.35 + e.hard / 18, 0.35, 1), rnd(0.94, 1.05)); shake = Math.max(shake, e.hard / 40); break;
-    case 'bump': if (e.vn > 2) { snd.play('bump' + (1 + Math.random() * 3 | 0), clamp(e.vn / 16, 0.12, 0.85), rnd(0.88, 1.1)); fx.bump(t1.copy(sim.pos).addScaledVector(e.n, -0.5), e.n); shake = Math.max(shake, e.vn / 34); } break;
+    case 'land': fx.puff(t1.copy(sim.pos).setY(sim.pos.y - 1.4), 16, 9, 1.7); snd.play('land', clamp(0.35 + e.hard / 18, 0.35, 1), rnd(0.94, 1.05)); if (e.hard > 2) squeak(); shake = Math.max(shake, e.hard / 40); break;
+    case 'bump': if (e.vn > 2) { snd.play('bump' + (1 + Math.random() * 3 | 0), clamp(e.vn / 16, 0.12, 0.85), rnd(0.88, 1.1)); squeak(); fx.bump(t1.copy(sim.pos).addScaledVector(e.n, -0.5), e.n); shake = Math.max(shake, e.vn / 34); } break;
     case 'crash': missile.stop(); boomAt.copy(sim.pos); fx.boom(sim.pos, false, sim.pos.y - 6); snd.play(e.reason === 'water' ? 'splash' : 'crash', 0.75, rnd(0.94, 1.05)); shake = 1; deadT = 0; msg(WHY[e.reason] || WHY.wall, 9); break;
-    case 'respawn': msg(''); snap(); cam.pitch = 0; break;
-    case 'checkpoint': { splits[e.i] = sim.time; const b = D.best[lv.id]?.splits?.[e.i], s = $('split'); if (b) { const d = sim.time - b; s.textContent = `${d < 0 ? '-' : '+'}${Math.abs(d).toFixed(2).replace('.', ',')}`; s.className = 'px ' + (d < 0 ? 'good' : 'bad'); splitT = 1.6; } break; }
-    case 'style': pop(e); break;
+    case 'respawn': msg(''); snap(); cam.pitch = sim.steady().k ? cam.pitch : 0; break;
+    case 'checkpoint': { splits[e.i] = sim.time; const b = D.best[lv.id]?.splits?.[e.i], s = $('split'); if (b) { const d = sim.time - b; s.textContent = `${d < 0 ? '-' : '+'}${dec(Math.abs(d))}`; s.className = 'px ' + (d < 0 ? 'ahead' : 'late'); splitT = 1.6; } break; }
+    case 'style': pops.add(e); break;
     case 'win': win(); break;
   }
 }
 let splitT = 0;
-function pop(e) { const d = document.createElement('div'); d.className = 'pp'; d.textContent = `+${num(e.pts)}`; const s = document.createElement('small'); s.textContent = e.name; d.append(s); const P = $('pops'); P.append(d); while (P.children.length > 4) P.firstChild.remove(); setTimeout(() => d.remove(), 1500); if (e.pts >= 60) { const q = $('style'); q.classList.remove('pop'); void q.offsetWidth; q.classList.add('pop'); } }
+const pops = makePops({ snd, num });
 let result = null, skipped = false;
 // a key or tap ends the view of the wreck; R and N at once, others not in the first moments, when somebody may still be steering
-function skip(c) { if (sim?.state !== 'done' || screen !== 'fly' || c === 'KeyR' || c === 'Escape' || c === 'KeyP') return false; if (c === 'KeyN' && !race.on) { go('next'); return true; } if (doneT > 0.7 && (!c || ['Space', 'Enter', 'KeyN'].includes(c))) { skipped = true; blast.cut(); } return true; }
+function skip(c) { if (sim?.state !== 'done' || screen !== 'fly' || c === 'KeyR' || c === 'Escape' || c === 'KeyP') return false; if (c === 'KeyN' && !race.on) { go('next'); return true; } if (doneT > 0.7 && (!c || ['Space', 'Enter', 'KeyN'].includes(c))) { if (!skipped) { blast.cut(); blast.quiet(); } skipped = true; } return true; }
 function win() {
   blast.hit(sim.pos, sim.vel, true, D.explosion); missile.stop(); snd.hush(); doneT = 0; skipped = false; if (race.on) return race.finish(); const t = Math.floor(sim.time * 100) / 100, old = D.best[lv.id], md = medalFor(lv, t), om = old ? medalFor(lv, old.t) : 0;
   const got = 40 + Math.round(sim.style / 20) + (old ? 0 : 100) + Math.max(0, md - om) * 50; D.scrap += got; D.runs++;
-  result = { t, md, got, old, style: sim.style, log: { ...sim.log } }; const nb = { ...(old || { t: 1e9, style: 0 }) }; if (t < nb.t) { nb.t = t; nb.splits = splits.slice(); } nb.style = Math.max(nb.style, sim.style); D.best[lv.id] = nb; save.write();
+  result = { t, md, got, old, style: sim.style, log: { ...sim.log }, best: sim.tricks.best, combo: sim.tricks.bestCombo }; const nb = { ...(old || { t: 1e9, style: 0 }) }; if (t < nb.t) { nb.t = t; nb.splits = splits.slice(); } nb.style = Math.max(nb.style, sim.style); D.best[lv.id] = nb; save.write();
 }
 function showResult() {
   const r = result, i = LEVELS.indexOf(lv), m = medalTimes(lv); $('rNo').textContent = `No. ${String(i + 1).padStart(2, '0')}`; $('rName').textContent = lv.name; $('rTime').textContent = fmt(r.t); $('rStyle').textContent = num(r.style);
   const set = (el, a, b, better) => { el.textContent = !r.old ? 'First delivery' : better ? `Best yet, was ${b}` : `Best ${b}`; el.className = better && r.old ? 'new' : ''; }; set($('rBest'), r.t, r.old && fmt(r.old.t), r.old && r.t < r.old.t); set($('rBestS'), r.style, r.old && num(r.old.style), r.old && r.style > r.old.style); if (!r.old) $('rBestS').textContent = '';
   $('rLog').innerHTML = Object.entries(r.log).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `<li><span>${k[0] + k.slice(1).toLowerCase()}</span><span>${num(v)}</span></li>`).join('');
-  $('rMedal').firstChild.className = 'm' + r.md; $('rMedal').lastChild.textContent = ['No medal', 'Bronze', 'Silver', 'Gold'][r.md]; $('rNext').textContent = r.md < 3 ? `${['Bronze', 'Silver', 'Gold'][r.md]} at ${fmt(m[2 - r.md])}` : ''; $('rScrap').textContent = `+${r.got} scrap`;
+  $('rTrick').textContent = trickLine(r.best, r.combo, num); $('rMedal').firstChild.className = 'm' + r.md; $('rMedal').lastChild.textContent = ['No medal', 'Bronze', 'Silver', 'Gold'][r.md]; $('rNext').textContent = r.md < 3 ? `${['Bronze', 'Silver', 'Gold'][r.md]} at ${fmt(m[2 - r.md])}` : ''; $('rScrap').textContent = `+${r.got} scrap`;
   $('aNext').textContent = i < LEVELS.length - 1 ? 'Next' : 'First route'; input.clear(); show('result');
 }
 
@@ -204,7 +208,8 @@ const cam = { pitch: 0, side: 0, d: 9 };
 function flyCam(dt) {
   const c = gfx.cam, v = sim.vel, sp = v.length(), hs = Math.hypot(v.x, v.z), ease = k => 1 - Math.exp(-dt * k), l = input.look; right.set(Math.cos(sim.view), 0, -Math.sin(sim.view));
   // looks up and down along the flight, and a little to the side the nose points to
-  const el = clamp(Math.atan2(v.y, Math.max(hs, 9)) * Math.min(1, sp / 18) * 0.6, -0.95, 0.65); cam.pitch += (el - 0.1 - cam.pitch) * ease(3.2); cam.side += (rn.dot(right) * 0.17 - cam.side) * ease(4);
+  const { z: hold, k: held } = sim.steady(), el = clamp(Math.atan2(v.y, Math.max(hs, 9)) * Math.min(1, sp / 18) * 0.6, -0.95, 0.65), far = hold ? held * (1 - hold.follow) : 0; cam.pitch += ((el - 0.1) * (1 - far) + (hold?.pitch || 0) * far - cam.pitch) * ease(3.2); cam.side += (rn.dot(right) * 0.17 * (1 - far) - cam.side) * ease(4);
+  gfx.lift = hold?.light * held || 0;
   if ((l.idle += dt) > 0.5) { const k = ease(3); l.x -= l.x * k; l.y -= l.y * k; }
   const yaw = sim.view - cam.side - l.x, p = clamp(cam.pitch + l.y, -1.3, 1.1), q = Math.cos(p); dir.set(-Math.sin(yaw) * q, Math.sin(p), -Math.cos(yaw) * q);
   const tall = innerHeight > innerWidth, up = tall ? 3 : 2.5; t1.copy(rp).y += up; const roof = level.world.ray(rp, UP, up + 0.5); if (roof) t1.y = rp.y + Math.max(0.2, roof.distance - 0.5);
@@ -230,12 +235,13 @@ function path() {
 // moves the picture up without turning the camera, so the missile clears the thumbs on a phone
 function lens(k) { const w = innerWidth, h = innerHeight; gfx.cam.setViewOffset(w, h, 0, Math.round(h * k), w, h); }
 function doShake(dt) { shake = Math.max(0, shake - dt * (1.6 + shake)); if (!D.set.shake || shake <= 0) return; const s = shake * shake * 0.35 + shake * 0.06, t = clock * 40; gfx.cam.position.x += Math.sin(t * 1.3) * s; gfx.cam.position.y += Math.sin(t * 1.7 + 2) * s; gfx.cam.rotateZ(Math.sin(t) * s * 0.05); }
-const mc = { p: V(), l: V(), P: V(), L: V() };
-function menuCam(dt) { if (gfx.cam.view) gfx.cam.clearViewOffset();
-  const c = gfx.cam, y = spot.yaw, f = t1.set(-Math.sin(y), 0, -Math.cos(y)), r = right.set(Math.cos(y), 0, -Math.sin(y)), tall = innerHeight > innerWidth, sh = screen === 'shop'; const sway = Math.sin(clock * 0.11), k = sh ? (tall ? 11.5 : 6.8) : tall ? 11 : 8.5;
-  mc.P.copy(spot.p).addScaledVector(f, -k).addScaledVector(r, sh ? 0.3 : sway * 1.3).add(t2.set(0, (sh ? 0.7 : 1.5) + Math.sin(clock * 0.17) * 0.2, 0));
-  mc.L.copy(spot.p).addScaledVector(r, tall ? (sh ? 0 : -0.8) : sh ? (innerHeight < 481 ? -3.0 : -2.0) : -3.1).add(t2.set(0, tall ? (sh ? -3.1 : 1.1) : sh ? 0.35 : 1.4, 0));
-  const q = camSnap ? 1 : 1 - Math.exp(-dt * 5); camSnap = false; mc.p.lerp(mc.P, q); mc.l.lerp(mc.L, q); c.position.copy(mc.p); const g = level.world.ray(t1.copy(c.position).setY(c.position.y + 6), t2.set(0, -1, 0), 8); if (g && g.distance < 6.8) c.position.y += 6.8 - g.distance; c.lookAt(mc.l); c.fov = gfx.baseFov * 0.8; c.updateProjectionMatrix();
+const mc = { p: V(), l: V(), P: V(), L: V(), x: 0, y: 0 };
+function menuCam(dt) {
+  const c = gfx.cam, y = spot.yaw, f = t1.set(-Math.sin(y), 0, -Math.cos(y)), r = right.set(Math.cos(y), 0, -Math.sin(y)), tall = innerHeight > innerWidth, sh = screen === 'shop'; const sway = Math.sin(clock * 0.11), F = sh && shop.frame(), k = sh ? Math.max(shop.size[1] * innerHeight / F.h, shop.size[0] * innerHeight / F.w) / 2 / Math.tan(gfx.baseFov * 0.8 * Math.PI / 360) : tall ? 11 : 8.5;
+  mc.P.copy(spot.p).addScaledVector(f, -k).addScaledVector(r, sh ? 0 : sway * 1.3).add(t2.set(0, (sh ? 0.8 : 1.5) + Math.sin(clock * 0.17) * 0.2, 0));
+  mc.L.copy(spot.p).addScaledVector(r, sh ? 0 : tall ? -0.8 : -3.1).add(t2.set(0, sh ? shop.size[2] : tall ? 1.1 : 1.4, 0));
+  const q = camSnap ? 1 : 1 - Math.exp(-dt * 5); camSnap = false; mc.p.lerp(mc.P, q); mc.l.lerp(mc.L, q); mc.x += ((sh ? innerWidth / 2 - F.x - F.w / 2 : 0) - mc.x) * q; mc.y += ((sh ? innerHeight / 2 - F.y - F.h / 2 : 0) - mc.y) * q; c.setViewOffset(innerWidth, innerHeight, mc.x, mc.y, innerWidth, innerHeight); c.position.copy(mc.p); // in the shop the missile stands in the middle of the room the panel leaves
+  const g = level.world.ray(t1.copy(c.position).setY(c.position.y + 6), t2.set(0, -1, 0), 8); if (g && g.distance < 6.8) c.position.y += 6.8 - g.distance; c.lookAt(mc.l); c.fov = gfx.baseFov * 0.8; c.updateProjectionMatrix();
 }
 
 // ---- sound that follows the flight
@@ -253,15 +259,15 @@ function update(dt) {
   clock += dt; ringTick(dt);
   if (sim && screen !== 'load') {
     const live = (screen === 'fly' || race.on) && !frozen; if (live) {
-      const i = race.on && screen !== 'fly' ? {} : pilot ? pilot() : input.read(); if (!pilot && !race.on) { if (!i.go) relaunch = false; else if (relaunch) i.go = false; if (sim.state === 'ready' && i.go) sim.launch(); }
+      const i = race.on && screen !== 'fly' ? {} : pilot ? pilot() : input.read(); if (!pilot && !race.on) { if (!i.go) relaunch = false; else if (relaunch) i.go = false; if (sim.state === 'ready' && i.go) sim.launch(); } if (screen === 'fly' && !pilot) learn(i);
       acc += race.on ? race.clock(dt) : Math.min(dt, 0.1) * slow; while (acc >= DT) { acc -= DT; pp.copy(sim.pos); pn.copy(sim.nose); sim.step(i); if (pilot) Object.assign(i, pilot()); for (const e of sim.ev.splice(0)) event(e); offT = sim.thrusting ? 0 : offT + DT; }
       for (const e of sim.ev.splice(0)) event(e);
       if (sim.state === 'dead') { if ((deadT += dt) > 0.75) sim.respawn(), sim.ev.splice(0).forEach(event); }
       if (sim.state === 'done') { doneT += dt; if (doneT > blast.view || skipped) race.on ? race.watch() : showResult(); }
     } else if (screen === 'result') doneT += dt;
-    const k = clamp(acc / DT, 0, 1); rp.lerpVectors(pp, sim.pos, k); rn.lerpVectors(pn, sim.nose, k).normalize(); if (race.on) race.frame(dt, clock); if (race.on || screen !== 'pause' && screen !== 'settings') { gfx.updateMovers(sim.time); fly(dt); } hud(dt); if (live) flightSound(dt); if (sim.state === 'done' || sim.state === 'watch') snd.hush(); blast.sound();
+    const k = clamp(acc / DT, 0, 1); rp.lerpVectors(pp, sim.pos, k); rn.lerpVectors(pn, sim.nose, k).normalize(); if (race.on) race.frame(dt, clock); if (race.on || screen !== 'pause' && screen !== 'settings' && screen !== 'help') { gfx.updateMovers(sim.time); fly(dt); } hud(dt); if (live) flightSound(dt); if (sim.state === 'done' || sim.state === 'watch') snd.hush(); blast.sound();
   } else if (screen !== 'load') {
-    menuT += dt; right.set(Math.cos(spot.yaw), 0, -Math.sin(spot.yaw)); missile.root.visible = true; dots.count = 0; ring.visible = false; missile.finMat.emissiveIntensity = 0; missile.update(dt, spot.p, UP, right, clock); if (!missile.emote && screen !== 'shop' && menuT > nextIdle) { missile.play(Math.random() < 0.6 ? 'smoke' : D.emotes[Math.random() * D.emotes.length | 0]); nextIdle = menuT + rnd(13, 19); }
+    menuT += dt; right.set(Math.cos(spot.yaw), 0, -Math.sin(spot.yaw)); missile.root.visible = true; dots.count = 0; ring.visible = false; missile.finMat.emissiveIntensity = 0; missile.update(dt, spot.p, UP, right, clock); if (screen === 'shop') shop.busy(!!missile.emote); if (!missile.emote && screen !== 'shop' && menuT > nextIdle) { missile.play(Math.random() < 0.6 ? 'smoke' : D.emotes[Math.random() * D.emotes.length | 0]); nextIdle = menuT + rnd(13, 19); }
     menuCam(dt); shadowAt(spot.p); const g = missile.glowK; gfx.flame.intensity = g * 6; gfx.flame.position.copy(spot.p).add(t1.set(0, 0.6, 0)).addScaledVector(gfx.cam.getWorldDirection(t2), -1); fx.tips(missile.tips(), false); gfx.updateMovers(clock); fx.update(dt);
   }
 }
@@ -284,7 +290,7 @@ const S3 = V(), guideP = V(); let guide = 0, guideT = 0;
 function hud(dt) {
   if (screen !== 'fly') return; const s = sim; if (race.on) race.tags(); $('time').textContent = fmt(s.time); if (shownStyle !== s.style) { shownStyle = Math.min(s.style, shownStyle + Math.max(1, Math.ceil((s.style - shownStyle) * Math.min(1, dt * 14)))); $('style').lastChild.textContent = num(shownStyle); }
   $('speed').firstChild.textContent = Math.round(s.vel.length());
-  if (splitT > 0 && (splitT -= dt) <= 0) $('split').textContent = ''; if (s.warn > 0.1 && s.state === 'fly') msg(`TURN BACK ${Math.max(0, T.outside - s.warn).toFixed(1).replace('.', ',')}`, 0.1, 'warn'); else if (msgT > 0 && (msgT -= dt) <= 0) msg('');
+  if (splitT > 0 && (splitT -= dt) <= 0) $('split').textContent = ''; if (s.warn > 0.1 && s.state === 'fly') msg(`TURN BACK ${dec(Math.max(0, T.outside - s.warn), 1)}`, 0.1, 'warn'); else if (msgT > 0 && (msgT -= dt) <= 0) msg('');
   // marker: the furthest point of the route it can see from here without a gap in between, then the tank. The number is the way still to go
   const m = $('mark'), R = level.meta.route, len = R.at(-1).s; if (!D.set.guide || s.state !== 'fly') { m.style.display = 'none'; return; }
   if ((guideT -= dt) < 0) { guideT = 0.12; let q = Math.min(len, s.progS + 26); for (let k = q, miss = 0; k < Math.min(len, s.progS + 320) && miss < 2; k += 11) { t1.set(...at(R, k).p).sub(s.pos); const l = t1.length(); if (level.world.ray(s.pos, t1.divideScalar(l || 1), l)) miss++; else { miss = 0; q = k; } } guide = q > len - 14 ? len : q; }

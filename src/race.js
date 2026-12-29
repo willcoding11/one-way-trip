@@ -140,7 +140,7 @@ export class Race {
     for (const g of this.ghosts.values()) {
       const d0 = g.pos.distanceTo(me); if (!g.solid || T < this.safe) { g.inside = d0 < 2.5 ? now : -9; continue; }
       if (now - g.inside < 1.5) { if (d0 < 2.2) continue; g.inside = -9; } // flying through each other when the grace ends: first apart, then knocks
-      const rel = t1.copy(s.vel).sub(g.v).length(), way = t1.copy(me).sub(was).sub(t2.copy(g.pos).sub(g.prev)).length(), steps = clamp(Math.ceil(way / 0.7), 2, 14); if (d0 < 9 && now - g.passT > 1.4 && rel > 24) { g.passT = now; this.c.snd.play('whoosh', 0.4, rnd(0.95, 1.2), this.c.pan(g.pos)); }
+      const rel = t1.copy(s.vel).sub(g.v).length(), way = t1.copy(me).sub(was).sub(t2.copy(g.pos).sub(g.prev)).length(), steps = clamp(Math.ceil(way / 0.7), 2, 14); s.tricks.player(g.slot, d0, rel); if (d0 < 9 && now - g.passT > 1.4 && rel > 24) { g.passT = now; this.c.snd.play('whoosh', 0.4, rnd(0.95, 1.2), this.c.pan(g.pos)); }
       if (d0 > 4 + way || now - g.hitT < 0.4) continue; let hit = false; for (let k = 1; k <= steps && !hit; k++) hit = apart(a1.lerpVectors(was, me, k / steps), s.nose, b1.lerpVectors(g.prev, g.pos, k / steps), g.dir, n) < TOUCHING; if (!hit) continue;
       if (n.lengthSq() < 0.01) n.set(1, 0, 0).multiplyScalar(this.net.self.slot > g.slot ? 1 : -1); n.normalize(); const j = clamp(-t1.copy(s.vel).sub(g.v).dot(n) * KNOCK, KNOCK_MIN, KNOCK_MAX);
       g.hitT = now; this.shove(n, j, g); this.net.tell({ k: 'hit', to: g.slot, n: n.toArray().map(x => Math.round(x * 100) / 100), j: Math.round(j * 10) / 10 });
