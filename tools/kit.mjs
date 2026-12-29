@@ -23,6 +23,9 @@ export const sdBox = (p, c, h, yaw = 0) => {
   return Math.hypot(Math.max(a, 0), Math.max(b, 0), Math.max(d, 0)) + Math.min(Math.max(a, b, d), 0);
 };
 
+// 100 to 199 a painted surface, 200 a lit one, 300 cloth, 400 polished: the last two digits are the colour in PAINT
+export const paint = m => [24 + (m / 100 | 0), m % 100 / 255];
+
 export class Level {
   constructor(o) {
     Object.assign(this, { cell: 3, pad: 120, movers: [], ops: [], waters: [], clear: true, simplify: 0.35 }, o);
@@ -122,7 +125,7 @@ export class Level {
   inside(p) { this.near = this.ops; return this.field(p, this.col(p[0], p[2])); }
   heightAt(x, z) { this.near = this.ops; const c = this.col(x, z); for (let y = this.max[1]; y > this.min[1]; y -= 1) if (this.field([x, y, z], c) < 0) return y; return this.min[1]; }
   // ---- structures
-  face(pts, mat, ao = 1, tint = 0) { const b = this.v.length / 3, n = nrm(cross(sub(pts[1], pts[0]), sub(pts[2], pts[0]))); for (const p of pts) { this.v.push(...p.slice(0, 3)); this.n.push(...n); this.m.push(mat, tint * 255, 0, ao * 255); } for (let i = 1; i < pts.length - 1; i++) this.i.push(b, b + i, b + i + 1); }
+  face(pts, mat, ao = 1, tint = 0) { if (mat > 99) [mat, tint] = paint(mat); const b = this.v.length / 3, n = nrm(cross(sub(pts[1], pts[0]), sub(pts[2], pts[0]))); for (const p of pts) { this.v.push(...p.slice(0, 3)); this.n.push(...n); this.m.push(mat, tint * 255, 0, ao * 255); } for (let i = 1; i < pts.length - 1; i++) this.i.push(b, b + i, b + i + 1); }
   hexa(a, mat, mats = {}) { // a: 8 corners, bottom ring then top ring
     const [b0, b1, b2, b3, t0, t1, t2, t3] = a, g = k => mats[k] ?? mat;
     const F = [['b', [b0, b1, b2, b3], 0.6], ['t', [t0, t3, t2, t1], 1], ['s', [b0, t0, t1, b1], 0.95], ['s', [b1, t1, t2, b2], 0.95], ['s', [b2, t2, t3, b3], 0.95], ['s', [b3, t3, t0, b0], 0.95]];
@@ -229,7 +232,7 @@ export class Level {
     const S = this.start || {}, a = this.route[0], b = this.route[3], sp = S.p || a.slice(0, 3), yaw = S.yaw ?? Math.atan2(-(b[0] - a[0]), -(b[2] - a[2]));
     const Lr = this.route.length_m, nCp = Math.max(1, Math.round(Lr / 330)), cps = this.checkpoints || Array.from({ length: nCp }, (_, i) => i / nCp * Lr);
     const e = this.route.at(-1);
-    const meta = { id: this.id, name: this.name, theme: this.theme, path: this.path, start: { p: sp, yaw, pitch: S.pitch ?? Math.asin(clamp((b[1] - a[1]) / Math.max(1, len(sub(b, a))), -0.9, 0.9)) }, target: { p: e.slice(0, 3), r: 8, yaw: this.targetYaw || 0, kind: this.target || 'tank' }, checkpoints: cps, ceil: this.ceil, range: this.range, movers: this.movers, doors: this.doors, groups, length: Math.round(Lr), box: [this.min, this.max] };
+    const meta = { id: this.id, name: this.name, theme: this.theme, path: this.path, start: { p: sp, yaw, pitch: S.pitch ?? Math.asin(clamp((b[1] - a[1]) / Math.max(1, len(sub(b, a))), -0.9, 0.9)) }, target: { p: e.slice(0, 3), r: 8, yaw: this.targetYaw || 0, kind: this.target || 'tank' }, checkpoints: cps, ceil: this.ceil, range: this.range, movers: this.movers, doors: this.doors, lamps: this.lamps, groups, length: Math.round(Lr), box: [this.min, this.max] };
     const j = Buffer.from(JSON.stringify(meta)), h = Buffer.alloc(4); h.writeUInt32LE(j.length); put(Buffer.concat([h, j]));
     const P = new Int16Array(this.v.length); for (let i = 0; i < P.length; i++) P[i] = Math.round((this.v[i] - origin[i % 3]) / scale); put(Buffer.from(P.buffer));
     const N = new Int8Array(V * 4); for (let i = 0; i < V; i++) for (let k = 0; k < 3; k++) N[i * 4 + k] = clamp(Math.round(this.n[i * 3 + k] * 127), -127, 127); put(Buffer.from(N.buffer));

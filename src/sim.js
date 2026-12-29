@@ -16,6 +16,7 @@ const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), UP = V(0, 1, 0), DOWN =
 const _a = V(), _b = V(), _c = V(), _n = V(), _p = V(), _t = V(), _l = V(), _u = V(), _h = V();
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), ramp = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 
+const near = (p, a, b) => { const d = b.map((v, i) => v - a[i]), q = [p.x - a[0], p.y - a[1], p.z - a[2]], t = clamp((q[0] * d[0] + q[1] * d[1] + q[2] * d[2]) / (d[0] ** 2 + d[1] ** 2 + d[2] ** 2 || 1), 0, 1); return Math.hypot(...q.map((v, i) => v - d[i] * t)); }; // from a point to a line
 export class Sim {
   constructor(world, meta) {
     this.world = world; this.meta = meta; this.route = meta.route; this.tune = T; this.views = VIEWS[meta.id] || []; this.doors = new Doors(meta, world);
@@ -129,7 +130,7 @@ export class Sim {
   movers() {
     const p = this.pos; if (this.doors.push(p, T.radius + 0.25, _n)) { this.touch(_n, 3); if (this.state !== 'fly') return; }
     for (const m of this.meta.movers || []) for (const b of moverBoxes(m, this.time)) {
-      const r = T.radius + 0.25; _a.set(p.x - b.c[0], p.y - b.c[1], p.z - b.c[2]);
+      const r = T.radius + (b.kill ? 0 : 0.25); _a.set(p.x - b.c[0], p.y - b.c[1], p.z - b.c[2]);
       if (Math.abs(_a.x) + Math.abs(_a.y) + Math.abs(_a.z) > b.h[0] + b.h[1] + b.h[2] + 4) continue;
       let D = 0, inside = true, best = 1e9, bi = 0, sg = 1; const q = [0, 0, 0];
       for (let i = 0; i < 3; i++) {
@@ -138,6 +139,7 @@ export class Sim {
         if (-e < best) { best = -e; bi = i; sg = Math.sign(x) || 1; }
       }
       if (inside || D < r * r) {
+        if (b.m === 5 || b.kill) { this.crash(b.kill ? 'arc' : 'water'); return; }
         if (inside) { _n.set(...b.q[bi]).multiplyScalar(sg); p.addScaledVector(_n, best + r); }
         else {
           const l = Math.sqrt(D); _n.set(0, 0, 0); for (let i = 0; i < 3; i++) _n.addScaledVector(_b.set(...b.q[i]), q[i] / l);
@@ -155,7 +157,7 @@ export class Sim {
   wayYaw() { const { d } = at(this.route, this.progS + 14); return Math.hypot(d[0], d[2]) > 0.3 ? Math.atan2(-d[0], -d[2]) : this.view; }
   // in the way of something that moves is no place to start again from
   inWay(p) {
-    return (this.meta.movers || []).some(m => { if (!m.a) return false; _b.set(...m.b).sub(_l.set(...m.a)); const t = clamp(_u.copy(p).sub(_l).dot(_b) / (_b.lengthSq() || 1), 0, 1); return _u.addScaledVector(_b, -t).length() < (m.w || Math.max(...m.size)) / 2 + 3; });
+    return (this.meta.movers || []).some(m => { if (m.type === 'roll') return m.path.slice(1).some((e, i) => near(p, m.path[i], e) < m.r + 3); if (!m.a) return false; if (m.mat === 5) return p.y < Math.max(m.a[1], m.b[1]) + m.size[1] / 2 + 1; if (m.type === 'arc') return near(p, m.a, m.b) < 4; _b.set(...m.b).sub(_l.set(...m.a)); const t = clamp(_u.copy(p).sub(_l).dot(_b) / (_b.lengthSq() || 1), 0, 1); return _u.addScaledVector(_b, -t).length() < (m.w || Math.max(...m.size)) / 2 + 3; });
   }
   touch(n, mat, moving) { // until shieldT a wall has to be hit harder: a race opponent just knocked it
     const v = this.vel, vn = -v.dot(n); if (vn <= 0) return;
