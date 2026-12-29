@@ -53,7 +53,7 @@ const input = new Input($('view'), {
     if (c === 'Escape' && ['board', 'shop', 'settings', 'help'].includes(screen) || c === 'Escape' && screen === 'room' && !race.net.R) return go(screen === 'settings' || screen === 'help' ? 'back' : 'home');
     if (c === 'ArrowDown' || c === 'ArrowUp' || c === 'ArrowLeft' || c === 'ArrowRight') {
       const b = [...$(screen)?.querySelectorAll('button:not(:disabled),input,a') || []].filter(e => e.offsetParent); if (!b.length || document.activeElement?.type === 'range' && /Left|Right/.test(c)) return;
-      const i = b.indexOf(document.activeElement); b[(i + (/Down|Right/.test(c) ? 1 : -1) + b.length) % b.length].focus();
+      const i = b.indexOf(document.activeElement), d = /Down|Right/.test(c) ? 1 : -1, tile = j => b[j]?.classList.contains('good'); b[/Down|Up/.test(c) && tile(i) && tile(i + d * 3) ? i + d * 3 : (i + d + b.length) % b.length].focus(); // the shop's tiles stand in threes
     }
   },
   up() { ringUp(); }, pick(i) { ringPick(i); }, tap() { snd.unlock(); skip(); }, device() { document.body.classList.toggle('touch', input.touch); hints(); }
@@ -78,7 +78,7 @@ async function fetchLevel(id) {
 }
 const frame = () => new Promise(r => { const t = setTimeout(r, 120); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r); }); });
 async function useLevel(id, name) {
-  const n = ++loads; if (level?.id !== id) {
+  const n = ++loads; blast.quiet(); if (level?.id !== id) {
     show('load'); $('lName').textContent = name; $('lErr').textContent = ''; await frame();
     let l; try { l = await fetchLevel(id); } catch (e) { $('lErr').textContent = 'Could not load this route. Check the connection and reload the page.'; throw e; }
     if (n !== loads) throw new Error('stale'); level = l; gfx.setLevel(level.meta, level.geo); const t = level.meta.target; tank.position.set(...t.p); tank.rotation.y = t.yaw || 0;
@@ -107,6 +107,7 @@ const canEmote = () => screen === 'fly' && sim?.state === 'fly';
 function emote(id) { if (!canEmote() || !D.emotes.includes(id)) return; if (D.emote !== id) { D.emote = id; save.write(); } missile.play(id); }
 // the emote ring: opens while E (or the button) is held, a quick tap plays the last one. The flight goes on meanwhile
 const RING = { on: false, down: false, t: 0, i: -1 };
+let squeakT = -9; const squeak = () => { if (D.skin === 'duck' && clock - squeakT > 1.4) { squeakT = clock; snd.play('squeak', 0.5, rnd(0.92, 1.1)); } };
 function ringDown() { if (!canEmote()) return; Object.assign(RING, { down: true, t: 0, i: D.emotes4.indexOf(D.emote) }); input.ring = true; }
 function ringShow() { if (!RING.on) { RING.on = input.still = true; $('ring').classList.add('on'); } drawRing($('ringIn'), D.emotes4.map(e => e && emoteById(e)), RING.i, { keys: !input.touch }); $('ringName').textContent = D.emotes4[RING.i] ? emoteById(D.emotes4[RING.i]).name : ''; }
 function ringPick(i) { if (!RING.down || RING.on && RING.i === i) return; if (D.emotes4[i]) RING.i = i; ringShow(); }
@@ -118,7 +119,7 @@ for (const b of document.querySelectorAll('.list button')) b.addEventListener('p
 function show(s) { if (screen === 'shop' && s !== 'shop') shop.left(); screen = s; if (input.touch) document.activeElement?.blur(); document.body.dataset.screen = s; hints(); input.active = s === 'fly' && !race.watching; if (s !== 'fly') { ringUp(false); snd.hush(); } if (s !== 'load' && s !== 'fly' && !input.touch) $(s).querySelector(s === 'shop' ? '.good.sel' : s === 'board' ? '.row.cur' : 'button')?.focus({ preventScroll: false }); }
 const unlocked = i => i < 3 + Math.max(D.open || 0, LEVELS.filter(l => D.best[l.id]).length);
 const nextLevel = () => LEVELS.find((l, i) => unlocked(i) && !D.best[l.id]) || LEVELS.find(l => l.id === D.last) || LEVELS[0];
-async function menu(s) { sim = null; input.clear(); missile.stop(); if (document.body.dataset.menu !== '1' || level?.id !== 'green-halt') { await useLevel('green-halt', 'One Way Trip'); } fx.clear(); missile.setSkin(D.skin); menuT = 0; camSnap = true; nextIdle = rnd(3, 5); show(s); }
+async function menu(s) { sim = null; blast.reset(); input.clear(); missile.stop(); if (document.body.dataset.menu !== '1' || level?.id !== 'green-halt') { await useLevel('green-halt', 'One Way Trip'); } fx.clear(); missile.setSkin(D.skin); menuT = 0; camSnap = true; nextIdle = rnd(3, 5); show(s); }
 let camSnap = true;
 async function go(to) {
   if (screen === 'shop' && to === 'home' && shop.back) { snd.play('click', 0.28); return shop.back(); } if (race.go(to)) return;
@@ -173,8 +174,8 @@ function event(e) {
     case 'launch': fx.launch(t1.copy(sim.pos).setY(sim.pos.y - 1.2)); snd.play('launch', 0.7); shake = 0.35; break;
     case 'burn': if (offT > 0.35) snd.play('ignite', 0.4, rnd(0.95, 1.06)); break;
     case 'takeoff': missile.stop(); if (sim.time > 0.2) fx.puff(t1.copy(sim.pos).setY(sim.pos.y - 1.4), 16, 9, 1.6); break;
-    case 'land': fx.puff(t1.copy(sim.pos).setY(sim.pos.y - 1.4), 16, 9, 1.7); snd.play('land', clamp(0.35 + e.hard / 18, 0.35, 1), rnd(0.94, 1.05)); shake = Math.max(shake, e.hard / 40); break;
-    case 'bump': if (e.vn > 2) { snd.play('bump' + (1 + Math.random() * 3 | 0), clamp(e.vn / 16, 0.12, 0.85), rnd(0.88, 1.1)); fx.bump(t1.copy(sim.pos).addScaledVector(e.n, -0.5), e.n); shake = Math.max(shake, e.vn / 34); } break;
+    case 'land': fx.puff(t1.copy(sim.pos).setY(sim.pos.y - 1.4), 16, 9, 1.7); snd.play('land', clamp(0.35 + e.hard / 18, 0.35, 1), rnd(0.94, 1.05)); if (e.hard > 2) squeak(); shake = Math.max(shake, e.hard / 40); break;
+    case 'bump': if (e.vn > 2) { snd.play('bump' + (1 + Math.random() * 3 | 0), clamp(e.vn / 16, 0.12, 0.85), rnd(0.88, 1.1)); squeak(); fx.bump(t1.copy(sim.pos).addScaledVector(e.n, -0.5), e.n); shake = Math.max(shake, e.vn / 34); } break;
     case 'crash': missile.stop(); boomAt.copy(sim.pos); fx.boom(sim.pos, false, sim.pos.y - 6); snd.play(e.reason === 'water' ? 'splash' : 'crash', 0.75, rnd(0.94, 1.05)); shake = 1; deadT = 0; msg(WHY[e.reason] || WHY.wall, 9); break;
     case 'respawn': msg(''); snap(); cam.pitch = sim.steady().k ? cam.pitch : 0; break;
     case 'checkpoint': { splits[e.i] = sim.time; const b = D.best[lv.id]?.splits?.[e.i], s = $('split'); if (b) { const d = sim.time - b; s.textContent = `${d < 0 ? '-' : '+'}${dec(Math.abs(d))}`; s.className = 'px ' + (d < 0 ? 'ahead' : 'late'); splitT = 1.6; } break; }
@@ -187,7 +188,7 @@ const pops = makePops({ snd, num });
 let result = null, skipped = false;
 const VIEW = 3.3; // seconds from the hit to the result
 // a key or tap ends the view of the wreck; R and N at once, others not in the first moments, when somebody may still be steering
-function skip(c) { if (sim?.state !== 'done' || screen !== 'fly' || c === 'KeyR' || c === 'Escape' || c === 'KeyP') return false; if (c === 'KeyN' && !race.on) { go('next'); return true; } if (doneT > 0.7 && (!c || ['Space', 'Enter', 'KeyN'].includes(c))) skipped = true; return true; }
+function skip(c) { if (sim?.state !== 'done' || screen !== 'fly' || c === 'KeyR' || c === 'Escape' || c === 'KeyP') return false; if (c === 'KeyN' && !race.on) { go('next'); return true; } if (doneT > 0.7 && (!c || ['Space', 'Enter', 'KeyN'].includes(c))) { if (!skipped) blast.quiet(); skipped = true; } return true; }
 function win() {
   blast.hit(sim.pos, sim.vel, true); missile.stop(); snd.hush(); doneT = 0; skipped = false; if (race.on) return race.finish(); const t = Math.floor(sim.time * 100) / 100, old = D.best[lv.id], md = medalFor(lv, t), om = old ? medalFor(lv, old.t) : 0;
   const got = 40 + Math.round(sim.style / 20) + (old ? 0 : 100) + Math.max(0, md - om) * 50; D.scrap += got; D.runs++;
@@ -235,12 +236,13 @@ function path() {
 // moves the picture up without turning the camera, so the missile clears the thumbs on a phone
 function lens(k) { const w = innerWidth, h = innerHeight; gfx.cam.setViewOffset(w, h, 0, Math.round(h * k), w, h); }
 function doShake(dt) { shake = Math.max(0, shake - dt * (1.6 + shake)); if (!D.set.shake || shake <= 0) return; const s = shake * shake * 0.35 + shake * 0.06, t = clock * 40; gfx.cam.position.x += Math.sin(t * 1.3) * s; gfx.cam.position.y += Math.sin(t * 1.7 + 2) * s; gfx.cam.rotateZ(Math.sin(t) * s * 0.05); }
-const mc = { p: V(), l: V(), P: V(), L: V() };
-function menuCam(dt) { if (gfx.cam.view) gfx.cam.clearViewOffset();
-  const c = gfx.cam, y = spot.yaw, f = t1.set(-Math.sin(y), 0, -Math.cos(y)), r = right.set(Math.cos(y), 0, -Math.sin(y)), tall = innerHeight > innerWidth, sh = screen === 'shop'; const sway = Math.sin(clock * 0.11), k = sh ? (tall ? 11.5 : 6.8) : tall ? 11 : 8.5;
-  mc.P.copy(spot.p).addScaledVector(f, -k).addScaledVector(r, sh ? 0.3 : sway * 1.3).add(t2.set(0, (sh ? 0.7 : 1.5) + Math.sin(clock * 0.17) * 0.2, 0));
-  mc.L.copy(spot.p).addScaledVector(r, tall ? (sh ? 0 : -0.8) : sh ? (innerHeight < 481 ? -3.0 : -2.0) : -3.1).add(t2.set(0, tall ? (sh ? -3.1 : 1.1) : sh ? 0.35 : 1.4, 0));
-  const q = camSnap ? 1 : 1 - Math.exp(-dt * 5); camSnap = false; mc.p.lerp(mc.P, q); mc.l.lerp(mc.L, q); c.position.copy(mc.p); const g = level.world.ray(t1.copy(c.position).setY(c.position.y + 6), t2.set(0, -1, 0), 8); if (g && g.distance < 6.8) c.position.y += 6.8 - g.distance; c.lookAt(mc.l); c.fov = gfx.baseFov * 0.8; c.updateProjectionMatrix();
+const mc = { p: V(), l: V(), P: V(), L: V(), x: 0, y: 0 };
+function menuCam(dt) {
+  const c = gfx.cam, y = spot.yaw, f = t1.set(-Math.sin(y), 0, -Math.cos(y)), r = right.set(Math.cos(y), 0, -Math.sin(y)), tall = innerHeight > innerWidth, sh = screen === 'shop'; const sway = Math.sin(clock * 0.11), F = sh && shop.frame(), k = sh ? Math.max(shop.size[1] * innerHeight / F.h, shop.size[0] * innerHeight / F.w) / 2 / Math.tan(gfx.baseFov * 0.8 * Math.PI / 360) : tall ? 11 : 8.5;
+  mc.P.copy(spot.p).addScaledVector(f, -k).addScaledVector(r, sh ? 0 : sway * 1.3).add(t2.set(0, (sh ? 0.8 : 1.5) + Math.sin(clock * 0.17) * 0.2, 0));
+  mc.L.copy(spot.p).addScaledVector(r, sh ? 0 : tall ? -0.8 : -3.1).add(t2.set(0, sh ? shop.size[2] : tall ? 1.1 : 1.4, 0));
+  const q = camSnap ? 1 : 1 - Math.exp(-dt * 5); camSnap = false; mc.p.lerp(mc.P, q); mc.l.lerp(mc.L, q); mc.x += ((sh ? innerWidth / 2 - F.x - F.w / 2 : 0) - mc.x) * q; mc.y += ((sh ? innerHeight / 2 - F.y - F.h / 2 : 0) - mc.y) * q; c.setViewOffset(innerWidth, innerHeight, mc.x, mc.y, innerWidth, innerHeight); c.position.copy(mc.p); // in the shop the missile stands in the middle of the room the panel leaves
+  const g = level.world.ray(t1.copy(c.position).setY(c.position.y + 6), t2.set(0, -1, 0), 8); if (g && g.distance < 6.8) c.position.y += 6.8 - g.distance; c.lookAt(mc.l); c.fov = gfx.baseFov * 0.8; c.updateProjectionMatrix();
 }
 
 // ---- sound that follows the flight
@@ -266,7 +268,7 @@ function update(dt) {
     } else if (screen === 'result') doneT += dt;
     const k = clamp(acc / DT, 0, 1); rp.lerpVectors(pp, sim.pos, k); rn.lerpVectors(pn, sim.nose, k).normalize(); if (race.on) race.frame(dt, clock); if (race.on || screen !== 'pause' && screen !== 'settings' && screen !== 'help') { gfx.updateMovers(sim.time); fly(dt); } hud(dt); if (live) flightSound(dt); if (sim.state === 'done' || sim.state === 'watch') snd.hush(); blast.sound();
   } else if (screen !== 'load') {
-    menuT += dt; right.set(Math.cos(spot.yaw), 0, -Math.sin(spot.yaw)); missile.root.visible = true; dots.count = 0; ring.visible = false; missile.finMat.emissiveIntensity = 0; missile.update(dt, spot.p, UP, right, clock); if (!missile.emote && screen !== 'shop' && menuT > nextIdle) { missile.play(Math.random() < 0.6 ? 'smoke' : D.emotes[Math.random() * D.emotes.length | 0]); nextIdle = menuT + rnd(13, 19); }
+    menuT += dt; right.set(Math.cos(spot.yaw), 0, -Math.sin(spot.yaw)); missile.root.visible = true; dots.count = 0; ring.visible = false; missile.finMat.emissiveIntensity = 0; missile.update(dt, spot.p, UP, right, clock); if (screen === 'shop') shop.busy(!!missile.emote); if (!missile.emote && screen !== 'shop' && menuT > nextIdle) { missile.play(Math.random() < 0.6 ? 'smoke' : D.emotes[Math.random() * D.emotes.length | 0]); nextIdle = menuT + rnd(13, 19); }
     menuCam(dt); shadowAt(spot.p); const g = missile.glowK; gfx.flame.intensity = g * 6; gfx.flame.position.copy(spot.p).add(t1.set(0, 0.6, 0)).addScaledVector(gfx.cam.getWorldDirection(t2), -1); fx.tips(missile.tips(), false); gfx.updateMovers(clock); fx.update(dt);
   }
 }
