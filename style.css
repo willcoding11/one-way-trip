@@ -47,6 +47,7 @@ h2{font-family:Pixelify;font-size:30px;line-height:1.1;color:var(--white)}
 
 /* shop */
 #shop{flex-direction:column;justify-content:center;gap:12px;align-items:flex-start;padding-left:max(var(--l),4vw)}
+#shop .scrap{position:absolute;right:max(var(--r),4vw);top:max(var(--t),4vh);background:rgba(22,21,20,.94);padding:9px 14px;font-size:26px}
 #shop .panel{width:min(470px,42vw)}
 .tabs{display:flex;gap:22px}.tabs button{font-family:Pixelify;font-size:28px;color:var(--dim)}.tabs .on{color:var(--white);box-shadow:0 4px var(--yel)}
 .scrap{color:var(--yel);font-size:24px}
@@ -146,7 +147,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:26px;border:0;border-radiu
 .touch[data-screen=fly] #corner{display:flex}
 #corner button{background:rgba(20,19,18,.42);padding:11px 12px;font-size:19px;touch-action:none}
 #cEmote{position:fixed;display:none;place-items:center;right:calc(var(--r) + 156px);bottom:calc(var(--b) + 22px);width:80px;height:80px;border-radius:50%;background:rgba(20,19,18,.5);border:3px solid rgba(255,255,255,.55);font-size:20px;touch-action:none}
-.touch[data-screen=fly] #cEmote{display:grid}#cEmote.on{background:var(--yel);color:#000}
+.touch[data-screen=fly] #cEmote{display:grid}#touch,#cEmote{transition:opacity .25s}.hit #touch,.hit #cEmote{opacity:0}#cEmote.on{background:var(--yel);color:#000}
 
 /* the ring of four emotes, in flight and in the shop */
 .ring{--d:min(50vmin,330px);position:relative;width:var(--d);height:var(--d)}
@@ -186,7 +187,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:26px;border:0;border-radiu
   .touch #pops{top:calc(var(--t) + 160px)}.pp.t3{--k:1.12}#rTrick{font-size:16px;white-space:nowrap}
   #tGo{bottom:calc(var(--b) + 56px)}
   #stick{left:calc(var(--l) + 72px);bottom:calc(var(--b) + 206px)}
-  #shop .scrap{position:absolute;left:var(--l);top:var(--t);background:rgba(22,21,20,.94);padding:7px 12px;font-size:21px}#shop .tabs{gap:13px}#shop .tabs button{font-size:22px}
+  #shop .scrap{position:absolute;left:var(--l);right:auto;top:var(--t);background:rgba(22,21,20,.94);padding:7px 12px;font-size:21px}#shop .tabs{gap:13px}#shop .tabs button{font-size:22px}
 }
 @media (max-height:480px) and (orientation:landscape){
   .touch #pops{top:calc(var(--t) + 2px);left:max(var(--l),16px)}

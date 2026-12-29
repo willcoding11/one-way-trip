@@ -2,7 +2,7 @@
 import { fmt, num, dec, NO_TIME } from './format.js';
 import * as THREE from 'three';
 import { Gfx } from './gfx.js';
-import { Fx } from './fx.js';
+import { Fx, FLAMES } from './fx.js';
 import { Missile, emoteById, groundSpot, makeTank, skinById } from './missile.js';
 import { makeShop, skinIcon } from './shop.js';
 import { drawRing } from './icons.js';
@@ -10,7 +10,7 @@ import { Sim, DT, T } from './sim.js';
 import { parseLevel, World } from './world.js';
 import { at } from './route.js';
 import { moverBoxes } from './movers.js';
-import { LEVELS, medalFor, medalTimes } from './data.js';
+import { LEVELS, WIDE, medalFor, medalTimes } from './data.js';
 import { Audio } from './audio.js';
 import { Input } from './input.js';
 import { save } from './save.js';
@@ -36,8 +36,8 @@ const NONE = V(), quiet = () => ['home', 'board', 'settings', 'room'].includes(s
 const GAIN = { clap: 3, sip: 2.4, lighter: 1.8, guitar: 1.6, thud: 0.7, crash: 0.7, exhale: 1.4 };
 const tank = makeTank(); gfx.scene.add(tank);
 const launcher = new Launcher(gfx.scene); launcher.root.visible = false;
-const blast = new Blast({ gfx, fx, snd, tank, world: () => level.world, pan: p => pan(p), shake(k) { shake = Math.max(shake, k); }, hit(own, p, pw, again) { // the missile touches the tank
-  const d = p.distanceTo(gfx.cam.position); snd.play('blast', own ? 1 : 0.85 * clamp(1 - d / 190, 0.06, 1) ** 2, rnd(0.97, 1.03) - (pw - 1) * 0.08, own ? 0 : pan(p), 'blast'); if (own) { shake = 1.1 + pw * 0.45; if (input.touch) navigator.vibrate?.([70, 40, 160]); } else shake = Math.max(shake, clamp(1.1 - d / 70, 0, 1)); } });
+const blast = new Blast({ gfx, fx, snd, tank, missile, flames: id => FLAMES[id] || FLAMES.fire, world: () => level.world, pan: p => pan(p), shake(k) { shake = Math.max(shake, k); }, hit(own, p, pw, again, sound) { // the missile touches the tank
+  const d = p.distanceTo(gfx.cam.position); snd.play(sound || 'blast', own ? 1 : 0.85 * clamp(1 - d / 190, 0.06, 1) ** 2, rnd(0.97, 1.03) - (pw - 1) * 0.08, own ? 0 : pan(p), 'blast'); if (own) { shake = 1.1 + pw * 0.45; if (input.touch) navigator.vibrate?.([70, 40, 160]); } else shake = Math.max(shake, clamp(1.1 - d / 70, 0, 1)); } });
 const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 8), new THREE.MeshBasicMaterial({ color: '#0a0f08', transparent: true, opacity: 0.4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); gfx.scene.add(shadow);
 
 // ---- input
@@ -61,7 +61,7 @@ const input = new Input($('view'), {
   up() { ringUp(); }, pick(i) { ringPick(i); }, tap() { snd.unlock(); skip(); }, device() { document.body.classList.toggle('touch', input.touch); hints(); }
 });
 let pausedAt = 0, loads = 0; // rooms with friends; stays out of the way until one is opened
-const race = new Race({ launcher, blast, gfx, fx, snd, missile, input, save, D, GAIN, fmt, num, msg, show, menu, go, rp, openShop: b => openShop(b), pan: p => pan(p), full, prefetch(id) { fetchLevel(id).catch(() => {}); }, resume() { setPause(false); }, pause() { setPause(true); }, shake(k) { shake = Math.max(shake, k); }, icon: id => skinIcon(skinById(id)), fetchLevel: id => fetchLevel(id),
+const race = new Race({ launcher, blast, gfx, fx, snd, missile, input, save, D, GAIN, fmt, num, msg, show, menu, go, rp, openShop: b => openShop(b), pan: p => pan(p), full, prefetch(id) { if (id) fetchLevel(id).catch(() => {}); }, resume() { setPause(false); }, pause() { setPause(true); }, shake(k) { shake = Math.max(shake, k); }, icon: id => skinIcon(skinById(id)), fetchLevel: id => fetchLevel(id),
   async load(id, meta) { await useLevel(id, LEVELS.find(l => l.id === id).name); sim = new Sim(level.world, meta(level)); restart(true); },
   get sim() { return sim; }, get level() { return level; }, get screen() { return screen; }, get acc() { return acc; } });
 document.body.classList.toggle('touch', input.touch);
@@ -143,7 +143,7 @@ function fillBoard() {
 }
 // split-flap letters settling, once per visit
 function flap(el, i) { const w = el.textContent, A = 'ABCDEFGHIKLMNOPRSTUW'; let k = -i * 0.8; const f = () => { k += 1.4; if (k >= w.length || !el.isConnected) { el.textContent = w; return; } el.textContent = [...w].map((c, j) => j < k || c === ' ' ? c : A[Math.random() * A.length | 0].toLowerCase()).join(''); setTimeout(f, 28); }; f(); }
-const shop = makeShop({ D, save, missile, fx, snd, num, input, look() { race.look?.(); }, puffAt() { fx.puff(t1.copy(spot.p).setY(spot.p.y - 1.4), 7, 3, 0.8, 1); } });
+const shop = makeShop({ D, save, missile, fx, snd, num, input, boom(id) { if (id) blast.preview(id, t1.copy(spot.p).setY(spot.p.y - 1.4), spot.yaw + 0.7); else { blast.reset(); fx.clear(); } }, look() { race.look?.(); }, puffAt() { fx.puff(t1.copy(spot.p).setY(spot.p.y - 1.4), 7, 3, 0.8, 1); } });
 function openShop(back) { shop.open(back); return sim ? menu('shop') : show('shop'); } // Back and Escape call back()
 // settings
 function apply() { const s = D.set; snd.volume(s.vol / 100); input.plane = s.plane; const n = s.sharp ? 900 : 372; if (gfx.lines !== n) { gfx.lines = n; gfx.resize(); } }
@@ -188,11 +188,10 @@ function event(e) {
 let splitT = 0;
 const pops = makePops({ snd, num });
 let result = null, skipped = false;
-const VIEW = 3.3; // seconds from the hit to the result
 // a key or tap ends the view of the wreck; R and N at once, others not in the first moments, when somebody may still be steering
-function skip(c) { if (sim?.state !== 'done' || screen !== 'fly' || c === 'KeyR' || c === 'Escape' || c === 'KeyP') return false; if (c === 'KeyN' && !race.on) { go('next'); return true; } if (doneT > 0.7 && (!c || ['Space', 'Enter', 'KeyN'].includes(c))) { if (!skipped) blast.quiet(); skipped = true; } return true; }
+function skip(c) { if (sim?.state !== 'done' || screen !== 'fly' || c === 'KeyR' || c === 'Escape' || c === 'KeyP') return false; if (c === 'KeyN' && !race.on) { go('next'); return true; } if (doneT > 0.7 && (!c || ['Space', 'Enter', 'KeyN'].includes(c))) { if (!skipped) { blast.cut(); blast.quiet(); } skipped = true; } return true; }
 function win() {
-  blast.hit(sim.pos, sim.vel, true); missile.stop(); snd.hush(); doneT = 0; skipped = false; if (race.on) return race.finish(); const t = Math.floor(sim.time * 100) / 100, old = D.best[lv.id], md = medalFor(lv, t), om = old ? medalFor(lv, old.t) : 0;
+  blast.hit(sim.pos, sim.vel, true, D.explosion); missile.stop(); snd.hush(); doneT = 0; skipped = false; if (race.on) return race.finish(); const t = Math.floor(sim.time * 100) / 100, old = D.best[lv.id], md = medalFor(lv, t), om = old ? medalFor(lv, old.t) : 0;
   const got = 40 + Math.round(sim.style / 20) + (old ? 0 : 100) + Math.max(0, md - om) * 50; D.scrap += got; D.runs++;
   result = { t, md, got, old, style: sim.style, log: { ...sim.log }, best: sim.tricks.best, combo: sim.tricks.bestCombo }; const nb = { ...(old || { t: 1e9, style: 0 }) }; if (t < nb.t) { nb.t = t; nb.splits = splits.slice(); } nb.style = Math.max(nb.style, sim.style); D.best[lv.id] = nb; save.write();
 }
@@ -212,13 +211,13 @@ function flyCam(dt) {
   const c = gfx.cam, v = sim.vel, sp = v.length(), hs = Math.hypot(v.x, v.z), ease = k => 1 - Math.exp(-dt * k), l = input.look; right.set(Math.cos(sim.view), 0, -Math.sin(sim.view));
   // looks up and down along the flight, and a little to the side the nose points to
   const { z: hold, k: held } = sim.steady(), el = clamp(Math.atan2(v.y, Math.max(hs, 9)) * Math.min(1, sp / 18) * 0.6, -0.95, 0.65), far = hold ? held * (1 - hold.follow) : 0; cam.pitch += ((el - 0.1) * (1 - far) + (hold?.pitch || 0) * far - cam.pitch) * ease(3.2); cam.side += (rn.dot(right) * 0.17 * (1 - far) - cam.side) * ease(4);
-  gfx.lift = hold?.light * held || 0;
+  const { z: wide, k: wk } = sim.steady(WIDE[lv.id] || []), W = k => wk ? wide[k] * wk : 0; gfx.lift = hold?.light * held || 0;
   if ((l.idle += dt) > 0.5) { const k = ease(3); l.x -= l.x * k; l.y -= l.y * k; }
   cam.far = sim.state === 'ready' ? 1 : Math.max(0, cam.far - dt / 0.65); const behind = cam.far * cam.far * (3 - 2 * cam.far);
-  const yaw = sim.view - cam.side - l.x + behind * 0.42, p = clamp(cam.pitch + l.y - behind * 0.12, -1.3, 1.1), q = Math.cos(p); dir.set(-Math.sin(yaw) * q, Math.sin(p), -Math.cos(yaw) * q);
-  const tall = innerHeight > innerWidth, up = tall ? 3 : 2.5; t1.copy(rp); if (behind && sim.state === 'fly') t1.addScaledVector(v, (sim.shot - sim.time) * behind * 0.85); t1.y += up; // the shot runs ahead of the picture for a moment
+  const yaw = sim.view - cam.side - l.x + behind * 0.42, p = clamp(cam.pitch + W('pitch') + l.y - behind * 0.12, -1.3, 1.1), q = Math.cos(p); dir.set(-Math.sin(yaw) * q, Math.sin(p), -Math.cos(yaw) * q);
+  const tall = innerHeight > innerWidth, up = (tall ? 3 : 2.5) + W('up'); t1.copy(rp); if (behind && sim.state === 'fly') t1.addScaledVector(v, (sim.shot - sim.time) * behind * 0.85); t1.y += up; // the shot runs ahead of the picture for a moment
    const roof = level.world.ray(rp, UP, up + 0.5); if (roof) t1.y = rp.y + Math.max(0.2, roof.distance - 0.5);
-  let d = (tall ? 11 : 9.5) + Math.min(5, sp * 0.03) + behind * 3.6; const h = level.world.ray(t1, t2.copy(dir).negate(), d + 0.6); if (h) d = Math.max(1.4, h.distance - 0.6); if (cam.snap) { cam.d = d; cam.snap = false; } cam.d += (d - cam.d) * ease(d < cam.d ? 26 : 4);
+  let d = (tall ? 11 : 9.5) + W('back') + Math.min(5, sp * 0.03) + behind * 3.6; const h = level.world.ray(t1, t2.copy(dir).negate(), d + 0.6); if (h) d = Math.max(1.4, h.distance - 0.6); if (cam.snap) { cam.d = d; cam.snap = false; } cam.d += (d - cam.d) * ease(d < cam.d ? 26 : 4);
   c.position.copy(t1).addScaledVector(dir, -cam.d); const w = level.world.closest(c.position, 0.45); if (w) c.position.add(t2.copy(c.position).sub(w.point).normalize().multiplyScalar(0.45 - w.distance));
   c.up.copy(UP); c.lookAt(t1.copy(c.position).add(dir)); c.fov = gfx.baseFov + clamp((sp - 25) / 70, 0, 1) * 11; lens(tall ? 0.12 : 0.04); doShake(dt);
 }
@@ -268,20 +267,20 @@ function update(dt) {
       acc += race.on ? race.clock(dt) : Math.min(dt, 0.1) * slow; while (acc >= DT) { acc -= DT; pp.copy(sim.pos); pn.copy(sim.nose); sim.step(i); if (pilot) Object.assign(i, pilot()); for (const e of sim.ev.splice(0)) event(e); offT = sim.thrusting ? 0 : offT + DT; }
       for (const e of sim.ev.splice(0)) event(e);
       if (sim.state === 'dead') { if ((deadT += dt) > 0.75) sim.respawn(), sim.ev.splice(0).forEach(event); }
-      if (sim.state === 'done') { doneT += dt; if (doneT > VIEW || skipped) race.on ? race.watch() : showResult(); }
+      if (sim.state === 'done') { doneT += dt; if (doneT > blast.view || skipped) race.on ? race.watch() : showResult(); }
     } else if (screen === 'result') doneT += dt;
     const k = clamp(acc / DT, 0, 1); rp.lerpVectors(pp, sim.pos, k); rn.lerpVectors(pn, sim.nose, k).normalize(); if (race.on) race.frame(dt, clock); if (race.on || screen !== 'pause' && screen !== 'settings' && screen !== 'help') { gfx.updateMovers(sim.time); fly(dt); } hud(dt); if (live) flightSound(dt); if (sim.state === 'done' || sim.state === 'watch') snd.hush(); blast.sound();
   } else if (screen !== 'load') {
-    menuT += dt; launcher.root.visible = false; right.set(Math.cos(spot.yaw), 0, -Math.sin(spot.yaw)); missile.root.visible = true; dots.count = 0; ring.visible = false; missile.finMat.emissiveIntensity = 0; missile.update(dt, spot.p, UP, right, clock); if (screen === 'shop') shop.busy(!!missile.emote); if (!missile.emote && screen !== 'shop' && menuT > nextIdle) { missile.play(Math.random() < 0.6 ? 'smoke' : D.emotes[Math.random() * D.emotes.length | 0]); nextIdle = menuT + rnd(13, 19); }
-    menuCam(dt); shadowAt(spot.p); const g = missile.glowK; gfx.flame.intensity = g * 6; gfx.flame.position.copy(spot.p).add(t1.set(0, 0.6, 0)).addScaledVector(gfx.cam.getWorldDirection(t2), -1); fx.tips(missile.tips(), false); gfx.updateMovers(clock); fx.update(dt);
+    menuT += dt; launcher.root.visible = false; right.set(Math.cos(spot.yaw), 0, -Math.sin(spot.yaw)); missile.root.visible = true; dots.count = 0; ring.visible = false; missile.finMat.emissiveIntensity = 0; missile.update(dt, spot.p, UP, right, clock); if (screen === 'shop') { shop.busy(!!missile.emote); missile.root.visible = shop.tab !== 'explosions'; } if (!missile.emote && screen !== 'shop' && menuT > nextIdle) { missile.play(Math.random() < 0.6 ? 'smoke' : D.emotes[Math.random() * D.emotes.length | 0]); nextIdle = menuT + rnd(13, 19); }
+    menuCam(dt); shadowAt(spot.p); if (!missile.root.visible) { shadow.visible = false; blast.previewUpdate(dt); gfx.updateMovers(clock); fx.update(dt); return; } const g = missile.glowK; gfx.flame.intensity = g * 6; gfx.flame.position.copy(spot.p).add(t1.set(0, 0.6, 0)).addScaledVector(gfx.cam.getWorldDirection(t2), -1); fx.tips(missile.tips(), false); gfx.updateMovers(clock); fx.update(dt);
   }
 }
 let relaunch = false, pilot = null;
 function fly(dt) {
-  const s = sim, on = s.state === 'fly' || s.state === 'ready', bt = blast.update(dt); missile.root.visible = on; launcher.update(dt); dots.count = 0; ring.visible = false;
+  const s = sim, on = s.state === 'fly' || s.state === 'ready', bt = blast.update(dt); missile.root.visible = on; document.body.classList.toggle('hit', s.state === 'done'); launcher.update(dt); dots.count = 0; ring.visible = false;
   if (s.state === 'watch') { shadow.visible = false; gfx.flame.intensity = 0; race.follow(dt); doShake(dt); blast.lamp(gfx.flame); fx.tips(missile.tips(), false); fx.update(dt); return; }
   if (s.state === 'done') { // the last metres into the tank, then the view of the wreck
-    if (blast.held) { missile.root.visible = true; missile.update(dt, blast.mp, blast.mn, right, clock); } blast.camera(dt, s.view, screen === 'result'); if (!blast.held) doShake(dt); gfx.flame.intensity = 0; blast.lamp(gfx.flame); shadow.visible = false; fx.tips(missile.tips(), false); fx.update(bt); return;
+    if (blast.held) { missile.root.visible = true; if (blast.state === 'show') blast.pose(missile, dt, clock); else missile.update(dt, blast.mp, blast.mn, right, clock); } blast.camera(dt, s.view, screen === 'result'); if (!blast.still) doShake(dt); gfx.flame.intensity = 0; blast.lamp(gfx.flame); shadow.visible = false; fx.tips(missile.tips(), false); fx.update(bt); return;
   }
   if (s.state === 'dead') { doShake(dt); shadow.visible = false; gfx.flame.position.copy(boomAt); gfx.flame.intensity = Math.max(0, 400 * (1 - deadT * 3)); fx.tips(missile.tips(), false); fx.update(dt); return; }
   if (s.state === 'ready' && launcher.k < 1) { launcher.aim(launcher.k + dt / 0.9); launcher.pose(rp, rn); } // rolls up and raises the barrel

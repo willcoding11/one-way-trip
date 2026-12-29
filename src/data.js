@@ -32,6 +32,9 @@ export const VIEWS = {
   storeys: [{ s: [842, 890], yaw: 0, pitch: 0.55, follow: 0.25, out: 25 }]
 };
 
+// Stretches seen from further up and back, to look over what turns ahead. Only the camera's place changes, not where it turns to
+export const WIDE = { clockwork: [{ s: [70, 560], up: 5, back: 7, pitch: -0.16, out: 30 }] };
+
 // sun: direction towards the sun. fog: distance at which haze reaches about 63 %
 const day = { top: '#5f9fd8', mid: '#93c4e8', low: '#c3dcea', haze: '#9fb0a4', fog: 430, sun: [0.75, 0.95, 0.35], light: '#fff1d8', power: 2.7, amb: '#b9cfe0', ground: '#5c6b45', ambP: 1.25, grass: '#1f5a14', grass2: '#4a7a20', rock: '#7a7164', drip: '#c9c5bb', dirt: '#6a4424', stone: '#8d8b86', bed: '#2c2725', water: '#123a48', water2: '#2f6f78', grid: 0.22, snow: 62, green: 1 };
 export const THEMES = {

@@ -32,7 +32,7 @@ export class Ghost {
     this.c = c; this.pid = m.pid; this.slot = m.slot; this.skin = m.skin; this.boom = m.boom; this.p = V(); this.v = V(); this.turn = V(); this.nose = V(0, 1, 0); this.ahead = V(0, 1, 0); this.pos = V(); this.prev = V(); this.dir = V(0, 1, 0); this.err = V(); this.push = V(); this.tail = V(); this.lastTail = V();
     this.t = -1e9; this.seen = -1e9; this.state = 0; this.flags = 0; this.em = 0; this.prog = this.rate = 0; this.hitT = this.passT = this.inside = -9; this.shown = false; this.near = 1e9;
     const far = () => clamp(1 - this.near / 45, 0, 1); this.m = new Missile(c.gfx.scene, { cue: (s, vol) => { const k = far(); if (k > 0.05) c.snd.play(s, vol * (c.GAIN[s] || 1) * k * k, 1, c.pan(this.pos)); }, puff: (p, s) => c.fx.cig(p, s), aim: () => groundSpot(c.level.world, this.pos, this.v, this.v), bang: p => c.far('crash', p, 0.45, () => c.fx.boom(p, false, p.y)) }); this.m.setSkin(m.skin);
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.2, this.m.skin.sides || 12), new THREE.MeshLambertMaterial({ color: COLORS[m.slot], emissive: COLORS[m.slot], emissiveIntensity: 0.35 })); band.position.y = 0.62; this.m.body.add(band);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.4 + (this.m.skin.fat || 0), 0.4 + (this.m.skin.fat || 0), 0.2, this.m.skin.sides || 12), new THREE.MeshLambertMaterial({ color: COLORS[m.slot], emissive: COLORS[m.slot], emissiveIntensity: 0.35 })); band.position.y = 0.62; this.m.body.add(band);
     this.tag = el('div', 'tag px', m.name); this.tag.style.color = COLORS[m.slot]; $('tags').append(this.tag);
   }
   place(s) { for (const v of [this.p, this.pos, this.prev]) v.set(...s.p); for (const v of [this.nose, this.ahead, this.dir]) v.copy(UP); }
@@ -94,7 +94,7 @@ export class Race {
       if (phase === 'race' && !me.racing && !this.watching && this.loaded) this.watch();
     }
     if (this.on && this.race !== R.race) { this.stop(); this.show(); }
-    if (this.on && (phase === 'done' || phase === 'lobby') && !this.closing) { this.closing = true; const race = this.race; setTimeout(() => { if (this.on && this.race === race) { this.stop(); this.show(); } }, this.c.sim?.state === 'done' ? 3500 : 1300); }
+    if (this.on && (phase === 'done' || phase === 'lobby') && !this.closing) { this.closing = true; const race = this.race; setTimeout(() => { if (this.on && this.race === race) { this.stop(); this.show(); } }, this.c.sim?.state === 'done' ? Math.max(3500, this.c.blast.left * 1000 + 200) : 1300); }
     if (this.on) this.cast(); else if (['room', 'tally'].includes(this.c.screen) && this.c.screen !== this.page) return this.show();
     if (R.then && this.wanted !== R.then) { this.wanted = R.then; clearTimeout(this.fetchT); this.fetchT = setTimeout(() => this.c.prefetch(R.then), phase === 'done' ? 0 : 1500); } this.fill();
   }
