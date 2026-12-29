@@ -1,11 +1,13 @@
 # Pictures of the levels: assets/maps/<id>.jpg (three views side by side, for the race lobby) and <id>-s.jpg (the best one, for the level list).
 # In ForemanBox, with playwright and pillow (the python there is ~/owt/v/bin/python):  python tools/maps.py <folder of the built game> [level id ...]
+# With --sheet every view goes into <folder>/<id>-all.jpg instead, 19 of them in rows of five from 2/22 to 20/22 of the route: to choose for PICK.
 # Flies a camera along the route, drops views that are dark, flat or right in front of a wall, and takes the best three, far apart from each other.
 import sys, os, io, functools, threading, http.server
 from PIL import Image, ImageStat
 from playwright.sync_api import sync_playwright
-ROOT = os.path.abspath(sys.argv[1]); OUT = os.path.join(ROOT, 'assets', 'maps'); os.makedirs(OUT, exist_ok=True)
-PICK = {}  # level id: places along the route (0 to 1) chosen by hand, the best one first
+ROOT = os.path.abspath(sys.argv[1]); OUT = os.path.join(ROOT, 'assets', 'maps'); os.makedirs(OUT, exist_ok=True); SHEET = '--sheet' in sys.argv; IDS = [a for a in sys.argv[2:] if a != '--sheet']
+PICK = {'green-halt': [0.64, 0.86, 0.18], 'long-barrow': [0.68, 0.23, 0.91], 'weir-street': [0.09, 0.5, 0.68], 'switchbacks': [0.82, 0.45, 0.09], 'the-chimney': [0.09, 0.86, 0.45], 'rootworks': [0.14, 0.91, 0.59], 'hydro': [0.68, 0.45, 0.09], 'end-of-the-line': [0.64, 0.27, 0.82]}
+# level id: places along the route (0 to 1) chosen by hand, the best one first
 class H(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(H, directory=ROOT)); threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -22,12 +24,13 @@ def score(im, room, side, steep):  # bright, many colours, something standing ou
     return v - (30 if room < 22 else 0) - (30 if side < 5 else 0) - 50 * max(0, steep - 0.55)
 with sync_playwright() as pw:
     b = pw.chromium.launch(headless=True, args=['--mute-audio', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']); c = b.new_context(viewport={'width': 800, 'height': 450}); c.add_init_script(STUB); p = c.new_page()
-    p.goto(f'http://127.0.0.1:{srv.server_port}/', timeout=120000, wait_until='commit'); p.wait_for_function('window.owt && owt.s.screen!=="load"', timeout=120000); ids = p.evaluate('owt.levels')
+    p.goto(f'http://127.0.0.1:{srv.server_port}/', timeout=120000, wait_until='commit'); p.wait_for_function('window.owt && owt.s.screen!=="load"', timeout=120000); ids = p.evaluate("[...document.querySelectorAll('#oPick option')].map(o => o.value).slice(1)")
     p.add_style_tag(content='body>*:not(canvas):not(:has(canvas)),main,#hud{visibility:hidden!important}')
-    for i in sys.argv[2:] or ids:
+    for i in IDS or ids:
         p.evaluate(f'owt.manual=false; owt.play("{i}")'); p.wait_for_function(f'owt.s.level && owt.s.level.id==="{i}" && owt.s.screen==="fly"', timeout=120000); p.wait_for_timeout(1500); p.evaluate('owt.manual=true'); l = []
-        for f in PICK.get(i) or [k / 22 for k in range(2, 21)]:
+        for f in (not SHEET and PICK.get(i)) or [k / 22 for k in range(2, 21)]:
             how = p.evaluate(VIEW, f); im = Image.open(io.BytesIO(p.screenshot(timeout=120000))).convert('RGB').resize((400, 225), Image.LANCZOS); l.append((score(im, *how), f, im))
+        if SHEET: s = Image.new('RGB', (2000, 900)); [s.paste(x[2], (k % 5 * 400, k // 5 * 225)) for k, x in enumerate(l)]; s.save(f'{ROOT}/{i}-all.jpg', quality=80); print(i, flush=True); continue
         if i in PICK: best = l[:3]
         else:
             best = []

@@ -3,9 +3,10 @@
 // through it. When the host goes, the player who joined next takes over. Nothing received here is trusted.
 import { Peer } from 'peerjs';
 import { LEVELS } from './data.js';
-import { SKINS, NOW } from './missile.js';
+import { SKINS, NOW, EMOTES } from './missile.js';
+import { EXPLOSIONS } from './explosions.js';
 
-export const MAX = 8, REC = 36, VERSION = 3;
+export const MAX = 8, REC = 36, VERSION = 4;
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', EPOCHS = 4, CLOSING = 40, IDLE = 20, SHOWN = 11, FINAL = 16;
 export const LIMIT = 240;
 // a match: 1 to 10 rounds, one slot each, a level or Random. Points by finishing place, whoever does not finish gets none
@@ -23,13 +24,14 @@ export const letters = s => (typeof s === 'string' ? s : '').normalize('NFC').re
 export const cleanName = s => letters(s).replace(/\s+/g, ' ').trim().slice(0, 12) || 'Pilot';
 const num = (x, a, b, d = a) => Number.isFinite(x) ? Math.max(a, Math.min(b, x)) : d;
 const cleanSkin = s => (s = NOW[s] || s, SKINS.some(k => k.id === s) ? s : 'standard'), cleanLevel = s => LEVELS.some(l => l.id === s) ? s : LEVELS[0].id;
+const wears = x => ({ skin: cleanSkin(x?.skin), boom: EXPLOSIONS.some(e => e.id === x?.boom) ? x.boom : EXPLOSIONS[0].id }); // skin and explosion
 const cleanSlot = s => LEVELS.some(l => l.id === s) ? s : RANDOM;
 // the points of somebody who leaves in a match stay, for when they come back
 const keep = (R, m) => { if (m && R.round) R.old = [...R.old.filter(o => o.pid !== m.pid), { pid: m.pid, pts: m.pts, won: m.won }].slice(-16); };
 const okPid = s => typeof s === 'string' && /^[A-Z0-9]{12}$/.test(s);
 function cleanRoom(r) {
   if (!r || typeof r !== 'object' || !Array.isArray(r.members) || !Array.isArray(r.fins) || !['lobby', 'load', 'race', 'done'].includes(r.phase) || !okPid(r.host)) return null;
-  const slots = new Set(), members = r.members.slice(0, MAX).filter(m => m && okPid(m.pid) && Number.isInteger(m.slot) && m.slot >= 0 && m.slot < MAX && !slots.has(m.slot) && slots.add(m.slot)).map(m => ({ pid: m.pid, slot: m.slot, n: num(m.n, 0, 1e6), name: cleanName(m.name), skin: cleanSkin(m.skin), racing: !!m.racing, ready: !!m.ready, ran: !!m.ran, away: !!m.away, wins: num(m.wins, 0, 999), pts: num(m.pts, 0, 999) | 0, gain: num(m.gain, 0, 99) | 0, won: num(m.won, 0, 99) | 0 }));
+  const slots = new Set(), members = r.members.slice(0, MAX).filter(m => m && okPid(m.pid) && Number.isInteger(m.slot) && m.slot >= 0 && m.slot < MAX && !slots.has(m.slot) && slots.add(m.slot)).map(m => ({ pid: m.pid, slot: m.slot, n: num(m.n, 0, 1e6), name: cleanName(m.name), ...wears(m), up: !!m.up, racing: !!m.racing, ready: !!m.ready, ran: !!m.ran, away: !!m.away, wins: num(m.wins, 0, 999), pts: num(m.pts, 0, 999) | 0, gain: num(m.gain, 0, 99) | 0, won: num(m.won, 0, 99) | 0 }));
   const fins = r.fins.slice(0, MAX * 2).filter(f => f && okPid(f.pid)).map(f => ({ pid: f.pid, slot: num(f.slot, 0, MAX - 1) | 0, name: cleanName(f.name), t: num(f.t, 0, 999), style: num(f.style, 0, 99999) }));
   const list = (x, n) => Array.isArray(x) ? x.slice(0, n) : [], queue = list(r.queue, ROUNDS).map(cleanSlot); if (!queue.length) queue.push(RANDOM);
   const order = [...new Set(list(r.order, MAX).filter(x => Number.isInteger(x) && x >= 0 && x < MAX))], used = list(r.used, 99).filter(x => LEVELS.some(l => l.id === x)), old = list(r.old, 16).filter(o => o && okPid(o.pid)).map(o => ({ pid: o.pid, pts: num(o.pts, 0, 999) | 0, won: num(o.won, 0, 99) | 0 }));
@@ -59,9 +61,9 @@ class Link {
 export const tab = { get: k => { try { return sessionStorage.getItem('owt.' + k) || ''; } catch { return ''; } }, set: (k, v) => { try { sessionStorage.setItem('owt.' + k, v); } catch { /* private window */ } } };
 
 export class Net {
-  // on: room(R, old) state changed, snap(slot, DataView), hit(m), note(text) small news, wait(text or '') reconnecting, down(text) out of the room
+  // on: room(R, old) state changed, snap(slot, DataView), hit(m), emote(m) in the lobby, note(text) small news, wait(text or '') reconnecting, down(text) out of the room
   constructor(on) { this.on = on; this.pid = okPid(tab.get('pid')) ? tab.get('pid') : rand(12); tab.set('pid', this.pid); this.R = null; this.lag = this.loss = 0; this.job = 0; this.reset(); setInterval(() => this.tick(), 250); addEventListener('pagehide', () => this.bye(true)); }
-  reset() { this.job++; this.up?.close(); for (const l of [...this.links?.values() || []]) l.close(); this.peer?.destroy(); this.peer = this.up = null; this.links = new Map(); this.R = null; this.offset = 0; this.pings = []; this.pingT = 0; this.latest = new Map(); this.flushT = 0; this.flushing = 0; this.away = {}; this.hitT = {}; this.active = {}; this.tickT = sec(); }
+  reset() { this.job++; this.up?.close(); for (const l of [...this.links?.values() || []]) l.close(); this.peer?.destroy(); this.peer = this.up = null; this.links = new Map(); this.R = null; this.offset = 0; this.pings = []; this.pingT = 0; this.latest = new Map(); this.flushT = 0; this.flushing = 0; this.away = {}; this.hitT = {}; this.emT = {}; this.active = {}; this.tickT = sec(); }
   now() { return sec() + this.offset; }
   get isHost() { return !!this.R && this.R.host === this.pid; }
   get self() { return this.R?.members.find(m => m.pid === this.pid); }
@@ -90,15 +92,15 @@ export class Net {
   }
 
   // ---- entering a room
-  async create(name, skin, old) {
+  async create(name, wear, old) {
     this.reset(); const job = this.job;
     for (let i = 0; ; i++) {
       const code = old || rand(6); let p; try { p = await this.open(id(code, 0)); } catch (e) { if (e.message !== 'taken' || i > 2) throw e; if (old) await wait(1.5); if (job !== this.job) throw new Error('stopped'); continue; } if (job !== this.job) { p.destroy(); throw new Error('stopped'); }
-      this.host(p, { code, epoch: 0, host: this.pid, phase: 'lobby', queue: [RANDOM, RANDOM, RANDOM], look: 0, tube: false, round: 0, then: this.draw([RANDOM], 0, []), next: 0, order: [], used: [], old: [], level: LEVELS[0].id, race: 0, t0: 0, over: 0, fins: [], members: [{ pid: this.pid, slot: 0, n: 0, name: cleanName(name), skin: cleanSkin(skin), racing: false, ready: false, away: false, wins: 0, pts: 0, gain: 0, won: 0 }] }); return this.R;
+      this.host(p, { code, epoch: 0, host: this.pid, phase: 'lobby', queue: [RANDOM, RANDOM, RANDOM], look: 0, tube: false, round: 0, then: this.draw([RANDOM], 0, []), next: 0, order: [], used: [], old: [], level: LEVELS[0].id, race: 0, t0: 0, over: 0, fins: [], members: [{ pid: this.pid, slot: 0, n: 0, name: cleanName(name), ...wears(wear), up: false, racing: false, ready: false, away: false, wins: 0, pts: 0, gain: 0, won: 0 }] }); return this.R;
     }
   }
-  async join(code, name, skin) {
-    this.reset(); const job = this.job; this.hello = { name: cleanName(name), skin: cleanSkin(skin) }; code = cleanCode(code); if (code.length !== 6) throw new Error('code');
+  async join(code, name, wear) {
+    this.reset(); const job = this.job; this.hello = { name: cleanName(name), ...wears(wear) }; code = cleanCode(code); if (code.length !== 6) throw new Error('code');
     const p = await this.open(); if (job !== this.job) { p.destroy(); throw new Error('stopped'); } this.peer = p;
     for (let i = 0; ; i++) {
       try { return await this.enter(await this.seek(p, [[id(code, 0)], [1, 2, 3].map(e => id(code, e))], 14)); }
@@ -118,9 +120,9 @@ export class Net {
           const R = cleanRoom(m.R); if (!R || !R.members.some(x => x.pid === this.pid)) return;
           if (!inside) { if (job !== this.job) return l.close(); inside = true; clearTimeout(t); this.up = l; if (Number.isFinite(m.now) && !this.R) this.offset = m.now - sec(); this.pings = []; this.pingT = 0; }
           this.set(R); ok(R);
-        } else if (!inside) return; else if (m.k === 'hit') this.on.hit(m); else if (m.k === 'bye' && this.up === l) { this.up = null; l.onclose = null; l.close(); this.lost(true); }
+        } else if (!inside) return; else if (m.k === 'hit') this.on.hit(m); else if (m.k === 'em') this.on.emote(m); else if (m.k === 'bye' && this.up === l) { this.up = null; l.onclose = null; l.close(); this.lost(true); }
       };
-      l.onfast = b => { const v = new DataView(b); if (!inside || v.byteLength < 2 || (v.byteLength - 2) % REC || v.getUint8(0) !== 1 || v.getUint8(1) !== (this.R.race & 255)) return; for (let o = 2; o < v.byteLength; o += REC) if (v.getUint8(o) < MAX) this.on.snap(v.getUint8(o), new DataView(b, o, REC)); };
+      l.onfast = b => { const v = new DataView(b); if (!inside || !this.R || v.byteLength < 2 || (v.byteLength - 2) % REC || v.getUint8(0) !== 1 || v.getUint8(1) !== (this.R.race & 255)) return; for (let o = 2; o < v.byteLength; o += REC) if (v.getUint8(o) < MAX) this.on.snap(v.getUint8(o), new DataView(b, o, REC)); };
       l.send({ k: 'hello', v: VERSION, pid: this.pid, ...this.hello });
     });
   }
@@ -130,7 +132,7 @@ export class Net {
   // ---- losing the host: go back to it, find the one who takes over, or take over
   async lost(clean) {
     const job = ++this.job, old = this.R, next = (old.epoch + 1) % EPOCHS, heirs = old.members.filter(m => m.pid !== old.host).sort((a, b) => a.n - b.n), rank = heirs.findIndex(m => m.pid === this.pid), end = sec() + (clean ? 0 : 3.5) + rank * 9, me = this.self, off = () => job !== this.job;
-    this.on.wait('Reconnecting'); this.hello = { name: me.name, skin: me.skin };
+    this.on.wait('Reconnecting'); this.hello = { name: me.name, ...wears(me) };
     const fresh = async () => { if (this.peer && !this.peer.destroyed && !this.peer.disconnected) return; this.peer?.destroy(); this.peer = null; const p = await this.open(); if (off()) { p.destroy(); throw new Error('stopped'); } this.peer = p; };
     while (sec() < end && !off()) {
       try { await fresh(); await this.enter(await this.seek(this.peer, [clean ? [id(old.code, next)] : [id(old.code, next), id(old.code, old.epoch)]], Math.max(0.5, Math.min(7, end - sec())))); return this.on.wait(''); }
@@ -160,7 +162,7 @@ export class Net {
         if (x.k === 'bye' && x.soft) return l.close(); if (x.k === 'bye') { l.pid = null; this.drop(l.slot); return l.close(); }
         const m = this.R.members.find(y => y.pid === l.pid); if (m) this.act(m, x);
       };
-      l.onfast = b => { if (!l.pid || !this.isHost || b.byteLength !== REC + 2) return; const v = new DataView(b); if (v.getUint8(0) !== 1 || v.getUint8(1) !== (this.R.race & 255)) return; const r = b.slice(2), w = new DataView(r); w.setUint8(0, l.slot); this.relay(l.slot, r); this.on.snap(l.slot, w); };
+      l.onfast = b => { if (!l.pid || !this.isHost || !this.R || b.byteLength !== REC + 2) return; const v = new DataView(b); if (v.getUint8(0) !== 1 || v.getUint8(1) !== (this.R.race & 255)) return; const r = b.slice(2), w = new DataView(r); w.setUint8(0, l.slot); this.relay(l.slot, r); this.on.snap(l.slot, w); };
     });
   }
   greet(l, x, no) {
@@ -169,7 +171,7 @@ export class Net {
     if (other) { if (sec() - other.last < 2.5) return no('again'); other.pid = null; other.close(); }
     if (m) m.away = false; else {
       const used = new Set(R.members.map(q => q.slot)); if (used.size >= MAX) return no('full'); let slot = 0; while (used.has(slot)) slot++;
-      m = { pid: x.pid, slot, n: Math.max(...R.members.map(q => q.n)) + 1, name: this.unique(cleanName(x.name)), skin: cleanSkin(x.skin), racing: false, ready: false, away: false, wins: 0, pts: 0, gain: 0, won: 0, ...R.old.find(o => o.pid === x.pid) }; R.old = R.old.filter(o => o.pid !== x.pid); R.members.push(m); // back in the same match: the points are still there
+      m = { pid: x.pid, slot, n: Math.max(...R.members.map(q => q.n)) + 1, name: this.unique(cleanName(x.name)), ...wears(x), up: false, racing: false, ready: false, away: false, wins: 0, pts: 0, gain: 0, won: 0, ...R.old.find(o => o.pid === x.pid) }; R.old = R.old.filter(o => o.pid !== x.pid); R.members.push(m); // back in the same match: the points are still there
     }
     l.pid = m.pid; l.slot = m.slot; delete this.away[m.pid]; this.news(old, R); this.push();
   }
@@ -183,7 +185,9 @@ export class Net {
     else if (x.k === 'fin' && x.race === R.race && R.phase === 'race' && m.racing && Number.isFinite(x.t) && Number.isFinite(x.style) && !R.fins.some(f => f.pid === m.pid)) {
       if (x.t < 4 || x.t > this.now() - R.t0 - delayOf(R, m.slot) + 1.5) return; if (!R.fins.length) R.over = this.now() + CLOSING;
       R.fins.push({ pid: m.pid, slot: m.slot, name: m.name, t: Math.floor(x.t * 100) / 100, style: num(Math.round(x.style), 0, 99999) }); R.fins.sort((a, b) => a.t - b.t); this.check(); this.push();
-    } else if (x.k === 'skin' && m.skin !== x.skin) { m.skin = cleanSkin(x.skin); this.push(); }
+    } else if (x.k === 'skin') { const w = wears(x); if (w.skin !== m.skin || w.boom !== m.boom) { Object.assign(m, w); this.push(); } }
+    else if (x.k === 'up' && R.phase === 'lobby' && m.up !== !!x.up) { m.up = !!x.up; this.push(); }
+    else if (x.k === 'em' && R.phase === 'lobby' && Number.isInteger(x.i) && EMOTES[x.i] && !(sec() - this.emT[m.slot] < 0.4)) { this.emT[m.slot] = sec(); const h = { k: 'em', from: m.slot, i: x.i }; for (const l of this.links.values()) if (l.pid && l.pid !== m.pid) l.send(h); if (m.pid !== this.pid) this.on.emote(h); }
     else if (x.k === 'hit' && R.phase === 'race' && Number.isInteger(x.to) && Array.isArray(x.n) && Number.isFinite(x.j) && !(sec() - this.hitT[m.slot] < 0.1)) {
       this.hitT[m.slot] = sec(); const h = { k: 'hit', from: m.slot, to: x.to, n: x.n.slice(0, 3), j: x.j }; for (const l of this.links.values()) if (l.pid && l.pid !== m.pid) l.send(h); if (m.pid !== this.pid) this.on.hit(h);
     }
@@ -215,7 +219,7 @@ export class Net {
   start() { const R = this.R; if (!this.isHost || R.phase !== 'lobby') return; for (const m of R.members) m.pts = m.gain = m.won = 0; R.old = []; R.round = 0; this.begin(); }
   begin() {
     const R = this.R, level = R.then || this.draw(R.queue, R.round, R.used); Object.assign(R, { phase: 'load', level, then: '', round: R.round + 1, race: R.race + 1, t0: 0, over: 0, next: 0, fins: [], used: [...R.used.filter(x => x !== level), level] });
-    for (const m of R.members) { m.racing = !m.away; m.ready = false; m.gain = 0; } R.order = R.members.map(m => m.slot); for (let i = R.order.length - 1; i > 0; i--) { const k = Math.random() * (i + 1) | 0; [R.order[i], R.order[k]] = [R.order[k], R.order[i]]; }
+    for (const m of R.members) { m.racing = !m.away; m.ready = m.up = false; m.gain = 0; } R.order = R.members.map(m => m.slot); for (let i = R.order.length - 1; i > 0; i--) { const k = Math.random() * (i + 1) | 0; [R.order[i], R.order[k]] = [R.order[k], R.order[i]]; }
     this.latest.clear(); this.loadT = sec(); this.push();
   }
   // from the scoreboard: the next round, or back to the lobby after the last one and when the host ends the match
@@ -246,7 +250,7 @@ export class Net {
   }
   // this browser was asleep: somebody else may run the room by now
   async wake() {
-    const R = this.R, me = this.self, job = ++this.job; let p, moved = false; this.hello = { name: me.name, skin: me.skin }; this.on.wait('Reconnecting');
+    const R = this.R, me = this.self, job = ++this.job; let p, moved = false; this.hello = { name: me.name, ...wears(me) }; this.on.wait('Reconnecting');
     try { p = await this.open(); const l = await this.seek(p, [[id(R.code, (R.epoch + 1) % EPOCHS)]], 6); moved = true; for (const x of [...this.links.values()]) { x.onclose = null; x.close(); } this.links = new Map(); this.peer.destroy(); this.peer = p; await this.enter(l); this.on.wait(''); }
     catch { if (job !== this.job) return; if (moved) return this.fail('Connection lost. You are out of the room.'); p?.destroy(); this.on.wait(''); }
   }

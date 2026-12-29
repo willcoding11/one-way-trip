@@ -6,6 +6,7 @@ import { LEVELS } from './data.js';
 import { Missile, EMOTES, makeCannon, groundSpot } from './missile.js';
 import { lane } from './lanes.js';
 import { foresee } from './foresee.js';
+import { Platform } from './platform.js';
 import { T as FLIGHT } from './sim.js';
 
 const $ = id => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), ZERO = V();
@@ -28,7 +29,7 @@ function apart(p, d, q, e, out) {
 // another player's missile
 export class Ghost {
   constructor(c, m) {
-    this.c = c; this.pid = m.pid; this.slot = m.slot; this.skin = m.skin; this.p = V(); this.v = V(); this.turn = V(); this.nose = V(0, 1, 0); this.ahead = V(0, 1, 0); this.pos = V(); this.prev = V(); this.dir = V(0, 1, 0); this.err = V(); this.push = V(); this.tail = V(); this.lastTail = V();
+    this.c = c; this.pid = m.pid; this.slot = m.slot; this.skin = m.skin; this.boom = m.boom; this.p = V(); this.v = V(); this.turn = V(); this.nose = V(0, 1, 0); this.ahead = V(0, 1, 0); this.pos = V(); this.prev = V(); this.dir = V(0, 1, 0); this.err = V(); this.push = V(); this.tail = V(); this.lastTail = V();
     this.t = -1e9; this.seen = -1e9; this.state = 0; this.flags = 0; this.em = 0; this.prog = this.rate = 0; this.hitT = this.passT = this.inside = -9; this.shown = false; this.near = 1e9;
     const far = () => clamp(1 - this.near / 45, 0, 1); this.m = new Missile(c.gfx.scene, { cue: (s, vol) => { const k = far(); if (k > 0.05) c.snd.play(s, vol * (c.GAIN[s] || 1) * k * k, 1, c.pan(this.pos)); }, puff: (p, s) => c.fx.cig(p, s), aim: () => groundSpot(c.level.world, this.pos, this.v, this.v), bang: p => c.far('crash', p, 0.45, () => c.fx.boom(p, false, p.y)) }); this.m.setSkin(m.skin);
     const band = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.2, this.m.skin.sides || 12), new THREE.MeshLambertMaterial({ color: COLORS[m.slot], emissive: COLORS[m.slot], emissiveIntensity: 0.35 })); band.position.y = 0.62; this.m.body.add(band);
@@ -41,7 +42,7 @@ export class Ghost {
     const seen = was === 1 && this.shown; if (seen) { t2.copy(t1); t4.copy(this.guess(T, t5)).add(this.err); t1.copy(t2); } // where it would be shown right now
     this.p.set(x, y, z); this.v.copy(t1); t1.set(v.getInt8(26), v.getInt8(27), v.getInt8(28)); if (t1.lengthSq() > 100) this.nose.copy(t1).normalize(); this.turn.set(v.getInt8(32), v.getInt8(33), v.getInt8(34)).multiplyScalar(0.04); this.t = t; this.seen = now; this.flags = f; this.state = st; const pr = v.getUint16(30) / 20, r = (pr - this.prog) / dt; this.rate = dt < 0.5 && st === 1 && was === 1 && Math.abs(r) < FASTEST ? this.rate + (r - this.rate) * 0.4 : 0; this.prog = pr;
     this.guess(T, t5); if (seen) this.err.copy(t4).sub(t5); if (!seen || st !== 1 || this.err.length() > 14 + this.v.length() * 0.1) { this.err.set(0, 0, 0); this.prev.copy(t5); this.jump = true; }
-    if (!was && st === 1 && T < 5) this.shot?.(); if (was === 1 && st === 2) this.c.far('crash', this.p, 0.75, () => { this.m.stop(); this.c.fx.boom(this.p, false, this.p.y - 6); }); if (was !== 3 && st === 3 && was) this.c.blast.hit(this.p, t1.copy(this.ahead).multiplyScalar(45), false);
+    if (!was && st === 1 && T < 5) this.shot?.(); if (was === 1 && st === 2) this.c.far('crash', this.p, 0.75, () => { this.m.stop(); this.c.fx.boom(this.p, false, this.p.y - 6); }); if (was !== 3 && st === 3 && was) this.c.blast.hit(this.p, t1.copy(this.ahead).multiplyScalar(45), false, this.boom);
     const e = v.getUint8(2); if (e !== this.em) { this.em = e; const q = EMOTES[(e & 15) - 1]; if (q) this.m.play(q.id); else this.m.stop(); }
   }
   get on() { return !!(this.flags & 4) && this.state === 1; }
@@ -72,8 +73,8 @@ export class Race {
   constructor(c) {
     this.c = c; this.on = this.watching = false; this.ghosts = new Map(); this.guns = new Map(); this.pics = new Map(); this.race = this.even = 0; this.busy = ''; this.err = ''; this.done = 0; this.buf = new ArrayBuffer(REC + 2);
     c.far = (s, p, gain, f) => { const d = p.distanceTo(c.gfx.cam.position); if (d < 320) f?.(); const k = clamp(1 - d / 150, 0, 1); if (k > 0.05) c.snd.play(s, gain * k * k, rnd(0.94, 1.05), c.pan(p)); };
-    this.net = new Net({ room: R => this.room(R), snap: (s, v) => this.ghost(s)?.read(v, this.T, performance.now() / 1000), hit: m => this.hit(m), note: s => this.note(s), wait: s => { this.waiting = s; this.note(s, s ? 1e9 : 0.01); }, down: s => { this.stop(); this.err = s; c.menu('room'); this.fill(); } });
-    this.wire(); setInterval(() => { this.board(); this.left(); }, 200);
+    this.net = new Net({ room: R => this.room(R), snap: (s, v) => this.ghost(s)?.read(v, this.T, performance.now() / 1000), hit: m => this.hit(m), emote: m => { const p = this.net.R?.members.find(x => x.slot === m.from), e = EMOTES[m.i]; if (p && e && p.pid !== this.net.pid) this.lobby.emote(p.pid, e.id); }, note: s => this.note(s), wait: s => { this.waiting = s; this.note(s, s ? 1e9 : 0.01); }, down: s => { this.stop(); this.err = s; c.menu('room'); this.fill(); } });
+    this.lobby = new Platform({ gfx: c.gfx, snd: c.snd, GAIN: c.GAIN, colors: COLORS, box: $('oScene') }); this.wire(); setInterval(() => { this.board(); this.left(); }, 200);
   }
   get T() { return this.net.R?.t0 && this.net.R.phase !== 'load' ? this.net.now() - this.net.R.t0 : -99; }
   ghost(slot) { return this.on ? this.ghosts.get(slot) : null; }
@@ -124,6 +125,17 @@ export class Race {
   get page() { return this.net.R?.phase === 'done' ? 'tally' : 'room'; }
   show() { this.c.input.clear(); this.opened = performance.now(); this.fill(); this.c.show(this.page); if (this.page === 'tally') this.tally(); document.activeElement?.blur?.(); }
   leave() { this.stop(); this.net.leave(); this.busy = this.err = ''; this.waiting = ''; this.note('', 0.01); this.url(''); }
+
+  // the shop changed what this player wears
+  get wear() { return { skin: this.c.D.skin, boom: this.c.D.explosion }; }
+  look() { this.net.tell({ k: 'skin', ...this.wear }); }
+  // an emote on the platform: from the own ring by number, or the next one
+  cheer(i) {
+    const l = this.c.D.emotes4.filter(Boolean), id = i === undefined ? l[this.cheers = ((this.cheers ?? -1) + 1) % l.length] : this.c.D.emotes4[i], k = EMOTES.findIndex(e => e.id === id), now = performance.now(); if (k < 0 || this.net.R?.phase !== 'lobby' || now - (this.cheerT || 0) < 450) return;
+    this.cheerT = now; this.lobby.emote(this.net.pid, id); this.net.tell({ k: 'em', i: k });
+  }
+  // the platform in the room screen, drawn over the finished picture
+  draw(dt) { if (this.c.screen === 'room' && this.net.R) this.lobby.draw(dt); else this.lobby.seen = false; }
 
   // ---- called by the game loop
   // how much time to simulate: the flight clock follows the race clock, moving things depend on it
@@ -217,6 +229,8 @@ export class Race {
     const S = $('oPick'); for (const [v, n] of [[RANDOM, 'Random'], ...LEVELS.map((l, i) => [l.id, `${i + 1}. ${l.name}`])]) { const o = el('option', '', n); o.value = v; S.append(o); } S.onchange = () => { const v = S.value; edit(R => { R.queue[R.look] = v; })(); S.blur(); };
     $('oLess').onclick = edit(R => { if (R.queue.length > 1) R.queue.pop(); }); $('oMore').onclick = edit(R => { if (R.queue.length < ROUNDS) { R.queue.push(RANDOM); R.look = R.queue.length - 1; } });
     $('oMix').onclick = edit(R => { R.queue.fill(RANDOM); }); $('oSame').onclick = edit(R => { R.queue.fill(R.queue[0]); }); $('oTube').onclick = edit(R => { R.tube = !R.tube; });
+    $('oShop').onclick = go(() => this.c.openShop(() => this.show())); $('oReady').onclick = go(() => this.net.tell({ k: 'up', up: !this.net.self?.up })); $('oScene').onclick = () => this.cheer();
+    addEventListener('keydown', e => { if (this.c.screen === 'room' && this.net.R && !e.repeat && !e.ctrlKey && !e.metaKey && /^(Digit[1-4]|KeyE)$/.test(e.code)) this.cheer(e.code === 'KeyE' ? undefined : +e.code[5] - 1); });
     $('oStart').onclick = go(() => { if (performance.now() - this.opened < 700) return; this.c.full(); this.net.start(); }); const next = quit => go(() => { if (performance.now() - this.opened > 700) this.net.skip(quit); }); $('tNext').onclick = next(false); $('tQuit').onclick = next(true); $('tLeave').onclick = () => this.c.go('home');
     $('oWatch').onclick = go(() => { const R = this.net.R; if (R && !this.on && (R.phase === 'race' || R.phase === 'load')) this.enter(true); }); $('specPrev').onclick = () => this.next(-1); $('specNext').onclick = () => this.next(1); $('specMenu').onclick = () => this.c.pause();
   }
@@ -226,12 +240,12 @@ export class Race {
     if (this.busy) return; const D = this.c.D; D.name = $('oName').value.trim() ? cleanName($('oName').value) : ''; this.c.save.write(); this.c.full(); this.err = ''; this.busy = text; this.fill();
     try { await f(D.name || 'Pilot'); this.busy = ''; this.url(this.net.R.code); this.fill(); } catch (e) { if (e.message === 'stopped') return; this.busy = ''; this.err = WHY[e.message] || WHY.service; this.url(''); if (!WHY[e.message]) console.error(e); this.fill(); }
   }
-  create() { return this.connect(x => this.net.create(x, this.c.D.skin), 'Opening a room'); }
-  join() { const code = cleanCode($('oIn').value); if (code.length !== 6) { this.err = WHY.code; return this.fill(); } return this.connect(x => this.net.join(code, x, this.c.D.skin), 'Looking for the room'); }
+  create() { return this.connect(x => this.net.create(x, this.wear), 'Opening a room'); }
+  join() { const code = cleanCode($('oIn').value); if (code.length !== 6) { this.err = WHY.code; return this.fill(); } return this.connect(x => this.net.join(code, x, this.wear), 'Looking for the room'); }
   // from a link, or back after a reload of this tab
   open(code) {
     code = cleanCode(code); const back = tab.get('room') === code; $('oIn').value = code; $('room').classList.add('asked'); this.fill(); this.c.show('room');
-    if (back) this.connect(async x => { const s = this.c.D.skin; for (let i = 0; i < 3; i++) try { return await this.net.join(code, x, s); } catch (e) { if (!(e.message === 'nobody' && i < 2) && !(e.message === 'service' && i < 2)) { if (e.message === 'nobody') break; throw e; } await new Promise(r => setTimeout(r, 1500)); } return this.net.create(x, s, code); }, 'Back to the room'); // it was the only one in there: open it again
+    if (back) this.connect(async x => { const s = this.wear; for (let i = 0; i < 3; i++) try { return await this.net.join(code, x, s); } catch (e) { if (!(e.message === 'nobody' && i < 2) && !(e.message === 'service' && i < 2)) { if (e.message === 'nobody') break; throw e; } await new Promise(r => setTimeout(r, 1500)); } return this.net.create(x, s, code); }, 'Back to the room'); // it was the only one in there: open it again
     else if (this.c.D.name) this.join(); else { this.err = ''; $('oName').focus(); }
   }
   async share() {
@@ -243,15 +257,14 @@ export class Race {
   fill() {
     const R = this.net.R, box = $('room'), host = this.net.isHost, open = !!R; box.dataset.v = open ? 'in' : 'enter'; const news = $('oMsg'); news.textContent = this.busy ? this.busy + '...' : this.err; news.className = this.err && !this.busy ? 'bad' : ''; for (const i of ['oNew', 'oJoin', 'oName', 'oIn']) $(i).disabled = !!this.busy;
     $('oBack').textContent = open ? 'Leave' : 'Back'; $('oTitle').textContent = open ? 'Room' : 'Race friends'; $('oCount').textContent = open ? `${R.members.length} of 8` : ''; if (!open) return; $('oCode').textContent = R.code;
-    const L = $('oList'), me = this.net.pid, running = R.phase !== 'lobby'; L.textContent = '';
-    for (const m of R.members) { const r = el('div', 'pl' + (m.pid === me ? ' me' : '') + (m.away ? ' off' : '')), n = el('span', '', m.name); n.style.color = COLORS[m.slot]; r.append(this.c.icon(m.skin), n, el('small', '', m.away ? 'reconnecting' : m.pid === R.host ? 'host' : ''), el('em', '', m.wins ? `${m.wins} won` : '')); L.append(r); }
+    const me = this.net.self, running = R.phase !== 'lobby', others = R.members.filter(m => m.pid !== R.host), up = others.filter(m => m.up).length; if (!me) return;
     // the match: what the host does here, everybody sees
     const slot = R.queue[R.look], lv = LEVELS.find(l => l.id === slot), Q = $('oQueue'), can = host && !running; this.paint($('oView'), slot); $('oRound').textContent = `Round ${R.look + 1}`; $('oLevel').textContent = lv?.name || 'Random'; $('oVia').textContent = lv?.via || 'Drawn when the round begins'; const S = $('oPick'); S.value = slot; S.hidden = !can; $('oPrev').hidden = $('oFwd').hidden = !can;
     while (Q.children.length > R.queue.length) Q.lastChild.remove(); while (Q.children.length < R.queue.length) { const b = el('button'), i = Q.children.length; b.append(el('b', '', String(i + 1))); b.onclick = () => { if (!this.net.isHost || this.net.R.phase !== 'lobby') return; this.c.snd.play('click', 0.28); this.net.edit(x => { x.look = i; }); }; Q.append(b); }
     R.queue.forEach((x, i) => { const b = Q.children[i]; b.className = i === R.look ? 'on' : ''; b.disabled = !can; b.setAttribute('aria-label', `Round ${i + 1}: ${LEVELS.find(l => l.id === x)?.name || 'Random'}`); this.paint(b, x); });
     $('oRounds').textContent = `${R.queue.length} ${R.queue.length > 1 ? 'rounds' : 'round'}`; $('oTube').textContent = R.tube ? 'Same tube' : 'Own cannons'; for (const i of ['oLess', 'oMore', 'oMix', 'oSame', 'oTube']) $(i).disabled = !can; $('oLess').disabled ||= R.queue.length < 2; $('oMore').disabled ||= R.queue.length >= ROUNDS;
-    $('oStart').hidden = !can; $('oWatch').hidden = R.phase !== 'race' && R.phase !== 'load';
-    const h = R.members.find(m => m.pid === R.host)?.name || ''; $('oWait').textContent = running ? `Round ${R.round} of ${R.queue.length} is on. You are in the next one.` : host ? (R.members.length < 2 ? 'Send your friends the link, or tell them the code.' : '') : `${h} sets up the match.`; if (this.c.screen === 'tally') { this.tally(); this.foot(); }
+    $('oStart').hidden = !can; $('oReady').hidden = host || running; $('oReady').textContent = me.up ? 'Not ready' : 'Ready'; $('oReady').classList.toggle('solid', !me.up); this.lobby.sync(R, me.pid, [[`ROUND ${R.look + 1}`, (lv?.name || 'Random').toUpperCase()], ['RETURN', 'NEVER']]); $('oWatch').hidden = R.phase !== 'race' && R.phase !== 'load';
+    const h = R.members.find(m => m.pid === R.host)?.name || ''; $('oWait').textContent = running ? `Round ${R.round} of ${R.queue.length} is on. You are in the next one.` : host ? (R.members.length < 2 ? 'Send your friends the link, or tell them the code.' : up < others.length ? `${up} of ${others.length} ready` : 'All aboard') : me.up ? 'Tap the platform for an emote.' : `${h} sets up the match.`; if (this.c.screen === 'tally') { this.tally(); this.foot(); }
   }
   // a level's picture: three views side by side in one file, shown one after the other. A level without one gets a plan of its route
   paint(e, id) {
