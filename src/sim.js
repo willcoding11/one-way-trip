@@ -3,6 +3,7 @@
 import { Vector3 } from 'three';
 import { moverBoxes } from './movers.js';
 import { nearest, at } from './route.js';
+import { VIEWS } from './data.js';
 
 export const DT = 1 / 120;
 // Every number of the flight model. thrust, gravity: m/s2. turn: how fast the nose swings, rad/s. drag: per metre, top speed is about sqrt(thrust / drag).
@@ -10,11 +11,11 @@ export const DT = 1 / 120;
 export const T = { thrust: 64, gravity: 25, turn: 4.4, drag: 0.0017, crash: 21, land: 15, slide: 16, stand: 1.45, outside: 1.6, radius: 0.5, len: 0.95 };
 const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), UP = V(0, 1, 0), DOWN = V(0, -1, 0);
 const _a = V(), _b = V(), _c = V(), _n = V(), _p = V(), _t = V(), _l = V(), _u = V(), _h = V();
-const clamp = (x, a, b) => x < a ? a : x > b ? b : x, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+const clamp = (x, a, b) => x < a ? a : x > b ? b : x, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), ramp = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 
 export class Sim {
   constructor(world, meta) {
-    this.world = world; this.meta = meta; this.route = meta.route; this.tune = T;
+    this.world = world; this.meta = meta; this.route = meta.route; this.tune = T; this.views = VIEWS[meta.id] || [];
     this.pos = V(); this.vel = V(); this.nose = V(); this.side = V(); this.spot = V(); this.ev = []; // side: the axis up/down turns about
     this.target = new Vector3(...meta.target.p);
     this.reset();
@@ -54,12 +55,17 @@ export class Sim {
     if (x) { _a.copy(n); const c = Math.cos(w * x), k = Math.sin(w * x); n.multiplyScalar(c).addScaledVector(s, k); s.multiplyScalar(c).addScaledVector(_a, -k); }
     n.normalize(); s.addScaledVector(n, -s.dot(n)).normalize();
   }
-  // the picture turns to where the flight goes, at low speed to where the nose leans
+  // how much of a steady picture there is here, 0..1: comes in over the 20 m before the stretch, goes out over the 45 m after it
+  steady() {
+    const s = this.progS; for (const z of this.views) { const k = ramp(z.s[0] - 20, z.s[0], s) * (1 - ramp(z.s[1], z.s[1] + 45, s)); if (k > 0) return { z, k }; } return { z: null, k: 0 };
+  }
+  // the picture turns to where the flight goes, at low speed to where the nose leans; in a steady stretch it keeps looking one way
   turnView() {
+    const { z: hold, k: held } = this.steady(); if (hold) { this.view = wrap(this.view + clamp(wrap(hold.yaw - this.view) * 3, -2.4, 2.4) * held * DT); if (held > 0.999) return; }
     const v = this.vel, n = this.nose, fx = -Math.sin(this.view), fz = -Math.cos(this.view), sp = Math.hypot(v.x, v.z), k = Math.min(1.6, sp * 0.05) / (sp || 1);
     let x = v.x * k, z = v.z * k; if (n.x * fx + n.z * fz > -0.25) { const q = this.landed ? 0.8 : 0.55; x += n.x * q; z += n.z * q; }
     const m = Math.hypot(x, z); if (m < 0.12) return; const e = wrap(Math.atan2(-x, -z) - this.view);
-    this.view = wrap(this.view + clamp(e * 2.6 * Math.min(1, m), -2.4, 2.4) * DT);
+    this.view = wrap(this.view + clamp(e * 2.6 * Math.min(1, m), -2.4, 2.4) * (1 - held) * DT);
   }
   stand(x, y) { // on its fins: leans while a key is held, otherwise rights itself
     if (x || y) { _t.copy(this.nose); this.turnNose(x, y); if (this.nose.y < 0.5) this.nose.copy(_t); } else this.nose.lerp(UP, 1 - Math.exp(-DT * 7)).normalize();

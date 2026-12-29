@@ -1,19 +1,38 @@
-# Pictures of the levels for the lobby: three views along the route, side by side. Runs in ForemanBox next to t.py of the race tests.
-#   python maps.py [level id ...]   writes maps/<id>.jpg, copy them to assets/maps
-import io, os
-from t import *
-from PIL import Image
-ONLY = [a for a in sys.argv[1:] if a[0] != '-']; os.makedirs(TMP + '/maps', exist_ok=True)
+# Pictures of the levels: assets/maps/<id>.jpg (three views side by side, for the race lobby) and <id>-s.jpg (the best one, for the level list).
+# In ForemanBox, with playwright and pillow (the python there is ~/owt/v/bin/python):  python tools/maps.py <folder of the built game> [level id ...]
+# Flies a camera along the route, drops views that are dark, flat or right in front of a wall, and takes the best three, far apart from each other.
+import sys, os, io, functools, threading, http.server
+from PIL import Image, ImageStat
+from playwright.sync_api import sync_playwright
+ROOT = os.path.abspath(sys.argv[1]); OUT = os.path.join(ROOT, 'assets', 'maps'); os.makedirs(OUT, exist_ok=True)
+PICK = {}  # level id: places along the route (0 to 1) chosen by hand, the best one first
+class H(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(H, directory=ROOT)); threading.Thread(target=srv.serve_forever, daemon=True).start()
+STUB = '(()=>{const no=function(){return Promise.resolve()};Element.prototype.requestPointerLock=no;Document.prototype.exitPointerLock=function(){};Element.prototype.requestFullscreen=no})()'  # never grab a real mouse
+# returns how much room there is ahead
 VIEW = '''f => { const r = owt.s.level.meta.route, L = r.slice(1).map((p, i) => Math.hypot(...p.map((v, k) => v - r[i][k]))), all = L.reduce((a, b) => a + b, 0);
   const at = s => { s = Math.max(0, Math.min(all - 0.01, s)); for (let i = 0; ; i++) { if (s <= L[i]) return r[i].map((v, k) => v + (r[i + 1][k] - v) * s / L[i]); s -= L[i]; } };
-  const s = f * all, a = at(s), b = at(s + 26); owt.view([a[0], a[1] + (f ? 1.2 : 3), a[2]], [b[0], b[1] + (f ? -0.5 : 0), b[2]]); }'''
+  const s = f * all, a = at(s), b = at(s + 30), V = owt.gfx.cam.position.constructor, p = new V(a[0], a[1] + 1.2, a[2]), d = new V(b[0], b[1] - 0.5, b[2]).sub(p).normalize(), W = owt.s.level.world, h = W.ray(p, d, 200); let side = 99; const q = new V();
+  for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0.7, 0.5], [-0.7, 0.5]]) { q.set(d.x - d.z * x, d.y + y, d.z + d.x * x).normalize(); const k = W.ray(p, q, 60); if (k) side = Math.min(side, k.distance); }
+  owt.view(p.toArray(), [b[0], b[1] - 0.5, b[2]]); return [h ? h.distance : 200, side, Math.abs(d.y)]; }'''
+def score(im, room, side, steep):  # bright, many colours, something standing out, not nose to the wall
+    s = im.resize((80, 45)); g = ImageStat.Stat(s.convert('L')); c = ImageStat.Stat(s); m = g.mean[0]; spread = sum(c.stddev) / 3
+    v = spread + 0.35 * min(m, 130) + 0.3 * ImageStat.Stat(s.convert('HSV').split()[1]).mean[0] * (m > 50)
+    return v - (30 if room < 22 else 0) - (30 if side < 5 else 0) - 50 * max(0, steep - 0.55)
 with sync_playwright() as pw:
-    b = browser(pw); p = P(b, 'M', w=800, h=450); ids = p.e("import('./src/data.js').then(m => m.LEVELS.map(l => l.id))"); log(ids)
-    p.p.add_style_tag(content='body>*:not(canvas):not(:has(canvas)),main,#hud{visibility:hidden!important}')
-    for i in ONLY or ids:
-        p.e(f'owt.manual=false; owt.play("{i}")'); p.wait(f'owt.s.level && owt.s.level.meta.id==="{i}" || owt.s.screen==="play" && owt.s.sim', 60); p.p.wait_for_timeout(2500); p.e('owt.manual=true'); s = Image.new('RGB', (1200, 225))
-        for k, f in enumerate((0, .36, .72)):
-            p.p.evaluate(VIEW, f); s.paste(Image.open(io.BytesIO(p.p.screenshot())).convert('RGB').resize((400, 225), Image.LANCZOS), (400 * k, 0))
-        s.save(f'{TMP}/maps/{i}.jpg', quality=80, optimize=True); log(i, os.path.getsize(f'{TMP}/maps/{i}.jpg'))
+    b = pw.chromium.launch(headless=True, args=['--mute-audio', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']); c = b.new_context(viewport={'width': 800, 'height': 450}); c.add_init_script(STUB); p = c.new_page()
+    p.goto(f'http://127.0.0.1:{srv.server_port}/', timeout=120000, wait_until='commit'); p.wait_for_function('window.owt && owt.s.screen!=="load"', timeout=120000); ids = p.evaluate('owt.levels')
+    p.add_style_tag(content='body>*:not(canvas):not(:has(canvas)),main,#hud{visibility:hidden!important}')
+    for i in sys.argv[2:] or ids:
+        p.evaluate(f'owt.manual=false; owt.play("{i}")'); p.wait_for_function(f'owt.s.level && owt.s.level.id==="{i}" && owt.s.screen==="fly"', timeout=120000); p.wait_for_timeout(1500); p.evaluate('owt.manual=true'); l = []
+        for f in PICK.get(i) or [k / 22 for k in range(2, 21)]:
+            how = p.evaluate(VIEW, f); im = Image.open(io.BytesIO(p.screenshot(timeout=120000))).convert('RGB').resize((400, 225), Image.LANCZOS); l.append((score(im, *how), f, im))
+        if i in PICK: best = l[:3]
+        else:
+            best = []
+            for x in sorted(l, key=lambda x: -x[0]):
+                if len(best) < 3 and all(abs(x[1] - y[1]) > 0.17 for y in best): best.append(x)
+        s = Image.new('RGB', (1200, 225)); [s.paste(x[2], (400 * k, 0)) for k, x in enumerate(best)]; s.save(f'{OUT}/{i}.jpg', quality=80, optimize=True); best[0][2].resize((192, 108), Image.LANCZOS).save(f'{OUT}/{i}-s.jpg', quality=78, optimize=True)
+        print(i, [round(x[1], 2) for x in best], os.path.getsize(f'{OUT}/{i}.jpg'), os.path.getsize(f'{OUT}/{i}-s.jpg'), flush=True)
     b.close()
-    a = [Image.open(f'{TMP}/maps/{i}.jpg') for i in ONLY or ids]; o = Image.new('RGB', (1200, 225 * len(a))); [o.paste(x, (0, 225 * k)) for k, x in enumerate(a)]; o.save(TMP + '/maps-all.png')
