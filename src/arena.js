@@ -47,6 +47,6 @@ export function drawMap({ id, meta, sim, best, found, pick }) {
   const A = meta.arena, [a, b] = A.box, box = $('mPic'), at = p => [(p[0] - a[0]) / (b[0] - a[0]) * 100, (p[2] - a[2]) / (b[2] - a[2]) * 100], add = (tag, cls, p) => { const e = document.createElement(tag), [x, y] = at(p); e.className = cls; e.style.left = x + '%'; e.style.top = y + '%'; box.append(e); return e; };
   box.textContent = ''; box.style.aspectRatio = `${b[0] - a[0]}/${b[2] - a[2]}`; box.style.backgroundImage = `url(assets/maps/${id}-top.jpg)`;
   for (const t of A.targets) if (!t.secret || found.includes(t.name)) add('i', 'mt l' + t.level, t.p);
-  if (sim) { const e = add('i', 'me', sim.pos.toArray()); e.style.transform = `rotate(${-sim.view}rad)`; }
+  if (sim) { const e = add('i', 'mhere', sim.pos.toArray()); e.style.transform = `rotate(${-sim.view}rad)`; }
   A.starts.forEach((s, i) => { const e = add('button', 'ms' + (best.start === s.name ? ' cur' : ''), s.p); e.textContent = s.name; e.dataset.x = at(s.p)[0] > 78 ? 'r' : at(s.p)[0] < 22 ? 'l' : ''; e.onclick = () => pick(s, i); });
 }
