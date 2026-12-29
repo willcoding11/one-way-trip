@@ -247,8 +247,5 @@ export function makeTank() {
   g.add(mesh(box(3.4, 0.9, 5.6), o, 0, -0.35, 0), mesh(box(3.0, 0.5, 4.2), o, 0, 0.25, -0.3), mesh(box(2.1, 0.85, 2.4), d, 0, 0.85, 0.3)); for (const s of [-1, 1]) { g.add(mesh(box(0.8, 1.05, 6), k, s * 1.75, -0.75, 0), mesh(box(0.95, 0.12, 6.1), o, s * 1.75, -0.15, 0)); for (let i = 0; i < 5; i++) g.add(mesh(cyl(0.38, 0.38, 0.86, 8).rotateZ(Math.PI / 2), d, s * 1.77, -0.85, (i - 2) * 1.15)); }
   const b = mesh(cyl(0.13, 0.16, 3.6, 8).rotateX(Math.PI / 2 - 0.12), d, 0, 1.15, 3.0); g.add(b, mesh(cyl(0.22, 0.22, 0.4, 8).rotateX(Math.PI / 2 - 0.12), k, 0, 1.36, 4.7), mesh(cyl(0.4, 0.45, 0.25, 8), o, 0.4, 1.38, 0)); const a = mesh(cyl(0.02, 0.02, 2.2, 4), k, -0.8, 2.3, -0.6); g.add(a);
   g.add(mesh(box(0.05, 0.5, 0.8), new THREE.MeshBasicMaterial({ color: '#e0382a' }), -0.8, 3.1, -0.2), mesh(box(0.34, 0.26, 0.34), new THREE.MeshBasicMaterial({ color: '#ff5a3c' }), 0.55, 1.62, -0.55));
-  const parts = [...g.children], own = parts.map(p => [p.material, p.position.clone(), p.rotation.clone()]), burnt = mat('#1b1a19'), top = new Set([parts[2], b, parts[parts.indexOf(b) + 1], parts[parts.indexOf(b) + 2]]);
-  g.wreck = on => parts.forEach((p, i) => { const [m, q, r] = own[i]; p.material = on ? burnt : m; p.position.copy(q); p.rotation.copy(r); p.visible = !on || i < parts.length - 3; if (on && top.has(p)) { p.position.x += 1.5; p.position.y -= 0.25; p.rotation.z += 0.35; } g.t = 0; });
-  // the turret goes up and comes back down beside the hull
-  g.toss = dt => { if (g.t > 1.5) return; g.t += dt; const h = Math.max(0, 13 * g.t - 9 * g.t * g.t), k = Math.min(1, g.t / 1.44); for (const p of top) { const [, q, r] = own[parts.indexOf(p)]; p.position.set(q.x + 1.5 * k, q.y - 0.25 * k + h, q.z); p.rotation.set(r.x, r.y, r.z + 0.35 * k + (1 - k) * k * 5); } }; return g;
+  return g;
 }

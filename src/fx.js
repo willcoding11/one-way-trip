@@ -47,10 +47,6 @@ export class Fx {
     for (let i = 0; i < n; i++) { const k = (i + Math.random()) / n; this.fire.add({ x: prev.x + (tail.x - prev.x) * k, y: prev.y + (tail.y - prev.y) * k, z: prev.z + (tail.z - prev.z) * k, vx: vel.x * 0.74 - dir.x * 10 + R(1.6), vy: vel.y * 0.74 - dir.y * 10 + R(1.6), vz: vel.z * 0.74 - dir.z * 10 + R(1.6), s0: 0.52 * R(1.15, 0.8), s1: 0.12, k: 1.6, life: R(0.33, 0.2), cols: c, drag: 1.5 }); }
     if (pal === 'fizz') for (let i = 0; i < n / 5; i++) this.fire.add({ x: tail.x, y: tail.y, z: tail.z, vx: vel.x * 0.8 - dir.x * 13 + R(5), vy: vel.y * 0.8 - dir.y * 13 + R(5), vz: vel.z * 0.8 - dir.z * 13 + R(5), s0: R(0.26, 0.12), s1: 0.1, life: R(0.9, 0.5), cols: c, drag: 0.8, g: 16 }); // drops
   }
-  burn(p, dt) { // the wreck keeps burning
-    if (Math.random() < dt * 26) this.fire.add({ x: p.x + R(1.3), y: p.y + R(1, 0.3), z: p.z + R(1.6), vy: R(6, 3), vx: R(1), vz: R(1), s0: R(1.5, 0.7), s1: 0.1, life: R(0.7, 0.35), cols: FLAMES.fire });
-    if (Math.random() < dt * 9) this.smoke.add({ x: p.x + R(1), y: p.y + 2.4, z: p.z + R(1), vx: R(1, 0.2), vy: R(8, 5), vz: R(1), s0: 0.7, s1: R(2.6, 1.6), k: 0.6, life: R(2.6, 1.6), fade: 0.5, cols: SMOKE, drag: 0.4 });
-  }
   scorch(p, n) { for (let i = 0; i < 2; i++) this.fire.add({ ...xyz(p), vx: R(9), vy: R(9, 1), vz: R(9), s0: 0.22, s1: 0.05, life: R(0.4, 0.2), cols: SPARK, g: 18 }); if (Math.random() < 0.4) this.smoke.add({ ...xyz(p), vx: R(3), vy: R(4, 1), vz: R(3), s0: 0.3, s1: 1.3, life: 0.7, fade: 0.5, cols: SMOKE, drag: 2 }); }
   puff(p, n = 14, sp = 6, size = 1.4, up = 2) { for (let i = 0; i < n; i++) this.smoke.add({ x: p.x + R(0.6), y: p.y + R(0.4), z: p.z + R(0.6), vx: R(sp), vy: R(up + 1, 0), vz: R(sp), s0: size * 0.4, s1: size * R(1.3, 0.7), k: 0.4, life: R(1.4, 0.7), fade: 0.55, cols: SMOKE, drag: 2.6 }); }
   launch(p) { // dust thrown out flat over the pad
@@ -64,6 +60,11 @@ export class Fx {
     for (let i = 0; i < 34 * k; i++) this.solid.add({ ...xyz(p), vx: R(26), vy: R(30, 6), vz: R(26), s0: R(0.75, 0.2), s1: 0.3, life: R(2.4, 1.1), fade: 0.8, cols: GREY, g: 30, floor });
     for (let i = 0; i < 22 * k; i++) this.smoke.add({ x: p.x + R(2), y: p.y + R(2, 0), z: p.z + R(2), vx: R(12), vy: R(13, 1), vz: R(12), t: R(-0.12, -0.42), s0: 0.6, s1: R(4, 1.8) * k, k: 0.45, life: R(2.2, 1), fade: 0.5, cols: SMOKE, drag: 1.9 });
     for (let i = 0; i < (big ? 9 : 4); i++) this.stream.push({ x: p.x, y: p.y, z: p.z, vx: R(30), vy: R(38, 14), vz: R(30), t: 0, life: R(1.1, 0.6), a: 0 });
+  }
+  // clods of earth and glowing bits from the tank, thrown on in the direction d of the hit
+  debris(p, d, k, floor, col, few) {
+    const c = [col, col.clone().multiplyScalar(0.7)]; for (let i = 0; i < 60 * few; i++) { const a = R(Math.PI), v = R(17, 4) * k; this.solid.add({ x: p.x + Math.cos(a) * 2, y: floor + 0.3, z: p.z + Math.sin(a) * 2, vx: Math.cos(a) * v + d.x * 5, vy: R(25, 9) * k, vz: Math.sin(a) * v + d.z * 5, s0: R(0.62, 0.16), s1: 0.14, life: R(3, 1.5), fade: 0.85, cols: c, g: 26, floor }); }
+    for (let i = 0; i < 64 * few; i++) this.fire.add({ x: p.x, y: p.y + 0.6, z: p.z, vx: R(26) * k + d.x * 14, vy: R(30, 2) * k, vz: R(26) * k + d.z * 14, s0: R(0.3, 0.14), s1: 0.05, life: R(1.6, 0.5), cols: SPARK, g: 20, drag: 0.9, floor });
   }
   cig(p, s = 1) { this.smoke.add({ ...xyz(p), vx: R(0.12), vy: R(0.7, 0.4), vz: R(0.12), s0: 0.05 * s, s1: R(0.3, 0.16) * s, k: 0.6, life: R(1.5, 0.9), fade: 0.4, cols: SMOKE }); }
   tips(pts, on) {
