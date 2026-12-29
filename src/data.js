@@ -29,15 +29,15 @@ export const LEVELS = [
   { id: 'lost-property', name: 'Lost Property', via: 'Tiny, among the lost luggage', par: 24, camp: 2 },
   { id: 'low-bridge', name: 'Low Bridge', via: 'Low over the water, under houses', par: 31, camp: 2 },
   { id: 'hairline', name: 'Hairline', via: 'One crack, end to end', par: 26, camp: 2 },
-  { id: 'undercroft', name: 'Undercroft', via: 'Go while the water is low', par: 30, camp: 2 },
-  { id: 'orrery', name: 'Orrery', via: 'Through the gaps as they come round', par: 30, camp: 2 },
-  { id: 'curtain-up', name: 'Curtain Up', via: 'Between the painted scenes', par: 26, camp: 2 },
-  { id: 'collider', name: 'Collider', via: 'Round and round the tube', par: 26, camp: 2 },
-  { id: 'stone-rain', name: 'Stone Rain', via: 'Up the stairs, against the stones', par: 30, camp: 2 },
-  { id: 'going-up', name: 'Going Up', via: 'Never share a shaft with a lift', par: 30, camp: 2 },
-  { id: 'live-wire', name: 'Live Wire', via: 'Fly to the beat of the sparks', par: 28, camp: 2 },
-  { id: 'ice-run', name: 'Ice Run', via: 'All downhill. Stay fast', par: 28, camp: 2 },
-  { id: 'stormhold', name: 'Stormhold', via: 'Everything at once, then the dive', par: 45, camp: 2 }
+  { id: 'undercroft', name: 'Undercroft', via: 'Go while the water is low', par: 23, camp: 2 },
+  { id: 'orrery', name: 'Orrery', via: 'Through the gaps as they come round', par: 37, camp: 2 },
+  { id: 'curtain-up', name: 'Curtain Up', via: 'Between the painted scenes', par: 20, camp: 2 },
+  { id: 'collider', name: 'Collider', via: 'Round and round the tube', par: 28, camp: 2 },
+  { id: 'stone-rain', name: 'Stone Rain', via: 'Up the stairs, against the stones', par: 24, camp: 2 },
+  { id: 'going-up', name: 'Going Up', via: 'Never share a shaft with a lift', par: 23, camp: 2 },
+  { id: 'live-wire', name: 'Live Wire', via: 'Fly to the beat of the sparks', par: 29, camp: 2 },
+  { id: 'ice-run', name: 'Ice Run', via: 'All downhill. Stay fast', par: 35, camp: 2 },
+  { id: 'stormhold', name: 'Stormhold', via: 'Everything at once, then the dive', par: 37, camp: 2 }
 ];
 export const campOf = l => l.camp || 1;
 export const medalTimes = l => [l.par * 1.18, l.par * 1.55, l.par * 2.3]; // gold, silver, bronze

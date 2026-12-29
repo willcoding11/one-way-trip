@@ -19,5 +19,7 @@ export const THEMES4 = {
 };
 export const LEVEL_THEME4 = { hairline: 'slot', undercroft: 'cistern', orrery: 'orrery', 'curtain-up': 'opera', collider: 'collider', 'stone-rain': 'temple', 'going-up': 'deco', 'live-wire': 'storm', 'ice-run': 'luge', stormhold: 'fortress' };
 export const VIEWS4 = {
-  undercroft: [{ s: [440, 500], yaw: 0, pitch: 0.55, follow: 0.25, out: 25 }]
+  undercroft: [{ s: [455, 535], yaw: 0, pitch: 0.55, follow: 0.25, out: 25 }],
+  'going-up': [[90, 200], [240, 405], [450, 555]].map(s => ({ s, yaw: 0, pitch: 0.55, follow: 0.25, out: 25 })),
+  stormhold: [{ s: [862, 1040], yaw: 0, pitch: -1.15, follow: 0.2, out: 40 }]
 };
