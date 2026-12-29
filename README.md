@@ -1,6 +1,6 @@
 # One Way Trip
 
-You are the missile. Ten routes, one tank at the end of each.
+You are the missile. Twenty routes, one tank at the end of each.
 
 Play: https://willcoding11.github.io/one-way-trip/
 
@@ -41,7 +41,7 @@ mobile networks block direct connections, and the game says so when that happens
     npm install
     npm run levels   # rebuilds assets/levels from tools/levels.mjs
     npm run build    # bundles src/ into game.js
-    npm test         # an autopilot flies all ten levels with the game's physics
+    npm test         # an autopilot flies all twenty levels with the game's physics
 
 The numbers of the flight model are all in `T` at the top of `src/sim.js`.
 

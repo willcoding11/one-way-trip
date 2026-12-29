@@ -27,7 +27,7 @@ export function makePilot(sim, skill = 1, o = {}) {
     if (sim.state === 'ready') sim.launch(); if (sim.state !== 'fly') return { x: 0, y: 0, go: false };
     const sp = sim.vel.length(), s = sim.progS, far = sim.pos.distanceTo(sim.target), a = at(R, s + 6 + sp * 0.32), c = at(R, s); if (bt-- <= 0) { bt = 6; bl = blocked(s, sp); }
     let lim = v[Math.min(v.length - 1, a.i)]; if (bl !== false) lim = Math.min(lim, Math.sqrt(Math.max(0, bl - 9) * 2 * 22)); // stop short of it
-    if (far < 45) { want.copy(sim.target).sub(sim.pos).setLength(Math.min(lim, 26)); }
+    if (far < 45 && s > end - 90) { want.copy(sim.target).sub(sim.pos).setLength(Math.min(lim, 26)); }
     else { want.set(...a.d).multiplyScalar(lim); q.set(...c.p).sub(sim.pos); u.set(...c.d); q.addScaledVector(u, -q.dot(u)); want.addScaledVector(q, 1.1); if (bl !== false && lim < 4) want.set(...at(R, s).p).sub(sim.pos).multiplyScalar(0.8); }
     want.sub(sim.vel).multiplyScalar(3); want.y += T.gravity;
     const need = want.length(); want.divideScalar(need || 1); u.crossVectors(sim.side, sim.nose);

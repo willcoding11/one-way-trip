@@ -1,6 +1,6 @@
 // Sound: recorded samples only (see CREDITS.md). Loops run all the time and are only turned up and down.
 const LOOPS = ['engine', 'rumble', 'wind', 'train', 'scrape', 'fire'];
-const SHOTS = ['launch', 'ignite', 'blast', 'clank1', 'clank2', 'clank3', 'clank4', 'turret', 'crash', 'bump1', 'bump2', 'bump3', 'land', 'splash', 'whoosh', 'lighter', 'exhale', 'toss', 'cloth', 'sip', 'clap', 'guitar', 'thud', 'click', 'boostgo', 'load', 'lasso', 'shutter', 'ohh', 'party'];
+const SHOTS = ['launch', 'ignite', 'blast', 'clank1', 'clank2', 'clank3', 'clank4', 'turret', 'crash', 'bump1', 'bump2', 'bump3', 'land', 'splash', 'whoosh', 'lighter', 'exhale', 'toss', 'cloth', 'sip', 'clap', 'guitar', 'thud', 'click', 'boostgo', 'load', 'lasso', 'shutter', 'ohh', 'squeak', 'violin', 'paper', 'crumple', 'party'];
 export class Audio {
   constructor() { this.buf = {}; this.loops = {}; this.vol = 0.8; this.ctx = null; this.raw = {}; this.live = new Set(); }
   preload() { return Promise.all([...LOOPS, ...SHOTS].map(async n => { try { this.raw[n] = await (await fetch(`assets/sfx/${n}.mp3`)).arrayBuffer(); if (this.ctx) await this.decode(n); } catch { /* a missing sound must never stop the game */ } })); }
@@ -22,9 +22,10 @@ export class Audio {
   play(n, gain = 1, rate = 1, pan = 0, tag) {
     const b = this.buf[n]; if (!b || this.ctx.state !== 'running') return; const c = this.ctx, s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = gain; let o = s.connect(g); if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = Math.max(-0.8, Math.min(0.8, pan)); o = o.connect(p); } o.connect(n === 'click' ? this.master : this.bus); s.start(0, n === 'whoosh' ? 0.13 : 0); const v = { s, g, tag }; this.live.add(v); s.onended = () => this.live.delete(v);
   }
-  cut(tag) { for (const v of this.live) if (v.tag === tag) { v.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05); v.s.stop(this.ctx.currentTime + 0.3); } }
+  cut(tag) { for (const v of this.live) if (v.tag === tag) { v.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.045); v.s.stop(this.ctx.currentTime + 0.22); } }
+  wreck() { this.cut('blast'); this.cut('show'); this.loop('fire', 0, 1, 14000, 0.045); } // everything that belongs to an explosion: gone in a fifth of a second
   volume(v) { this.vol = v; if (this.ctx) this.master.gain.setTargetAtTime(v * v * 1.3, this.ctx.currentTime, 0.03); }
   room(v) { if (this.ctx) this.wet.gain.setTargetAtTime(v, this.ctx.currentTime, 0.15); }
-  hush() { for (const n in this.loops) this.loop(n, 0, 1, 18000, 0.08); }
+  hush() { for (const n in this.loops) this.loop(n, 0, 1, 18000, n === 'fire' ? 0.045 : 0.08); }
   suspend(on) { if (this.ctx) on ? this.ctx.suspend() : this.ctx.resume(); }
 }

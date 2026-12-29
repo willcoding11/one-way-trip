@@ -3,10 +3,11 @@
 import * as THREE from 'three';
 import { Net, WHY, REC, LIMIT, RANDOM, ROUNDS, POINTS, delayOf, ranked, winners, cleanCode, cleanName, letters, tab } from './net.js';
 import { LEVELS } from './data.js';
-import { Missile, EMOTES, makeCannon, groundSpot } from './missile.js';
+import { Missile, EMOTES, groundSpot } from './missile.js';
 import { lane } from './lanes.js';
 import { foresee } from './foresee.js';
 import { Platform } from './platform.js';
+import { Launcher } from './launcher.js';
 import { T as FLIGHT } from './sim.js';
 
 const $ = id => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), ZERO = V();
@@ -16,7 +17,6 @@ const COLORS = ['#ffe21a', '#57c7ff', '#ff7a5c', '#8be06a', '#e59bff', '#ffb04a'
 const KNOCK = 0.65, KNOCK_MIN = 5, KNOCK_MAX = 22, FASTEST = 260;
 const TOUCHING = 1.15, SAFE_START = 2.5, SAFE_BACK = 1.3, RATE = 0.05, SOON = 0.02;
 // the shot out of the tube, m/s upwards: high enough to clear it, slow enough to fall back without a crash. Heights of the own and the shared tube
-const SHOT = 18, TUBE = 2, TUBE_ALL = 3.5, STAND = 1.45;
 const t1 = V(), t2 = V(), t3 = V(), t4 = V(), t5 = V(), n = V(), a1 = V(), b1 = V();
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
@@ -42,7 +42,7 @@ export class Ghost {
     const seen = was === 1 && this.shown; if (seen) { t2.copy(t1); t4.copy(this.guess(T, t5)).add(this.err); t1.copy(t2); } // where it would be shown right now
     this.p.set(x, y, z); this.v.copy(t1); t1.set(v.getInt8(26), v.getInt8(27), v.getInt8(28)); if (t1.lengthSq() > 100) this.nose.copy(t1).normalize(); this.turn.set(v.getInt8(32), v.getInt8(33), v.getInt8(34)).multiplyScalar(0.04); this.t = t; this.seen = now; this.flags = f; this.state = st; const pr = v.getUint16(30) / 20, r = (pr - this.prog) / dt; this.rate = dt < 0.5 && st === 1 && was === 1 && Math.abs(r) < FASTEST ? this.rate + (r - this.rate) * 0.4 : 0; this.prog = pr;
     this.guess(T, t5); if (seen) this.err.copy(t4).sub(t5); if (!seen || st !== 1 || this.err.length() > 14 + this.v.length() * 0.1) { this.err.set(0, 0, 0); this.prev.copy(t5); this.jump = true; }
-    if (!was && st === 1 && T < 5) this.shot?.(); if (was === 1 && st === 2) this.c.far('crash', this.p, 0.75, () => { this.m.stop(); this.c.fx.boom(this.p, false, this.p.y - 6); }); if (was !== 3 && st === 3 && was) this.c.blast.hit(this.p, t1.copy(this.ahead).multiplyScalar(45), false, this.boom);
+    if (st === 1 && was !== 1) this.shot?.(!was && T < 5); if (was === 1 && st === 2) this.c.far('crash', this.p, 0.75, () => { this.m.stop(); this.c.fx.boom(this.p, false, this.p.y - 6); }); if (was !== 3 && st === 3 && was) this.c.blast.hit(this.p, t1.copy(this.ahead).multiplyScalar(45), false, this.boom);
     const e = v.getUint8(2); if (e !== this.em) { this.em = e; const q = EMOTES[(e & 15) - 1]; if (q) this.m.play(q.id); else this.m.stop(); }
   }
   get on() { return !!(this.flags & 4) && this.state === 1; }
@@ -55,14 +55,14 @@ export class Ghost {
   along(T) { return this.prog + this.rate * clamp(T - this.t, 0, 0.5); }
   get solid() { return this.shown && this.state === 1 && !(this.flags & 32); }
   frame(dt, T, now, cam, clock) {
-    const known = this.t > -1e8, fresh = now - this.seen < 1; this.shown = this.state < 2 && (known ? fresh : T < 4); this.near = this.pos.distanceTo(cam.position);
+    const known = this.t > -1e8, fresh = now - this.seen < 1; this.shown = this.state < 2 && (known ? fresh : T < 4) && !(this.inTube && !this.state); this.near = this.pos.distanceTo(cam.position);
     this.prev.copy(this.pos); if (known) { this.push.multiplyScalar(Math.exp(-dt * 6)); this.err.multiplyScalar(Math.exp(-dt * 9)).addScaledVector(this.push, dt); this.guess(T, this.pos).add(this.err); } if (this.jump) { this.prev.copy(this.pos); this.lastTail.copy(this.pos); this.jump = false; }
     this.dir.lerp(this.ahead, 1 - Math.exp(-dt * 20)).normalize(); const M = this.m; M.root.visible = this.shown && !(this.flags & 32 && T > SAFE_START && clock * 9 % 1 < 0.35); if (!this.shown) return;
     M.update(dt, this.pos, this.dir, t1.setFromMatrixColumn(cam.matrixWorld, 0), clock); M.root.updateMatrixWorld(); M.tail(this.tail); const th = this.on;
     if (th && this.near < 260) this.c.fx.exhaust(this.lastTail, this.tail, this.dir, this.v, M.skin.flame || 'fire', this.near > 90 ? dt * 0.5 : dt); this.lastTail.copy(this.tail); M.finMat.emissiveIntensity += ((th ? 1 : 0) - M.finMat.emissiveIntensity) * (1 - Math.exp(-dt * 20));
   }
   name(cam, w, h, behind) {
-    const s = this.tag.style; if (!this.shown || this.inTube && !this.state) { s.display = 'none'; return; } t1.copy(this.pos).applyMatrix4(cam.matrixWorldInverse); const d = -t1.z; t1.y += 1.5; t1.applyMatrix4(cam.projectionMatrix);
+    const s = this.tag.style; if (!this.shown) { s.display = 'none'; return; } t1.copy(this.pos).applyMatrix4(cam.matrixWorldInverse); const d = -t1.z; t1.y += 1.5; t1.applyMatrix4(cam.projectionMatrix);
     if (d < 1.5 || Math.abs(t1.x) > 1.05 || Math.abs(t1.y) > 1.05) { s.display = 'none'; return; } s.display = 'block'; s.opacity = behind ? 0 : d > 140 ? 0.6 : 1; s.transform = `translate(${Math.round((t1.x + 1) / 2 * w)}px,${Math.round((1 - t1.y) / 2 * h)}px) translate(-50%,-100%)`;
   }
   gone() { this.m.stop(); this.tag.remove(); this.c.gfx.scene.remove(this.m.root); this.m.root.traverse(x => { x.geometry?.dispose(); x.material?.map?.dispose(); x.material?.dispose?.(); }); }
@@ -108,17 +108,19 @@ export class Race {
   cast() {
     if (!this.loaded || !this.net.R) return; const want = this.net.R.members.filter(m => m.racing && m.pid !== this.net.pid), L = this.c.level;
     for (const [s, g] of this.ghosts) if (!want.some(m => m.slot === s && m.pid === g.pid)) { if (g.shown) this.c.fx.puff(g.pos, 14, 6, 1.6); g.gone(); this.ghosts.delete(s); }
-    for (const m of want) if (!this.ghosts.has(m.slot)) { const g = new Ghost(this.c, m); g.place(lane(L.world, L.meta, this.place(m.slot))); g.inTube = this.net.R.tube; g.shot = () => { this.fire(m.slot); this.c.far('launch', g.pos, g.inTube ? 0.4 : 0.22); }; this.ghosts.set(m.slot, g); }
+    for (const m of want) if (!this.ghosts.has(m.slot)) { const g = new Ghost(this.c, m); g.place(lane(L.world, L.meta, this.place(m.slot))); g.inTube = this.net.R.tube; g.shot = first => { if (first || this.guns.get(this.place(m.slot))?.home.distanceTo(g.p) < 8) { this.fire(m.slot); this.c.far('launch', g.pos, g.inTube ? 0.4 : 0.22); } }; this.ghosts.set(m.slot, g); this.arm(); this.guns.get(this.place(m.slot))?.pose(g.pos, g.dir); g.p.copy(g.pos); g.prev.copy(g.pos); g.nose.copy(g.dir); g.ahead.copy(g.dir); }
     this.arm();
   }
   // where a player starts: everybody at an own place, or all in the first one
   place(slot) { return this.net.R.tube ? 0 : slot; }
-  // the tubes. They are only there to look at, nothing bumps into them
+  get hull() { return this.net.R.tube ? '#d9a514' : COLORS[this.net.self.slot]; }
+  // the launchers. They are only there to look at, nothing bumps into them. The own one belongs to the game
   arm() {
-    const R = this.net.R, L = this.c.level; for (const m of R.members) { const k = this.place(m.slot); if (!m.racing || this.guns.has(k)) continue; const g = makeCannon(R.tube ? TUBE_ALL : TUBE, R.tube ? '#ffe21a' : COLORS[m.slot]), [x, y, z] = lane(L.world, L.meta, k).p; g.position.set(x, y - STAND, z); g.kick = 0; this.c.gfx.scene.add(g); this.guns.set(k, g); }
+    const R = this.net.R, L = this.c.level; for (const m of R.members) { const k = this.place(m.slot); if (!m.racing || this.guns.has(k)) continue; if (k === this.place(this.net.self.slot)) { this.guns.set(k, this.c.launcher); continue; } const g = new Launcher(this.c.gfx.scene, { color: COLORS[m.slot], scale: 0.75 }); g.place(L.world, lane(L.world, L.meta, k), L.meta.id); this.guns.set(k, g); }
+    this.c.launcher.root.visible = R.tube || this.net.self.racing;
   }
-  fire(slot) { const g = this.guns.get(this.place(slot)); if (!g) return; g.kick = 1; this.c.fx.puff(t1.copy(g.position).setY(g.position.y + (this.net.R.tube ? TUBE_ALL : TUBE) + 0.3), 12, 5, 1.5, 5); }
-  dismiss() { for (const g of this.ghosts.values()) g.gone(); this.ghosts.clear(); for (const g of this.guns.values()) { this.c.gfx.scene.remove(g); g.traverse(x => { x.geometry?.dispose(); x.material?.dispose?.(); }); } this.guns.clear(); }
+  fire(slot) { const g = this.guns.get(this.place(slot)); if (!g) return; g.fire(); g.pose(t1, t2); this.c.fx.muzzle(g.muzzle(t1), t2); }
+  dismiss() { for (const g of this.ghosts.values()) g.gone(); this.ghosts.clear(); for (const g of this.guns.values()) if (g !== this.c.launcher) g.gone(); this.guns.clear(); }
   label(s) { for (const e of [$('cRestart'), document.querySelector('#pause [data-go=restart]')]) { e.textContent = s; e.setAttribute('aria-label', s); } }
   stop() { this.on = this.watching = false; this.dismiss(); this.label('Restart'); document.body.classList.remove('race', 'watch'); if (this.c.sim) { this.c.sim.state = 'watch'; this.c.missile.stop(); } }
   // the scoreboard after a round, otherwise the room
@@ -141,13 +143,13 @@ export class Race {
   // how much time to simulate: the flight clock follows the race clock, moving things depend on it
   clock(dt) {
     const s = this.c.sim, T = this.T; if (s.state === 'watch') { s.time = Math.max(0, T); return 0; } if (s.state === 'done') return 0;
-    if (s.state === 'ready') { if (T < this.delay || !this.loaded) return dt; s.launch(); s.landed = false; s.vel.set(0, SHOT, 0); this.fire(this.net.self.slot); }
+    if (s.state === 'ready') { if (T < this.delay || !this.loaded) return dt; s.launch(); }
     const e = T - s.time - this.c.acc; if (Math.abs(e) > 0.3) { s.time = Math.max(0, s.time + e); return dt; } return Math.max(0, dt + clamp(e, -dt, dt) * 0.15);
   }
   frame(dt, clock) {
     const s = this.c.sim, T = this.T, now = performance.now() / 1000, cam = this.c.gfx.cam;
     if (s.state === 'ready') { const c = Math.ceil(-T), R = this.net.R, k = R.tube && R.order.length > 1 ? R.order.indexOf(this.net.self?.slot) + 1 : 0; this.c.msg(c > 20 ? 'WAITING FOR THE OTHERS' : c > 3 ? k ? `YOU GO ${k}${['TH', 'ST', 'ND', 'RD'][k] || 'TH'}` : 'GET READY' : c > 0 ? String(c) : '', 0.2); if (c < this.count) { if (c <= 3) this.c.snd.play('click', 0.35, c === 1 ? 0.8 : 0.7); this.count = c; } }
-    if (s.state === 'fly' && this.last === 'dead') this.waits = true; this.last = s.state; for (const g of this.guns.values()) { g.kick *= Math.exp(-dt * 7); g.barrel.scale.set(1 + g.kick * 0.12, 1 - g.kick * 0.2, 1 + g.kick * 0.12); }
+    if (s.state === 'fly' && this.last === 'dead') { this.waits = true; this.safe = Math.max(this.safe, T + SAFE_BACK); } this.last = s.state; for (const g of this.guns.values()) if (g !== this.c.launcher) g.update(dt);
     if (s.state === 'fly' && this.waits) { if (s.landed) this.safe = Math.max(this.safe, T + SAFE_BACK); else this.waits = false; } // nobody is knocked off its start or respawn place before it took off
     const lt = this.landT; this.landT = s.state === 'fly' && s.landed && T > 4 ? lt + dt : 0; if (lt < 1.2 && this.landT >= 1.2) this.note(this.c.input.touch ? 'Thrust to take off again' : 'Space to take off again');
     const off = T - this.even - dt; this.even = Math.abs(off) > 0.25 ? T : this.even + dt + off * (1 - Math.exp(-dt * 4)); // frames do not come at even times, positions should
