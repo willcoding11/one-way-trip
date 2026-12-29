@@ -23,10 +23,10 @@ function apart(p, d, q, e, out) {
 }
 
 // another player's missile
-class Ghost {
+export class Ghost {
   constructor(c, m) {
     this.c = c; this.pid = m.pid; this.slot = m.slot; this.skin = m.skin; this.p = V(); this.v = V(); this.turn = V(); this.nose = V(0, 1, 0); this.ahead = V(0, 1, 0); this.pos = V(); this.prev = V(); this.dir = V(0, 1, 0); this.err = V(); this.push = V(); this.tail = V(); this.lastTail = V();
-    this.t = -1e9; this.seen = -1e9; this.state = 0; this.flags = 0; this.em = 0; this.prog = this.rate = 0; this.hitT = -9; this.passT = -9; this.shown = false; this.near = 1e9;
+    this.t = -1e9; this.seen = -1e9; this.state = 0; this.flags = 0; this.em = 0; this.prog = this.rate = 0; this.hitT = this.passT = this.inside = -9; this.shown = false; this.near = 1e9;
     const far = () => clamp(1 - this.near / 45, 0, 1); this.m = new Missile(c.gfx.scene, { cue: (s, vol) => { const k = far(); if (k > 0.05) c.snd.play(s, vol * (c.GAIN[s] || 1) * k * k, 1, c.pan(this.pos)); }, puff: (p, s) => c.fx.cig(p, s), confetti: p => c.fx.confetti(p) }); this.m.setSkin(m.skin);
     const band = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.2, this.m.skin.sides || 12), new THREE.MeshLambertMaterial({ color: COLORS[m.slot], emissive: COLORS[m.slot], emissiveIntensity: 0.35 })); band.position.y = 0.62; this.m.body.add(band);
     this.tube = makeTube(); c.gfx.scene.add(this.tube); this.tag = el('div', 'tag px', m.name); this.tag.style.color = COLORS[m.slot]; $('tags').append(this.tag);
@@ -135,9 +135,11 @@ export class Race {
   }
   // ---- knocks. Each browser moves only its own missile and tells the other one
   knock(dt, now) {
-    const s = this.c.sim, T = this.T, me = this.c.rp, was = this.mine || me; if (T < this.safe) return;
+    const s = this.c.sim, T = this.T, me = this.c.rp, was = this.mine || me;
     for (const g of this.ghosts.values()) {
-      if (!g.solid) continue; const d0 = g.pos.distanceTo(me), rel = t1.copy(s.vel).sub(g.v).length(), way = t1.copy(me).sub(was).sub(t2.copy(g.pos).sub(g.prev)).length(), steps = clamp(Math.ceil(way / 0.7), 2, 14); if (d0 < 9 && now - g.passT > 1.4 && rel > 24) { g.passT = now; this.c.snd.play('whoosh', 0.4, rnd(0.95, 1.2), this.c.pan(g.pos)); }
+      const d0 = g.pos.distanceTo(me); if (!g.solid || T < this.safe) { g.inside = d0 < 2.5 ? now : -9; continue; }
+      if (now - g.inside < 1.5) { if (d0 < 2.2) continue; g.inside = -9; } // flying through each other when the grace ends: first apart, then knocks
+      const rel = t1.copy(s.vel).sub(g.v).length(), way = t1.copy(me).sub(was).sub(t2.copy(g.pos).sub(g.prev)).length(), steps = clamp(Math.ceil(way / 0.7), 2, 14); if (d0 < 9 && now - g.passT > 1.4 && rel > 24) { g.passT = now; this.c.snd.play('whoosh', 0.4, rnd(0.95, 1.2), this.c.pan(g.pos)); }
       if (d0 > 4 + way || now - g.hitT < 0.4) continue; let hit = false; for (let k = 1; k <= steps && !hit; k++) hit = apart(a1.lerpVectors(was, me, k / steps), s.nose, b1.lerpVectors(g.prev, g.pos, k / steps), g.dir, n) < TOUCHING; if (!hit) continue;
       if (n.lengthSq() < 0.01) n.set(1, 0, 0).multiplyScalar(this.net.self.slot > g.slot ? 1 : -1); n.normalize(); const j = clamp(-t1.copy(s.vel).sub(g.v).dot(n) * KNOCK, KNOCK_MIN, KNOCK_MAX);
       g.hitT = now; this.shove(n, j, g); this.net.tell({ k: 'hit', to: g.slot, n: n.toArray().map(x => Math.round(x * 100) / 100), j: Math.round(j * 10) / 10 });
@@ -150,7 +152,7 @@ export class Race {
   hit(m) {
     const g = this.ghost(m.from), me = this.net.self; if (!g || !me || !Array.isArray(m.n) || !m.n.every(Number.isFinite) || m.n.length !== 3 || !Number.isFinite(m.j)) return; const now = performance.now() / 1000, s = this.c.sim;
     if (m.to !== me.slot) { if (g.shown && g.near < 90) this.c.far('bump1', g.pos, 0.5, () => this.c.fx.bump(g.pos, UP)); return; }
-    if (!s || s.state !== 'fly' || this.T < this.safe || now - g.hitT < 0.5 || g.pos.distanceTo(s.pos) > 12 + t1.copy(s.vel).sub(g.v).length() * 0.3) return; t2.set(...m.n); if (t2.lengthSq() < 0.1) return; g.hitT = now; this.shove(t2.normalize().negate(), clamp(m.j, 0, KNOCK_MAX), g);
+    if (!s || s.state !== 'fly' || this.T < this.safe || now - g.inside < 1.5 || now - g.hitT < 0.5 || g.pos.distanceTo(s.pos) > 12 + t1.copy(s.vel).sub(g.v).length() * 0.3) return; t2.set(...m.n); if (t2.lengthSq() < 0.1) return; g.hitT = now; this.shove(t2.normalize().negate(), clamp(m.j, 0, KNOCK_MAX), g);
   }
   finish() { const s = this.c.sim; this.fin = { t: Math.floor(s.time * 100) / 100, style: s.style }; this.c.D.scrap += 40 + Math.round(s.style / 20); this.c.D.runs++; this.c.save.write(); this.net.tell({ k: 'fin', race: this.race, ...this.fin }); }
   // back to the last checkpoint, the clock keeps running
