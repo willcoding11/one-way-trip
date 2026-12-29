@@ -85,6 +85,7 @@ export class Gfx {
       else if(id<8.5) col=vec3(.34,.2,.1)*(.7+.6*mid);
       else if(id<10.5){ col=id<9.5?vec3(.40,.09,.07):vec3(.75,.42,.05); float wy=vM.y; }
       else if(id<11.5){ col=vec3(1.,.72,.32); glow=2.2; }
+      else if(id>29.5&&id<34.5){ if(id<31.5) col=mix(id<30.5?vec3(.95,.34,.52):vec3(1.,.62,.72),vec3(1.,.80,.84),smoothstep(.35,.75,mid*.6+fine*.4)*.8)*(.72+.45*fine); else col=mix(vec3(.30,.05,.85),vec3(.05,.50,.95),big); glow=id<31.5?.2:.8+.3*sin(uTime*1.3+big*20.); } // blossom, crystal
       else if(id>19.5&&id<24.5){ // 20 plain, 21 corrugated sheet, 22 masonry, 23 rusty plates, 24 leaded glass with light behind it
         col=PAL[int(clamp(floor(vM.y*255.+.5),0.,23.))]; float near=1.-smoothstep(40.,130.,dist);
         if(id<20.5) col*=.8+.24*mid+.14*fine;

@@ -13,7 +13,8 @@ PICK = {'green-halt': [0.64, 0.86, 0.18], 'long-barrow': [0.68, 0.23, 0.91], 'we
   'the-comb': [0.09, 0.36, 0.82], 'evensong': [0.14, 0.59, 0.86], 'portcullis': [0.18, 0.09, 0.5], 'pipeworks': [0.18, 0.05, 0.73], 'cold-stack': [0.27, 0.45, 0.64],
   'hairline': [0.41, 0.18, 0.86], 'undercroft': [0.23, 0.45, 0.91], 'orrery': [0.18, 0.55, 0.82], 'curtain-up': [0.09, 0.23, 0.82], 'collider': [0.45, 0.14, 0.68], 'stone-rain': [0.82, 0.14, 0.91], 'going-up': [0.32, 0.18, 0.91], 'live-wire': [0.45, 0.23, 0.68], 'ice-run': [0.27, 0.68, 0.91], 'stormhold': [0.68, 0.36, 0.18]}
 VIEWS = {'open-country': [([-70, 58, 96], [40, 24, -120]), ([-330, 60, -30], [-560, 10, 90]), ([340, 60, 40], [480, 48, -20])],
-         'mine-cavern': [([-150, 90, 60], [60, 20, -60]), ([-370, -80, -20], [-470, -120, 200]), ([300, 60, -250], [420, 40, -370])]}  # freestyle map: camera from, to, the best one first
+         'mine-cavern': [([-150, 90, 60], [60, 20, -60]), ([-370, -80, -20], [-470, -120, 200]), ([300, 60, -250], [420, 40, -370])],
+  'sky-islands': [([-560, 420, 640], [-40, 300, 60]), ([-60, 300, -250], [0, 356, -470]), ([-190, 300, 380], [-395, 262, 255])]}  # freestyle map: camera from, to, the best one first
 # level id: places along the route (0 to 1) chosen by hand, the best one first
 class H(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
