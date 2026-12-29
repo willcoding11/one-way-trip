@@ -103,7 +103,7 @@ export class Gfx {
     const t = THEMES[name] || THEMES.day, u = this.u; this.theme = name;
     u.uFog.value = t.fog; u.uGrid.value = t.grid; u.uSnow.value = t.snow; u.uGreen.value = t.green; u.uMoss.value = t.moss || 0; u.uStars.value = t.stars || 0; u.uLava.value = t.lava || 0; u.uCalm.value = t.calm || 0;
     for (const [k, v] of [['uHaze', 'haze'], ['uTop', 'top'], ['uMid', 'mid'], ['uLow', 'low'], ['uGrass', 'grass'], ['uGrass2', 'grass2'], ['uRock', 'rock'], ['uDrip', 'drip'], ['uDirt', 'dirt'], ['uStone', 'stone'], ['uBed', 'bed'], ['uWater', 'water'], ['uWater2', 'water2'], ['uLightC', 'light']]) u[k].value.set(t[v]);
-    u.uSun.value.set(...t.sun).normalize(); this.sun.color.set(t.light); this.sun.intensity = t.power; this.hemi.color.set(t.amb); this.hemi.groundColor.set(t.ground); this.hemi.intensity = t.ambP;
+    u.uSun.value.set(...t.sun).normalize(); this.sun.color.set(t.light); this.sun.intensity = t.power; this.hemi.color.set(t.amb); this.hemi.groundColor.set(t.ground); this.ambP = t.ambP; this.lift = 0;
   }
   setLevel(meta, geo) {
     if (this.level) { this.scene.remove(this.level, this.ring); this.level.geometry.dispose(); this.ring.geometry.dispose(); for (const m of this.movers) this.scene.remove(m.g); }
@@ -150,6 +150,6 @@ export class Gfx {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); g.setAttribute('aMat', new THREE.Uint8BufferAttribute(mat, 4));
     const m = new THREE.Mesh(g, this.mat); m.frustumCulled = false; return m;
   }
-  render(t) { this.u.uTime.value = t; this.r.render(this.scene, this.cam); }
+  render(t) { this.u.uTime.value = t; this.hemi.intensity = this.ambP * (1 + this.lift); this.r.render(this.scene, this.cam); }
 }
 const lerpY = (a, b, t) => a + (b - a) * t;

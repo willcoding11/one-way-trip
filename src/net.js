@@ -3,7 +3,7 @@
 // through it. When the host goes, the player who joined next takes over. Nothing received here is trusted.
 import { Peer } from 'peerjs';
 import { LEVELS } from './data.js';
-import { SKINS } from './missile.js';
+import { SKINS, NOW } from './missile.js';
 
 export const MAX = 8, REC = 36, VERSION = 2;
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', EPOCHS = 4, CLOSING = 40, IDLE = 20;
@@ -16,7 +16,7 @@ export const cleanCode = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g
 export const letters = s => (typeof s === 'string' ? s : '').normalize('NFC').replace(/[^\p{L}\p{N} ._'!?-]/gu, '');
 export const cleanName = s => letters(s).replace(/\s+/g, ' ').trim().slice(0, 12) || 'Pilot';
 const num = (x, a, b, d = a) => Number.isFinite(x) ? Math.max(a, Math.min(b, x)) : d;
-const cleanSkin = s => SKINS.some(k => k.id === s) ? s : 'standard', cleanLevel = s => LEVELS.some(l => l.id === s) ? s : LEVELS[0].id;
+const cleanSkin = s => (s = NOW[s] || s, SKINS.some(k => k.id === s) ? s : 'standard'), cleanLevel = s => LEVELS.some(l => l.id === s) ? s : LEVELS[0].id;
 const okPid = s => typeof s === 'string' && /^[A-Z0-9]{12}$/.test(s);
 function cleanRoom(r) {
   if (!r || typeof r !== 'object' || !Array.isArray(r.members) || !Array.isArray(r.fins) || !['lobby', 'load', 'race', 'done'].includes(r.phase) || !okPid(r.host)) return null;

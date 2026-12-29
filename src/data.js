@@ -24,6 +24,11 @@ export const LEVELS = [
 export const medalTimes = l => [l.par * 1.18, l.par * 1.55, l.par * 2.3]; // gold, silver, bronze
 export const medalFor = (l, t) => { const m = medalTimes(l); return t <= m[0] ? 3 : t <= m[1] ? 2 : t <= m[2] ? 1 : 0; };
 
+// Stretches with a steady picture, e.g. shafts. s: from, to in metres along the route. yaw: the way it looks, 0 is -z. pitch: how far up, in radians. light: extra light from all round
+export const VIEWS = {
+  'the-chimney': [{ s: [262, 500], yaw: 0, pitch: 0.55, light: 2.2 }]
+};
+
 // sun: direction towards the sun. fog: distance at which haze reaches about 63 %
 const day = { top: '#5f9fd8', mid: '#93c4e8', low: '#c3dcea', haze: '#9fb0a4', fog: 430, sun: [0.75, 0.95, 0.35], light: '#fff1d8', power: 2.7, amb: '#b9cfe0', ground: '#5c6b45', ambP: 1.25, grass: '#1f5a14', grass2: '#4a7a20', rock: '#7a7164', drip: '#c9c5bb', dirt: '#6a4424', stone: '#8d8b86', bed: '#2c2725', water: '#123a48', water2: '#2f6f78', grid: 0.22, snow: 62, green: 1 };
 export const THEMES = {

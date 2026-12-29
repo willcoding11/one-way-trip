@@ -9,7 +9,7 @@ Play: https://willcoding11.github.io/one-way-trip/
 | Nose left, right | arrow keys, or A and D | left thumb | left stick |
 | Nose up, down | arrow down, up, or S and W | left thumb, down is up | left stick |
 | Burn | Space | Go | A or right trigger |
-| Emote | E, or 1 to 7 | Emote (hold for the list) | Y |
+| Emote | E: the last one, hold for the ring and pick with WASD | Emote: the same, slide to pick | Y |
 | Restart | R | Restart | Back |
 | Pause | Esc or P | Pause | Start |
 
