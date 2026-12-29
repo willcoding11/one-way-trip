@@ -12,7 +12,7 @@ import { parseLevel, World } from './world.js';
 import { at } from './route.js';
 import { moverBoxes } from './movers.js';
 import { Arena, drawMap } from './arena.js';
-import { LEVELS, CAMPAIGNS, campOf, ARENAS, isArena, levelOf, WIDE, medalFor, medalTimes, styleScrap } from './data.js';
+import { LEVELS, CAMPAIGNS, campOf, ARENAS, isArena, levelOf, WIDE, ROUTE, medalFor, medalTimes, styleScrap } from './data.js';
 import { Audio } from './audio.js';
 import { Input } from './input.js';
 import { save } from './save.js';
@@ -177,7 +177,7 @@ function fillHome() { $('nextName').textContent = nextLevel().name; }
 function fillBoard(camp) {
   const all = LEVELS.filter(l => campOf(l) === camp), n = all.filter(l => D.best[l.id]).length; $('bCount').textContent = `${n} of ${all.length} delivered`;
   const T = $('camps'); T.textContent = ''; CAMPAIGNS.forEach((name, i) => { const b = document.createElement('button'); b.textContent = name; b.className = i + 1 === camp ? 'on' : ''; b.setAttribute('aria-pressed', i + 1 === camp); b.onclick = () => { snd.play('click', 0.28); fillBoard(i + 1); }; T.append(b); }); const R = $('rows'); R.textContent = ''; const cur = nextLevel();
-  R.scrollTop = 0; all.forEach((l, k) => { const i = LEVELS.indexOf(l), b = document.createElement('button'), r = D.best[l.id]; b.className = 'row' + (l === cur ? ' cur' : ''); b.innerHTML = `<span class="no">${i + 1}</span><img class="shot" src="assets/maps/${l.id}-s.jpg" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><span class="nm">${l.name}</span><span class="via">${l.via}</span><span class="n best">${r ? fmt(r.t) : NO_TIME}</span><span class="n sty">${r ? num(r.style) : ''}</span><i class="medal m${r ? medalFor(l, r.t) : 0}"></i>`; b.onclick = () => play(l.id); R.append(b); flap(b.querySelector('.nm'), k); });
+  R.scrollTop = 0; all.forEach((l, k) => { const i = LEVELS.indexOf(l), b = document.createElement('button'), r = D.best[l.id]; b.className = 'row' + (l === cur ? ' cur' : ''); b.innerHTML = `<span class="no">${i + 1}</span><img class="shot" src="assets/maps/${l.id}-s.jpg" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><span class="nm">${l.name}</span><span class="via">${l.via}</span><span class="n best">${r?.t ? fmt(r.t) : NO_TIME}</span><span class="n sty">${r ? num(r.style) : ''}</span><i class="medal m${r?.t ? medalFor(l, r.t) : 0}"></i>`; b.onclick = () => play(l.id); R.append(b); flap(b.querySelector('.nm'), k); });
 }
 // split-flap letters settling, once per visit
 function flap(el, i) { const w = el.textContent, A = 'ABCDEFGHIKLMNOPRSTUW'; let k = -i * 0.8; const f = () => { k += 1.4; if (k >= w.length || !el.isConnected) { el.textContent = w; return; } el.textContent = [...w].map((c, j) => j < k || c === ' ' ? c : A[Math.random() * A.length | 0].toLowerCase()).join(''); setTimeout(f, 28); }; f(); }
@@ -233,13 +233,13 @@ let result = null, skipped = false;
 // a key or tap ends the view of the wreck; R and N at once, others not in the first moments, when somebody may still be steering
 function skip(c) { if (sim?.state !== 'done' || screen !== 'fly' || c === 'KeyR' || c === 'Escape' || c === 'KeyP') return false; if (c === 'KeyN' && !race.on && !sim.free) { go('next'); return true; } if (doneT > 0.7 && (!c || ['Space', 'Enter', 'KeyN'].includes(c))) { if (!skipped) { blast.cut(); blast.quiet(); } skipped = true; } return true; }
 function win() {
-  blast.hit(sim.pos, sim.vel, true, D.explosion); missile.stop(); snd.hush(); msg(''); doneT = 0; skipped = false; if (race.on) return race.finish(); const t = Math.floor(sim.time * 100) / 100, old = D.best[lv.id], md = medalFor(lv, t), om = old ? medalFor(lv, old.t) : 0;
+  blast.hit(sim.pos, sim.vel, true, D.explosion); missile.stop(); snd.hush(); msg(''); doneT = 0; skipped = false; if (race.on) return race.finish(); const t = Math.floor(sim.time * 100) / 100, old = D.best[lv.id], md = medalFor(lv, t), om = old?.t ? medalFor(lv, old.t) : 0;
   const got = 40 + styleScrap(sim.style) + (old ? 0 : 100) + Math.max(0, md - om) * 50; D.scrap += got; D.runs++;
-  result = { t, md, got, old, style: sim.style, log: { ...sim.log }, best: sim.tricks.best, combo: sim.tricks.bestCombo }; const nb = { ...(old || { t: 1e9, style: 0 }) }; if (t < nb.t) { nb.t = t; nb.splits = splits.slice(); } nb.style = Math.max(nb.style, sim.style); D.best[lv.id] = nb; save.write();
+  result = { t, md, got, old, style: sim.style, log: { ...sim.log }, best: sim.tricks.best, combo: sim.tricks.bestCombo }; const nb = { t: 1e9, style: 0, ...old, r: ROUTE[lv.id] || 1 }; if (t < nb.t) { nb.t = t; nb.splits = splits.slice(); } nb.style = Math.max(nb.style, sim.style); D.best[lv.id] = nb; save.write();
 }
 function showResult() {
   const r = result, i = LEVELS.indexOf(lv), m = medalTimes(lv); $('rNo').textContent = `No. ${String(i + 1).padStart(2, '0')}`; $('rName').textContent = lv.name; $('rTime').textContent = fmt(r.t); $('rStyle').textContent = num(r.style);
-  const set = (el, a, b, better) => { el.textContent = !r.old ? 'First delivery' : better ? `Best yet, was ${b}` : `Best ${b}`; el.className = better && r.old ? 'new' : ''; }; set($('rBest'), r.t, r.old && fmt(r.old.t), r.old && r.t < r.old.t); set($('rBestS'), r.style, r.old && num(r.old.style), r.old && r.style > r.old.style); if (!r.old) $('rBestS').textContent = '';
+  const set = (el, a, b, better) => { el.textContent = !r.old ? 'First delivery' : better ? `Best yet, was ${b}` : `Best ${b}`; el.className = better && r.old ? 'new' : ''; }; set($('rBest'), r.t, r.old?.t && fmt(r.old.t), r.old?.t && r.t < r.old.t); if (r.old && !r.old.t) $('rBest').textContent = 'First on the new route'; set($('rBestS'), r.style, r.old && num(r.old.style), r.old && r.style > r.old.style); if (!r.old) $('rBestS').textContent = '';
   $('rLog').innerHTML = Object.entries(r.log).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `<li><span>${k[0] + k.slice(1).toLowerCase()}</span><span>${num(v)}</span></li>`).join('');
   $('rTrick').textContent = trickLine(r.best, r.combo, num); $('rMedal').firstChild.className = 'm' + r.md; $('rMedal').lastChild.textContent = ['No medal', 'Bronze', 'Silver', 'Gold'][r.md]; $('rNext').textContent = r.md < 3 ? `${['Bronze', 'Silver', 'Gold'][r.md]} at ${fmt(m[2 - r.md])}` : ''; $('rScrap').textContent = `+${r.got} scrap`;
   $('aNext').textContent = i < LEVELS.length - 1 ? 'Next' : 'First route'; input.clear(); show('result');
