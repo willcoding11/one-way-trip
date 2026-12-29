@@ -1,8 +1,9 @@
 // Renderer, level material, sky, haze, movers. Everything is drawn at a few hundred lines and scaled up hard-edged.
 import * as THREE from 'three';
-import { THEMES } from './data.js';
+import { THEMES, LEVELS } from './data.js';
 import { moverBoxes } from './movers.js';
 import { fbm } from './noise.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const C = s => new THREE.Color(s);
 export class Gfx {
@@ -12,11 +13,11 @@ export class Gfx {
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false;
     r.toneMapping = THREE.NoToneMapping;
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(70, 1, 0.2, 3200);
-    this.u = { uTime: { value: 0 }, uMoss: { value: 0 }, uFog: { value: 400 }, uHaze: { value: C('#fff') }, uTop: { value: C('#fff') }, uMid: { value: C('#fff') }, uLow: { value: C('#fff') }, uSun: { value: new THREE.Vector3() }, uGrass: { value: C('#fff') }, uGrass2: { value: C('#fff') }, uRock: { value: C('#fff') }, uDrip: { value: C('#fff') }, uDirt: { value: C('#fff') }, uStone: { value: C('#fff') }, uBed: { value: C('#fff') }, uWater: { value: C('#fff') }, uWater2: { value: C('#fff') }, uGrid: { value: 0.2 }, uSnow: { value: 60 }, uGreen: { value: 1 }, uStars: { value: 0 }, uLava: { value: 0 }, uCalm: { value: 0 }, uLightC: { value: C('#fff') } };
+    this.u = { uTime: { value: 0 }, uMoss: { value: 0 }, uBias: { value: 0 }, uFog: { value: 400 }, uHaze: { value: C('#fff') }, uTop: { value: C('#fff') }, uMid: { value: C('#fff') }, uLow: { value: C('#fff') }, uSun: { value: new THREE.Vector3() }, uGrass: { value: C('#fff') }, uGrass2: { value: C('#fff') }, uRock: { value: C('#fff') }, uDrip: { value: C('#fff') }, uDirt: { value: C('#fff') }, uStone: { value: C('#fff') }, uBed: { value: C('#fff') }, uWater: { value: C('#fff') }, uWater2: { value: C('#fff') }, uGrid: { value: 0.2 }, uSnow: { value: 60 }, uGreen: { value: 1 }, uStars: { value: 0 }, uLava: { value: 0 }, uCalm: { value: 0 }, uLightC: { value: C('#fff') } };
     this.sun = new THREE.DirectionalLight('#fff', 3); this.sun.castShadow = true; this.scene.add(this.sun, this.sun.target);
     this.hemi = new THREE.HemisphereLight('#fff', '#555', 1); this.scene.add(this.hemi);
     this.flame = new THREE.PointLight('#ff8a30', 0, 26, 1.6); this.scene.add(this.flame);
-    this.mat = this.levelMaterial(); this.level = null; this.movers = [];
+    this.mat = this.levelMaterial(); this.glass = this.levelMaterial(); Object.assign(this.glass, { transparent: true, opacity: 0.2, depthWrite: false }); this.level = null; this.movers = [];
     this.scene.add(this.sky = this.makeSky()); this.lines = 372; this.theme = 'day';
     addEventListener('resize', () => this.resize()); this.resize();
   }
@@ -34,7 +35,9 @@ export class Gfx {
     const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, this.u);
-      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aMat; varying vec3 vW; varying vec3 vN; varying vec4 vM;`)
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aMat; uniform float uBias; varying vec3 vW; varying vec3 vN; varying vec4 vM;`)
+        .replace('#include <project_vertex>', `#include <project_vertex>
+      gl_Position.z+=projectionMatrix[3][2]*aMat.x*uBias; // where two materials lie in one plane, always the same one is in front`)
         .replace('#include <fog_vertex>', `vW=(modelMatrix*vec4(position,1.)).xyz; vN=mat3(modelMatrix)*normal; vM=vec4(aMat.x,aMat.yzw/255.);`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vW; varying vec3 vN; varying vec4 vM; ${this.hazeGLSL()}
@@ -79,6 +82,8 @@ export class Gfx {
       else if(id<8.5) col=vec3(.34,.2,.1)*(.7+.6*mid);
       else if(id<10.5){ col=id<9.5?vec3(.40,.09,.07):vec3(.75,.42,.05); float wy=vM.y; }
       else if(id<11.5){ col=vec3(1.,.72,.32); glow=2.2; }
+      else if(id>14.5) col=vec3(.80,.62,.25)*(.72+.3*fine+.25*mid);
+      else if(id>12.5){ col=id<13.5?vec3(.22,1.,.5):vec3(1.,.1,.05); glow=1.5; }
       else { col=mix(uGrass,uGrass2,smoothstep(.3,.7,mid*.6+fine*.4))*(.75+.6*fine); glow=.12; }
       col=mix(col,mix(vec3(.8,.82,.72),uHaze,.3),gl*uGrid*(1.-smoothstep(25.,120.,dist)));
       diffuseColor.rgb=col*mix(.45,1.,ao);`)
@@ -107,7 +112,7 @@ export class Gfx {
   }
   setLevel(meta, geo) {
     if (this.level) { this.scene.remove(this.level, this.ring); this.level.geometry.dispose(); this.ring.geometry.dispose(); for (const m of this.movers) this.scene.remove(m.g); }
-    this.setTheme(meta.theme);
+    this.setTheme(meta.theme); this.u.uBias.value = LEVELS.findIndex(l => l.id === meta.id) > 9 ? 3e-4 : 0;
     const m = this.level = new THREE.Mesh(geo, this.mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.scene.add(m);
     this.scene.add(this.ring = this.makeRing(meta));
     // one sun shadow map stretched over the whole level, drawn once
@@ -119,7 +124,7 @@ export class Gfx {
     const w = cam.right - cam.left, h = cam.top - cam.bottom, mx = Math.min(4096, this.r.capabilities.maxTextureSize), px = Math.max(w, h) / mx;
     this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; this.sun.shadow.mapSize.set(Math.max(512, Math.round(w / px)), Math.max(512, Math.round(h / px)));
     this.sun.shadow.bias = -0.0012; this.sun.shadow.normalBias = 0.35; this.r.shadowMap.needsUpdate = true;
-    this.movers = (meta.movers || []).map(m => { const n = m.type === 'train' ? m.cars : m.arms || 1, g = new THREE.Group(), parts = []; for (let i = 0; i < n; i++) { const o = m.type === 'train' ? this.car(m, i === 0, i === n - 1) : new THREE.Mesh(this.boxGeo(m.size, m.mat ?? 7), this.mat); if (m.trim) for (const k of [-0.4, 0.17]) { const e = new THREE.Mesh(this.boxGeo([m.size[0] + 0.1, m.size[1] + 0.5, 3], m.trim), this.mat); e.position.z = m.size[2] * k; o.add(e); } o.matrixAutoUpdate = false; g.add(o); parts.push(o); } this.scene.add(g); return { m, g, parts }; });
+    this.movers = (meta.movers || []).map(m => { const n = m.type === 'train' ? m.cars : m.arms || 1, g = new THREE.Group(), parts = []; for (let i = 0; i < n; i++) { const o = m.type === 'train' ? this.car(m, i === 0, i === n - 1) : m.look === 'clock' ? this.clockArm(m) : new THREE.Mesh(this.boxGeo(m.size, m.mat ?? 7), this.mat); o.matrixAutoUpdate = false; g.add(o); parts.push(o); } this.scene.add(g); return { m, g, parts }; });
     this.updateMovers(0);
   }
   boxGeo(s, mat, tint = 0) { const g = new THREE.BoxGeometry(...s), n = g.attributes.position.count, a = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { a[i * 4] = mat; a[i * 4 + 1] = tint; a[i * 4 + 3] = 255; } g.setAttribute('aMat', new THREE.BufferAttribute(a, 4)); return g; }
@@ -128,8 +133,31 @@ export class Gfx {
     add([W, H * 0.68, L], [0, H * 0.1, 0], front ? 10 : 9); add([W * 0.86, H * 0.12, L - 0.6], [0, H * 0.5 - 0.1, 0], 3); add([W * 0.8, H * 0.2, L - 1.4], [0, -H * 0.38, 0], 3);
     for (const s of [-1, 1]) { add([0.08, H * 0.05, L], [s * (W / 2 + 0.03), -H * 0.05, 0], 6); for (let i = 0; i < 5; i++) add([0.1, H * 0.2, L * 0.12], [s * (W / 2 + 0.03), H * 0.2, (i - 2) * L * 0.18], front ? 3 : 11); }
     if (front) { add([W * 0.8, H * 0.22, 0.12], [0, H * 0.24, L / 2 + 0.05], 3); for (const s of [-1, 1]) add([0.6, 0.6, 0.16], [s * W * 0.32, -H * 0.1, L / 2 + 0.06], 11); }
-    if (last) for (const s of [-1, 1]) add([0.4, 0.4, 0.1], [s * W * 0.32, -H * 0.1, -L / 2 - 0.04], 7);
+    if (m.tail) this.tail(m, g, add, last); else if (last) for (const s of [-1, 1]) add([0.4, 0.4, 0.1], [s * W * 0.32, -H * 0.1, -L / 2 - 0.04], 7);
     return g;
+  }
+  // rear end of a goods train: frame, door, windows, lamps, buffers. A lit edge along the roof shows the gap above
+  tail(m, g, add, last) {
+    const L = m.len - 0.7, W = m.w, H = m.h, z = -L / 2, top = H * 0.44;
+    add([W * 0.94, H * 0.24, L - 0.4], [0, -H * 0.36, 0], 3); for (const s of [-1, 1]) add([0.3, 0.35, L], [s * (W / 2 - 0.1), top + 0.1, 0], 11); if (!last) return;
+    add([W + 0.3, 1.1, 0.5], [0, top - 0.5, z - 0.1], 7); add([W + 0.3, 1.1, 0.5], [0, -H * 0.24, z - 0.1], 7); for (const s of [-1, 1]) add([0.9, H * 0.68, 0.4], [s * (W / 2 - 0.4), H * 0.1, z - 0.08], 6);
+    add([4.4, 7.4, 0.3], [0, 0.5, z - 0.1], 6); add([3.5, 6.6, 0.3], [0, 0.4, z - 0.2], 3); add([2.3, 2.2, 0.3], [0, 1.9, z - 0.3], 11); add([0.3, 0.9, 0.4], [1.3, -0.6, z - 0.35], 6);
+    for (const s of [-1, 1]) {
+      add([4.1, 3.4, 0.3], [s * 5.1, 1.9, z - 0.1], 6); add([3.3, 2.6, 0.3], [s * 5.1, 1.9, z - 0.2], 11); add([0.3, 2.6, 0.3], [s * 5.1, 1.9, z - 0.3], 3);
+      add([2.1, 2.1, 0.4], [s * 7, -1.5, z - 0.2], 3); add([1.5, 1.5, 0.4], [s * 7, -1.5, z - 0.35], 14);
+      add([1, 1, 1.3], [s * 5.6, -H * 0.34, z - 0.6], 3); add([2.3, 2.3, 0.4], [s * 5.6, -H * 0.34, z - 1.3], 6);
+    }
+    add([1.2, 1.2, 1.4], [0, -H * 0.34, z - 0.7], 6); for (let i = 0; i < 5; i++) add([0.9, 0.2, 0.4], [3, -3 + i * 1.6, z - 0.3], 3);
+  }
+  // one arm of a big clock wheel, an iron grille with glass in it, and its share of the toothed rims that turn with it. Local x runs outwards, z upwards
+  clockArm(m) {
+    const [L, W, H] = m.size, R = m.r0 + L / 2, G = [], box = (s, p, mat, a = 0, axis = 'z') => { const g = this.boxGeo(s, mat); if (a) g[axis === 'z' ? 'rotateZ' : 'rotateY'](a); G.push(g.translate(...p)); };
+    box([L, W + 0.6, 1.8], [0, 0, H / 2 - 0.9], 10); box([L, W + 0.6, 1.8], [0, 0, 0.9 - H / 2], 7); box([1.6, W + 0.4, H - 3.6], [L / 2 - 0.8, 0, 0], 7);
+    const X = 4, Z = 5, w = (L - 1.6) / X, h = (H - 3.6) / Z, z0 = 1.8 - H / 2; for (let i = 0; i < X; i++) box([0.7, 1.2, H - 3.6], [i * w - L / 2 + 0.35, 0, 0], 10); for (let j = 1; j < Z; j++) box([L - 1.6, 1, 0.6], [-0.8, 0, z0 + j * h], 10);
+    for (let i = 0; i < X; i++) for (let j = 0; j < Z; j++) box([Math.hypot(w, h), 0.5, 0.35], [(i + 0.5) * w - L / 2, 0, z0 + (j + 0.5) * h], 3, (i + j) % 2 ? Math.atan2(h, w) : -Math.atan2(h, w), 'y');
+    const rim = (r, wide, z, high, n, teeth, mat) => { const A = Math.PI * 2 / m.arms; for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n - 0.5) * A; box([wide, 2 * (r + wide / 2) * Math.tan(A / n / 2) + 0.05, high], [Math.cos(a) * r - R, Math.sin(a) * r, z], mat, a); } for (let i = 0; i < teeth; i++) { const a = ((i + 0.5) / teeth - 0.5) * A, q = r + wide / 2 + 0.6; box([1.4, A * q / teeth * 0.5, high * 0.8], [Math.cos(a) * q - R, Math.sin(a) * q, z], mat, a); } };
+    rim(29.5, 2.4, H / 2 + 1.2, 1.8, 8, 12, 10); rim(10.5, 5, H / 2 + 1.2, 2.2, 4, 5, 6); rim(15.5, 1.8, -H / 2 - 0.35, 0.4, 5, 8, 10); rim(23, 1.2, -H / 2 - 0.35, 0.36, 6, 10, 6);
+    const o = new THREE.Mesh(mergeGeometries(G), this.mat), p = new THREE.Mesh(this.boxGeo([L - 1.6, 0.3, H - 3.6], 6), this.glass); p.position.x = -0.8; o.add(p); return o;
   }
   updateMovers(t) {
     const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3();

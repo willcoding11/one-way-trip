@@ -10,7 +10,7 @@ import { Sim, DT, T } from './sim.js';
 import { parseLevel, World } from './world.js';
 import { at } from './route.js';
 import { moverBoxes } from './movers.js';
-import { LEVELS, medalFor, medalTimes } from './data.js';
+import { LEVELS, WIDE, medalFor, medalTimes } from './data.js';
 import { Audio } from './audio.js';
 import { Input } from './input.js';
 import { save } from './save.js';
@@ -210,11 +210,11 @@ function flyCam(dt) {
   const c = gfx.cam, v = sim.vel, sp = v.length(), hs = Math.hypot(v.x, v.z), ease = k => 1 - Math.exp(-dt * k), l = input.look; right.set(Math.cos(sim.view), 0, -Math.sin(sim.view));
   // looks up and down along the flight, and a little to the side the nose points to
   const { z: hold, k: held } = sim.steady(), el = clamp(Math.atan2(v.y, Math.max(hs, 9)) * Math.min(1, sp / 18) * 0.6, -0.95, 0.65), far = hold ? held * (1 - hold.follow) : 0; cam.pitch += ((el - 0.1) * (1 - far) + (hold?.pitch || 0) * far - cam.pitch) * ease(3.2); cam.side += (rn.dot(right) * 0.17 * (1 - far) - cam.side) * ease(4);
-  gfx.lift = hold?.light * held || 0;
+  const { z: wide, k: wk } = sim.steady(WIDE[lv.id] || []), W = k => wk ? wide[k] * wk : 0; gfx.lift = hold?.light * held || 0;
   if ((l.idle += dt) > 0.5) { const k = ease(3); l.x -= l.x * k; l.y -= l.y * k; }
-  const yaw = sim.view - cam.side - l.x, p = clamp(cam.pitch + l.y, -1.3, 1.1), q = Math.cos(p); dir.set(-Math.sin(yaw) * q, Math.sin(p), -Math.cos(yaw) * q);
-  const tall = innerHeight > innerWidth, up = tall ? 3 : 2.5; t1.copy(rp).y += up; const roof = level.world.ray(rp, UP, up + 0.5); if (roof) t1.y = rp.y + Math.max(0.2, roof.distance - 0.5);
-  let d = (tall ? 11 : 9.5) + Math.min(5, sp * 0.03); const h = level.world.ray(t1, t2.copy(dir).negate(), d + 0.6); if (h) d = Math.max(1.4, h.distance - 0.6); cam.d += (d - cam.d) * ease(d < cam.d ? 26 : 4);
+  const yaw = sim.view - cam.side - l.x, p = clamp(cam.pitch + W('pitch') + l.y, -1.3, 1.1), q = Math.cos(p); dir.set(-Math.sin(yaw) * q, Math.sin(p), -Math.cos(yaw) * q);
+  const tall = innerHeight > innerWidth, up = (tall ? 3 : 2.5) + W('up'); t1.copy(rp).y += up; const roof = level.world.ray(rp, UP, up + 0.5); if (roof) t1.y = rp.y + Math.max(0.2, roof.distance - 0.5);
+  let d = (tall ? 11 : 9.5) + W('back') + Math.min(5, sp * 0.03); const h = level.world.ray(t1, t2.copy(dir).negate(), d + 0.6); if (h) d = Math.max(1.4, h.distance - 0.6); cam.d += (d - cam.d) * ease(d < cam.d ? 26 : 4);
   c.position.copy(t1).addScaledVector(dir, -cam.d); const w = level.world.closest(c.position, 0.45); if (w) c.position.add(t2.copy(c.position).sub(w.point).normalize().multiplyScalar(0.45 - w.distance));
   c.up.copy(UP); c.lookAt(t1.copy(c.position).add(dir)); c.fov = gfx.baseFov + clamp((sp - 25) / 70, 0, 1) * 11; lens(tall ? 0.12 : 0.04); doShake(dt);
 }

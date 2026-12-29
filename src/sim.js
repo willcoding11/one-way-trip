@@ -57,8 +57,8 @@ export class Sim {
     n.normalize(); s.addScaledVector(n, -s.dot(n)).normalize();
   }
   // how much of a steady picture there is here, 0..1: comes in over the 20 m before the stretch, goes out over z.out metres after it
-  steady() {
-    const s = this.progS; for (const z of this.views) { const k = ramp(z.s[0] - 20, z.s[0], s) * (1 - ramp(z.s[1], z.s[1] + z.out, s)); if (k > 0) return { z, k }; } return { z: null, k: 0 };
+  steady(list = this.views) {
+    const s = this.progS; for (const z of list) { const k = ramp(z.s[0] - 20, z.s[0], s) * (1 - ramp(z.s[1], z.s[1] + z.out, s)); if (k > 0) return { z, k }; } return { z: null, k: 0 };
   }
   // the picture turns to where the flight goes, at low speed to where the nose leans; in a steady stretch it keeps looking one way and only leans a little to where it drifts
   turnView() {
