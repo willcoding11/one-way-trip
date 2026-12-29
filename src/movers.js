@@ -3,6 +3,7 @@
 const tri = t => { t = ((t % 1) + 1) % 1; return t < 0.5 ? t * 2 : 2 - t * 2; };
 const ease = t => t * t * (3 - 2 * t);
 const yawAxes = a => { const c = Math.cos(a), s = Math.sin(a); return [[c, 0, -s], [0, 1, 0], [s, 0, c]]; };
+const LENS = new WeakMap(); // lengths along a track
 export function moverBoxes(m, t) {
   if (m.type === 'slide') {
     const k = ease(Math.min(1, Math.max(0, (tri(t / m.period + (m.phase || 0)) - 0.5) * (m.snap || 1) + 0.5)));
@@ -33,6 +34,15 @@ export function moverBoxes(m, t) {
       const s = head - i * m.len - m.len / 2;
       if (s < 0 || s > L) continue;
       out.push({ c: [m.a[0] + f[0] * s, m.a[1] + f[1] * s + m.h / 2, m.a[2] + f[2] * s], q: yawAxes(yaw), h: [m.w / 2, m.h / 2, m.len / 2 - 0.35], m: i ? 9 : 10 });
+    }
+    return out;
+  }
+  if (m.type === 'rail') { // carts on a closed track through the points pts, arms of them behind each other
+    let C = LENS.get(m.pts); if (!C) { C = [0]; for (let i = 1; i < m.pts.length; i++) C.push(C[i - 1] + Math.hypot(...m.pts[i].map((v, k) => v - m.pts[i - 1][k]))); LENS.set(m.pts, C); }
+    const len = C[C.length - 1], out = [], at = s => { s = ((s % len) + len) % len; let a = 0, b = C.length - 1; while (b - a > 1) { const c = (a + b) >> 1; if (C[c] <= s) a = c; else b = c; } const k = (s - C[a]) / (C[b] - C[a]); return m.pts[a].map((v, i) => v + (m.pts[b][i] - v) * k); };
+    for (let i = 0; i < m.arms; i++) {
+      const s = t * m.speed + (m.phase || 0) * len - i * m.len, a = at(s - m.size[2] * 0.4), b = at(s + m.size[2] * 0.4), l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), Z = b.map((v, k) => (v - a[k]) / l), h = Math.hypot(Z[0], Z[2]), X = [Z[2] / h, 0, -Z[0] / h], Y = [Z[1] * X[2], Z[2] * X[0] - Z[0] * X[2], -Z[1] * X[0]];
+      out.push({ c: a.map((v, k) => (v + b[k]) / 2 + Y[k] * m.up), q: [X, Y, Z], h: m.size.map(v => v / 2), m: m.mat });
     }
     return out;
   }
