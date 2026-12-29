@@ -6,7 +6,7 @@ const _a = new Vector3(), DOWN = new Vector3(0, -1, 0), clamp = (x, a, b) => x <
 // Flips, by how hard they are here. Back starts through straight up, where a burn still holds it up. Front dips at the ground first. Side throws every burn sideways, at the walls
 export const FLIP = { back: 60, front: 70, side: 80 };
 const grow = n => Math.pow(n, 1.6);
-export const flipPts = (kind, n) => FLIP[kind] * (grow(Math.min(n, 5)) + Math.max(0, n - 5) * (grow(5) - grow(4))); // each turn in one go pays more than the one before, from the fifth on the same
+export const flipPts = (kind, n) => FLIP[kind] * (grow(Math.min(n, 5)) + (grow(5) - grow(4)) * 1.5 * (1 - Math.pow(0.6, Math.max(0, n - 5)))); // each turn in one go pays more than the one before, from the sixth on less and less: spinning on the spot is no income
 const TIMES = ['', '', 'DOUBLE ', 'TRIPLE ', 'QUADRUPLE '], flipName = (kind, n) => `${TIMES[n] ?? n + 'X '}${kind.toUpperCase()} FLIP`;
 // what the same trick pays the next time in one run, as a share of the time before
 const AGAIN = 0.6, SOFTER = { SKIM: 0.85, SCORCH: 0.85, 'HARD TURN': 0.85, 'FLAT OUT': 0.85, THREADED: 0.8, 'NEAR MISS': 0.8, 'WALL HUGGER': 0.8, 'LATE BURN': 0.8 };

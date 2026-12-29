@@ -1,4 +1,6 @@
 @font-face{font-family:Pixelify;src:url(assets/fonts/pixelify.woff2) format("woff2");font-weight:700;font-display:block}
+/* its 2, 3, 8 and S look alike: figures come from the other font */
+@font-face{font-family:Pixelify;src:url(assets/fonts/jersey.woff2) format("woff2");font-weight:700;font-display:block;unicode-range:U+30-39}
 @font-face{font-family:Jersey;src:url(assets/fonts/jersey.woff2) format("woff2");font-display:block}
 :root{--ink:#161514;--paper:#efe6cf;--white:#f6f3ea;--dim:#a9a498;--yel:#ffe21a;--line:#35322e;--l:max(22px,env(safe-area-inset-left));--r:max(22px,env(safe-area-inset-right));--t:max(18px,env(safe-area-inset-top));--b:max(18px,env(safe-area-inset-bottom))}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
@@ -133,7 +135,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:26px;border:0;border-radiu
 @keyframes ping{to{transform:scale(1.22);opacity:0}}
 [data-hint=steer] #stick:not(.on){opacity:1}[data-hint=steer] #stick:not(.on) i{animation:sway 1.8s ease-in-out infinite}
 @keyframes sway{25%{transform:translateX(-30px)}75%{transform:translateX(30px)}}
-#speed{position:absolute;right:max(var(--r),3vw);bottom:max(var(--b),3.4vh);font-size:clamp(30px,5.6vmin,48px);line-height:1;font-variant-numeric:tabular-nums}#speed small{font-size:.55em}
+#speed{position:absolute;right:max(var(--r),3vw);bottom:max(var(--b),3.4vh);font-size:clamp(30px,5.6vmin,48px);line-height:1;font-variant-numeric:tabular-nums;text-shadow:2px 0 #000,-2px 0 #000,0 2px #000,0 -2px #000,2px 2px #000,-2px 2px #000,2px -2px #000,-2px -2px #000}#speed small{font-size:.55em}
 
 /* touch */
 #touch{position:fixed;inset:0;display:none;touch-action:none}
@@ -147,7 +149,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:26px;border:0;border-radiu
 .touch[data-screen=fly] #corner{display:flex}
 #corner button{background:rgba(20,19,18,.42);padding:11px 12px;font-size:19px;touch-action:none}
 #cEmote{position:fixed;display:none;place-items:center;right:calc(var(--r) + 156px);bottom:calc(var(--b) + 22px);width:80px;height:80px;border-radius:50%;background:rgba(20,19,18,.5);border:3px solid rgba(255,255,255,.55);font-size:20px;touch-action:none}
-.touch[data-screen=fly] #cEmote{display:grid}#touch,#cEmote{transition:opacity .25s}.hit #touch,.hit #cEmote{opacity:0}#cEmote.on{background:var(--yel);color:#000}
+.touch[data-screen=fly] #cEmote{display:grid}#touch,#cEmote{transition:opacity .25s}.hit #touch,.hit #cEmote{opacity:0}.hit #speed{display:none}#cEmote.on{background:var(--yel);color:#000}
 
 /* the ring of four emotes, in flight and in the shop */
 .ring{--d:min(50vmin,330px);position:relative;width:var(--d);height:var(--d)}

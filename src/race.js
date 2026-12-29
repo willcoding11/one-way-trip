@@ -2,7 +2,7 @@
 // Every browser flies its own missile; the others are shown where they should be right now, judged from their last report.
 import * as THREE from 'three';
 import { Net, WHY, REC, LIMIT, RANDOM, ROUNDS, POINTS, delayOf, ranked, winners, cleanCode, cleanName, letters, tab } from './net.js';
-import { LEVELS } from './data.js';
+import { LEVELS, styleScrap } from './data.js';
 import { Missile, EMOTES, groundSpot } from './missile.js';
 import { lane } from './lanes.js';
 import { foresee } from './foresee.js';
@@ -61,9 +61,9 @@ export class Ghost {
     M.update(dt, this.pos, this.dir, t1.setFromMatrixColumn(cam.matrixWorld, 0), clock); M.root.updateMatrixWorld(); M.tail(this.tail); const th = this.on;
     if (th && this.near < 260) this.c.fx.exhaust(this.lastTail, this.tail, this.dir, this.v, M.skin.flame || 'fire', this.near > 90 ? dt * 0.5 : dt); this.lastTail.copy(this.tail); M.finMat.emissiveIntensity += ((th ? 1 : 0) - M.finMat.emissiveIntensity) * (1 - Math.exp(-dt * 20));
   }
-  name(cam, w, h, behind) {
+  name(cam, w, h, behind, up = 0) {
     const s = this.tag.style; if (!this.shown) { s.display = 'none'; return; } t1.copy(this.pos).applyMatrix4(cam.matrixWorldInverse); const d = -t1.z; t1.y += 1.5; t1.applyMatrix4(cam.projectionMatrix);
-    if (d < 1.5 || Math.abs(t1.x) > 1.05 || Math.abs(t1.y) > 1.05) { s.display = 'none'; return; } s.display = 'block'; s.opacity = behind ? 0 : d > 140 ? 0.6 : 1; s.transform = `translate(${Math.round((t1.x + 1) / 2 * w)}px,${Math.round((1 - t1.y) / 2 * h)}px) translate(-50%,-100%)`;
+    if (d < 1.5 || Math.abs(t1.x) > 1.05 || Math.abs(t1.y) > 1.05) { s.display = 'none'; return; } s.display = 'block'; s.opacity = behind ? 0 : d > 140 ? 0.6 : 1; s.transform = `translate(${Math.round((t1.x + 1) / 2 * w)}px,${Math.round((1 - t1.y) / 2 * h)}px) translate(-50%,${-100 - 90 * up}%)`;
   }
   gone() { this.m.stop(); this.tag.remove(); this.c.gfx.scene.remove(this.m.root); this.m.root.traverse(x => { x.geometry?.dispose(); x.material?.map?.dispose(); x.material?.dispose?.(); }); }
 }
@@ -125,7 +125,7 @@ export class Race {
   stop() { this.on = this.watching = false; this.dismiss(); this.label('Restart'); document.body.classList.remove('race', 'watch'); if (this.c.sim) { this.c.sim.state = 'watch'; this.c.missile.stop(); } }
   // the scoreboard after a round, otherwise the room
   get page() { return this.net.R?.phase === 'done' ? 'tally' : 'room'; }
-  show() { this.c.input.clear(); this.opened = performance.now(); this.fill(); this.c.show(this.page); if (this.page === 'tally') this.tally(); document.activeElement?.blur?.(); }
+  show() { this.c.input.clear(); if (this.page === 'room') this.c.blast.quiet(); /* the wreck behind the lobby burns on unheard */ this.opened = performance.now(); this.fill(); this.c.show(this.page); if (this.page === 'tally') this.tally(); document.activeElement?.blur?.(); }
   leave() { this.stop(); this.net.leave(); this.busy = this.err = ''; this.waiting = ''; this.note('', 0.01); this.url(''); }
 
   // the shop changed what this player wears
@@ -185,7 +185,7 @@ export class Race {
     if (m.to !== me.slot) { if (g.shown && g.near < 90) this.c.far('bump1', g.pos, 0.5, () => this.c.fx.bump(g.pos, UP)); return; }
     if (!s || s.state !== 'fly' || this.T < this.safe || now - g.inside < 1.5 || now - g.hitT < 0.5 || g.pos.distanceTo(s.pos) > 12 + t1.copy(s.vel).sub(g.v).length() * 0.3) return; t2.set(...m.n); if (t2.lengthSq() < 0.1) return; g.hitT = now; this.shove(t2.normalize().negate(), clamp(m.j, 0, KNOCK_MAX), g);
   }
-  finish() { const s = this.c.sim; this.fin = { t: Math.floor(this.own(s.time) * 100) / 100, style: s.style }; this.c.D.scrap += 40 + Math.round(s.style / 20); this.c.D.runs++; this.c.save.write(); this.net.tell({ k: 'fin', race: this.race, ...this.fin }); }
+  finish() { this.note(''); const s = this.c.sim; this.fin = { t: Math.floor(this.own(s.time) * 100) / 100, style: s.style }; this.c.D.scrap += 40 + styleScrap(s.style); this.c.D.runs++; this.c.save.write(); this.net.tell({ k: 'fin', race: this.race, ...this.fin }); }
   // back to the last checkpoint, the clock keeps running
   reset() { if (this.c.screen === 'pause') this.c.resume(); if (this.c.sim?.state === 'fly') this.c.sim.crash('reset'); }
 
@@ -212,7 +212,7 @@ export class Race {
     const l = R.members.filter(m => m.racing).sort((a, b) => fin(a) - fin(b) || old(a) - old(b)); for (let k = 1; k < l.length; k++) for (let i = 1; i < l.length; i++) if (fin(l[i - 1]) === 99 && pr(l[i]) > pr(l[i - 1]) + 2.5) [l[i - 1], l[i]] = [l[i], l[i - 1]];
     this.places = l.map(m => m.pid); return l;
   }
-  tags() { const c = this.c.gfx.cam; c.updateMatrixWorld(); for (const g of this.ghosts.values()) g.name(c, innerWidth, innerHeight, this.watching && g.slot === this.follow1); }
+  tags() { const c = this.c.gfx.cam; c.updateMatrixWorld(); for (const g of this.ghosts.values()) g.name(c, innerWidth, innerHeight, this.watching && g.slot === this.follow1, this.T < 1.5 ? g.slot % 3 : 0); } // side by side at the start: the names on different lines
   board() {
     if (!this.on || !this.loaded || !this.net.R) return; const R = this.net.R, o = this.order(), i = o.findIndex(m => m.pid === this.net.pid), box = $('rank'), small = innerWidth < 700 || innerHeight < 500, rows = small && o.length > 4 ? o.slice(clamp(i - 1, 0, o.length - 4), clamp(i - 1, 0, o.length - 4) + 4) : o; if (R.phase === 'load') { box.textContent = ''; return; }
     box.textContent = ''; if (i >= 0) { const p = el('div', 'place', String(i + 1)); p.append(el('small', '', `/${o.length}`)); box.append(p); }

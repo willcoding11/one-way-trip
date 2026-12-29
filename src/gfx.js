@@ -111,7 +111,7 @@ export class Gfx {
     u.uSun.value.set(...t.sun).normalize(); this.sun.color.set(t.light); this.sun.intensity = t.power; this.hemi.color.set(t.amb); this.hemi.groundColor.set(t.ground); this.ambP = t.ambP; this.lift = 0;
   }
   setLevel(meta, geo) {
-    if (this.level) { this.scene.remove(this.level, this.ring); this.level.geometry.dispose(); this.ring.geometry.dispose(); for (const m of this.movers) this.scene.remove(m.g); }
+    if (this.level) { this.scene.remove(this.level, this.ring); this.level.geometry.dispose(); this.ring.geometry.dispose(); for (const m of this.movers) { this.scene.remove(m.g); m.g.traverse(o => o.geometry?.dispose()); } }
     this.setTheme(meta.theme); this.u.uBias.value = LEVELS.findIndex(l => l.id === meta.id) > 9 ? 3e-4 : 0;
     const m = this.level = new THREE.Mesh(geo, this.mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.scene.add(m);
     this.scene.add(this.ring = this.makeRing(meta));
@@ -129,19 +129,19 @@ export class Gfx {
   }
   boxGeo(s, mat, tint = 0) { const g = new THREE.BoxGeometry(...s), n = g.attributes.position.count, a = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { a[i * 4] = mat; a[i * 4 + 1] = tint; a[i * 4 + 3] = 255; } g.setAttribute('aMat', new THREE.BufferAttribute(a, 4)); return g; }
   car(m, front, last) {
-    const g = new THREE.Group(), add = (s, p, mat) => { const o = new THREE.Mesh(this.boxGeo(s, mat), this.mat); o.position.set(...p); g.add(o); }, L = m.len - 0.7, W = m.w, H = m.h;
+    const G = [], add = (s, p, mat, a = 0) => { G.push(this.boxGeo(s, mat).rotateZ(a).translate(...p)); }, L = m.len - 0.7, W = m.w, H = m.h;
     add([W, H * 0.68, L], [0, H * 0.1, 0], front ? 10 : 9); add([W * 0.86, H * 0.12, L - 0.6], [0, H * 0.5 - 0.1, 0], 3); add([W * 0.8, H * 0.2, L - 1.4], [0, -H * 0.38, 0], 3);
     for (const s of [-1, 1]) { add([0.08, H * 0.05, L], [s * (W / 2 + 0.03), -H * 0.05, 0], 6); for (let i = 0; i < 5; i++) add([0.1, H * 0.2, L * 0.12], [s * (W / 2 + 0.03), H * 0.2, (i - 2) * L * 0.18], front ? 3 : 11); }
     if (front) { add([W * 0.8, H * 0.22, 0.12], [0, H * 0.24, L / 2 + 0.05], 3); for (const s of [-1, 1]) add([0.6, 0.6, 0.16], [s * W * 0.32, -H * 0.1, L / 2 + 0.06], 11); }
-    if (m.tail) this.tail(m, g, add, last); else if (last) for (const s of [-1, 1]) add([0.4, 0.4, 0.1], [s * W * 0.32, -H * 0.1, -L / 2 - 0.04], 7);
-    return g;
+    if (m.tail) this.tail(m, add, last); else if (last) for (const s of [-1, 1]) add([0.4, 0.4, 0.1], [s * W * 0.32, -H * 0.1, -L / 2 - 0.04], 7);
+    return new THREE.Mesh(mergeGeometries(G), this.mat); // one piece per car: a long train is dozens of boxes each
   }
   // rear end of a goods train: frame, door, windows, lamps, buffers. A lit edge along the roof shows the gap above
-  tail(m, g, add, last) {
+  tail(m, add, last) {
     const L = m.len - 0.7, W = m.w, H = m.h, z = -L / 2, top = H * 0.44;
     add([W * 0.94, H * 0.24, L - 0.4], [0, -H * 0.36, 0], 3); for (const s of [-1, 1]) add([0.3, 0.35, L], [s * (W / 2 - 0.1), top + 0.1, 0], 11); if (!last) return;
     add([W + 0.3, 2.2, 0.5], [0, top - 0.8, z - 0.1], 3); add([W + 0.3, 0.4, 0.9], [0, top + 0.4, z], 13); // green: over the roof is the way past
-    for (const x of [-7.4, -3.7, 0, 3.7, 7.4]) for (const s of [-1, 1]) { const o = new THREE.Mesh(this.boxGeo([1.7, 0.45, 0.3], 13), this.mat); o.position.set(x + s * 0.55, top - 0.8, z - 0.4); o.rotation.z = -s * 0.8; g.add(o); }
+    for (const x of [-7.4, -3.7, 0, 3.7, 7.4]) for (const s of [-1, 1]) add([1.7, 0.45, 0.3], [x + s * 0.55, top - 0.8, z - 0.4], 13, -s * 0.8);
     add([W + 0.3, 1.1, 0.5], [0, -H * 0.24, z - 0.1], 7); for (const s of [-1, 1]) add([0.9, H * 0.68, 0.4], [s * (W / 2 - 0.4), H * 0.1, z - 0.08], 6);
     add([4.4, 6.9, 0.3], [0, 0.2, z - 0.1], 6); add([3.5, 6.2, 0.3], [0, 0.1, z - 0.2], 3); add([2.3, 2.1, 0.3], [0, 1.5, z - 0.3], 11); add([0.3, 0.9, 0.4], [1.3, -0.6, z - 0.35], 6);
     for (const s of [-1, 1]) {

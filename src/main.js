@@ -10,7 +10,7 @@ import { Sim, DT, T } from './sim.js';
 import { parseLevel, World } from './world.js';
 import { at } from './route.js';
 import { moverBoxes } from './movers.js';
-import { LEVELS, WIDE, medalFor, medalTimes } from './data.js';
+import { LEVELS, WIDE, medalFor, medalTimes, styleScrap } from './data.js';
 import { Audio } from './audio.js';
 import { Input } from './input.js';
 import { save } from './save.js';
@@ -191,8 +191,8 @@ let result = null, skipped = false;
 // a key or tap ends the view of the wreck; R and N at once, others not in the first moments, when somebody may still be steering
 function skip(c) { if (sim?.state !== 'done' || screen !== 'fly' || c === 'KeyR' || c === 'Escape' || c === 'KeyP') return false; if (c === 'KeyN' && !race.on) { go('next'); return true; } if (doneT > 0.7 && (!c || ['Space', 'Enter', 'KeyN'].includes(c))) { if (!skipped) { blast.cut(); blast.quiet(); } skipped = true; } return true; }
 function win() {
-  blast.hit(sim.pos, sim.vel, true, D.explosion); missile.stop(); snd.hush(); doneT = 0; skipped = false; if (race.on) return race.finish(); const t = Math.floor(sim.time * 100) / 100, old = D.best[lv.id], md = medalFor(lv, t), om = old ? medalFor(lv, old.t) : 0;
-  const got = 40 + Math.round(sim.style / 20) + (old ? 0 : 100) + Math.max(0, md - om) * 50; D.scrap += got; D.runs++;
+  blast.hit(sim.pos, sim.vel, true, D.explosion); missile.stop(); snd.hush(); msg(''); doneT = 0; skipped = false; if (race.on) return race.finish(); const t = Math.floor(sim.time * 100) / 100, old = D.best[lv.id], md = medalFor(lv, t), om = old ? medalFor(lv, old.t) : 0;
+  const got = 40 + styleScrap(sim.style) + (old ? 0 : 100) + Math.max(0, md - om) * 50; D.scrap += got; D.runs++;
   result = { t, md, got, old, style: sim.style, log: { ...sim.log }, best: sim.tricks.best, combo: sim.tricks.bestCombo }; const nb = { ...(old || { t: 1e9, style: 0 }) }; if (t < nb.t) { nb.t = t; nb.splits = splits.slice(); } nb.style = Math.max(nb.style, sim.style); D.best[lv.id] = nb; save.write();
 }
 function showResult() {
@@ -243,7 +243,7 @@ const mc = { p: V(), l: V(), P: V(), L: V(), x: 0, y: 0 };
 function menuCam(dt) {
   const c = gfx.cam, y = spot.yaw, f = t1.set(-Math.sin(y), 0, -Math.cos(y)), r = right.set(Math.cos(y), 0, -Math.sin(y)), tall = innerHeight > innerWidth, sh = screen === 'shop'; const sway = Math.sin(clock * 0.11), F = sh && shop.frame(), k = sh ? Math.max(shop.size[1] * innerHeight / F.h, shop.size[0] * innerHeight / F.w) / 2 / Math.tan(gfx.baseFov * 0.8 * Math.PI / 360) : tall ? 11 : 8.5;
   mc.P.copy(spot.p).addScaledVector(f, -k).addScaledVector(r, sh ? 0 : sway * 1.3).add(t2.set(0, (sh ? 0.8 : 1.5) + Math.sin(clock * 0.17) * 0.2, 0));
-  mc.L.copy(spot.p).addScaledVector(r, sh ? 0 : tall ? -0.8 : -3.1).add(t2.set(0, sh ? shop.size[2] : tall ? 1.1 : 1.4, 0));
+  mc.L.copy(spot.p).addScaledVector(r, sh ? 0 : tall ? -0.8 : innerHeight < 480 ? -4.3 : -3.1).add(t2.set(0, sh ? shop.size[2] : tall ? 1.1 : 1.4, 0));
   const q = camSnap ? 1 : 1 - Math.exp(-dt * 5); camSnap = false; mc.p.lerp(mc.P, q); mc.l.lerp(mc.L, q); mc.x += ((sh ? innerWidth / 2 - F.x - F.w / 2 : 0) - mc.x) * q; mc.y += ((sh ? innerHeight / 2 - F.y - F.h / 2 : 0) - mc.y) * q; c.setViewOffset(innerWidth, innerHeight, mc.x, mc.y, innerWidth, innerHeight); c.position.copy(mc.p); // in the shop the missile stands in the middle of the room the panel leaves
   const g = level.world.ray(t1.copy(c.position).setY(c.position.y + 6), t2.set(0, -1, 0), 8); if (g && g.distance < 6.8) c.position.y += 6.8 - g.distance; c.lookAt(mc.l); c.fov = gfx.baseFov * 0.8; c.updateProjectionMatrix();
 }
@@ -269,7 +269,7 @@ function update(dt) {
       if (sim.state === 'dead') { if ((deadT += dt) > 0.75) sim.respawn(), sim.ev.splice(0).forEach(event); }
       if (sim.state === 'done') { doneT += dt; if (doneT > blast.view || skipped) race.on ? race.watch() : showResult(); }
     } else if (screen === 'result') doneT += dt;
-    const k = clamp(acc / DT, 0, 1); rp.lerpVectors(pp, sim.pos, k); rn.lerpVectors(pn, sim.nose, k).normalize(); if (race.on) race.frame(dt, clock); if (race.on || screen !== 'pause' && screen !== 'settings' && screen !== 'help') { gfx.updateMovers(sim.time); fly(dt); } hud(dt); if (live) flightSound(dt); if (sim.state === 'done' || sim.state === 'watch') snd.hush(); blast.sound();
+    const k = clamp(acc / DT, 0, 1); rp.lerpVectors(pp, sim.pos, k); rn.lerpVectors(pn, sim.nose, k).normalize(); if (race.on) race.frame(dt, clock); if (race.on || screen !== 'pause' && screen !== 'settings' && screen !== 'help') { gfx.updateMovers(sim.time); fly(dt); } hud(dt); if (live) flightSound(dt); if (sim.state === 'done' || sim.state === 'watch') snd.hush(); if (race.on || !['pause', 'settings', 'help'].includes(screen)) blast.sound();
   } else if (screen !== 'load') {
     menuT += dt; launcher.root.visible = false; right.set(Math.cos(spot.yaw), 0, -Math.sin(spot.yaw)); missile.root.visible = true; dots.count = 0; ring.visible = false; missile.finMat.emissiveIntensity = 0; missile.update(dt, spot.p, UP, right, clock); if (screen === 'shop') { shop.busy(!!missile.emote); missile.root.visible = shop.tab !== 'explosions'; } if (!missile.emote && screen !== 'shop' && menuT > nextIdle) { missile.play(Math.random() < 0.6 ? 'smoke' : D.emotes[Math.random() * D.emotes.length | 0]); nextIdle = menuT + rnd(13, 19); }
     menuCam(dt); shadowAt(spot.p); if (!missile.root.visible) { shadow.visible = false; blast.previewUpdate(dt); gfx.updateMovers(clock); fx.update(dt); return; } const g = missile.glowK; gfx.flame.intensity = g * 6; gfx.flame.position.copy(spot.p).add(t1.set(0, 0.6, 0)).addScaledVector(gfx.cam.getWorldDirection(t2), -1); fx.tips(missile.tips(), false); gfx.updateMovers(clock); fx.update(dt);

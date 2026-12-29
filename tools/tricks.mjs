@@ -14,7 +14,7 @@ const world = (boxes = []) => ({
 const route = []; for (let i = 0; i <= 400; i++) route.push(Object.assign([0, 40, -i * 5], { s: i * 5 }));
 function fly({ p = [0, 60, -50], v = [0, 0, -30], nose = [0, 1, 0], boxes, movers = [], prog = 10 }, script) {
   const meta = { route, start: { p: [0, 2, 0], yaw: 0 }, target: { p: [0, 40, -2000] }, checkpoints: [0], movers, ceil: 900, range: 900 }, s = new Sim(world(boxes), meta), out = [];
-  s.launch(); s.landed = false; s.pos.set(...p); s.vel.set(...v); s.nose.set(...nose).normalize(); s.prog = prog; s.ev.length = 0;
+  s.launch(); s.shot = -9; s.barrel = false; s.landed = false; s.pos.set(...p); s.vel.set(...v); s.nose.set(...nose).normalize(); s.prog = prog; s.ev.length = 0;
   for (const [t, x, y, go] of script) for (let i = 0; i < t / DT && s.state === 'fly'; i++) { s.step(typeof x === 'function' ? x(s, i * DT) : { x, y, go }); for (const e of s.ev.splice(0)) if (e.type === 'style') out.push(`${e.name} ${e.pts}${e.mult > 1 ? ` x${e.mult}` : ''}`); else if (e.type === 'crash') out.push('CRASH ' + e.reason); }
   return { out, s };
 }

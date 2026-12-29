@@ -138,7 +138,7 @@ export class Platform {
     const r = this.gfx.r, s = r.getSize(this.size ||= new THREE.Vector2()), kx = s.x / innerWidth, ky = s.y / innerHeight, X = Math.floor(b.left * kx), Y = Math.floor((innerHeight - b.bottom) * ky), W = Math.ceil(b.width * kx) + 1, H = Math.ceil(b.height * ky) + 1;
     const v = this.box.closest('.panel').getBoundingClientRect(), lo = Math.max(Y, Math.floor((innerHeight - v.bottom) * ky)), hi = Math.min(Y + H, Math.ceil((innerHeight - v.top) * ky)); if (hi <= lo) return; r.setScissorTest(true); r.setScissor(X, lo, W, hi - lo); r.setViewport(X, Y, W, H); r.render(this.scene, C); r.setScissorTest(false); r.setViewport(0, 0, s.x, s.y);
     // names in two rows when the places are narrow
-    const px = this.gap * b.width / (2 * a * T * (this.far - 0.6)), two = this.list.length > 2 && px < 150; if (this.two !== two) { this.two = two; this.box.classList.toggle('two', two); } const mw = `${Math.floor(Math.min(b.width * 0.96, px * (two ? 2 : 1) - 8))}px`; if (this.mw !== mw) this.box.style.setProperty('--w', this.mw = mw);
+    const px = this.gap * b.width / (2 * a * T * (this.far - 0.6)), two = this.list.length > 1 && px < 150; if (this.two !== two) { this.two = two; this.box.classList.toggle('two', two); } const mw = `${Math.floor(Math.min(b.width * 0.96, px * (two ? 2 : 1) - 8))}px`; if (this.mw !== mw) this.box.style.setProperty('--w', this.mw = mw);
     for (const p of this.list) { t1.set(p.at.x, 0, 1.6).project(C); p.tag.style.left = `${(t1.x + 1) * 50}%`; p.tag.style.opacity = p.wait > 0 ? 0 : ''; }
   }
 }

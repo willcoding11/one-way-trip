@@ -288,7 +288,7 @@ class Piano extends Plain {
   // pressed down to a part of its height
   flat(k) { for (const { o, p, s } of this.L) { o.position.y = (p.y + 1.28) * k - 1.28; o.scale.y = s.y * k; } }
   crash() {
-    const B = this.B, P = this.case.p, d = B.own ? 1 : 0.6; this.step = 2; B.say('piano', 1.1 * d, 1, 0, 'blast'); B.say('thud', 0.8 * d, 0.7, 0, 'show'); B.say('clank1', 0.6 * d, 0.7, 0, 'show'); if (B.own) B.c.shake(1.3); for (const m of this.lids) m.visible = false; this.dark.opacity = 0;
+    const B = this.B, P = this.case.p, d = B.own ? 1 : 0.6; this.step = 2; B.say('piano', 0.75 * d, 1, 0, 'blast'); B.say('thud', 0.8 * d, 0.7, 0, 'show'); B.say('clank1', 0.6 * d, 0.7, 0, 'show'); if (B.own) B.c.shake(1.3); for (const m of this.lids) m.visible = false; this.dark.opacity = 0;
     for (const o of this.parts) { a.copy(o.p).sub(P).setY(0).normalize(); if (o === this.case) { o.v.set(R(0.6), 1.6, R(0.6)); o.w.set(R(0.5), R(0.4), R(0.5)); continue; } const s = R(8, 3); o.v.set(a.x * s + R(2), R(8, 3), a.z * s + R(2)); o.w.set(R(9), R(5), R(9)); }
     b.set(0, 0, 1).applyQuaternion(this.yaw); for (const o of this.bits) { B.c.gfx.scene.add(o.mesh); o.mesh.visible = true; o.gone = false; o.rest = 0; o.p.copy(P).addScaledVector(b, 2.2).add(a.set(R(1.4), R(0.5, 0), R(1.4))); o.q.set(R(), R(), R(), R()).normalize(); o.v.copy(b).multiplyScalar(R(7, 1)).add(a.set(R(7), R(12, 5), R(7))); o.w.set(R(12), R(12), R(12)); } B.x.push(...this.parts, ...this.bits);
     for (let i = 0; i < 26; i++) B.c.fx.solid.add({ x: P.x + R(1.8), y: P.y, z: P.z + R(1.8), vx: R(11), vy: R(14, 5), vz: R(11), s0: R(0.26, 0.14), s1: 0.12, life: R(1.7, 1), fade: 0.85, cols: i % 3 ? IVORY : EBONY, g: 26, floor: B.low + 0.1 });
