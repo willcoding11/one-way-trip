@@ -6,7 +6,7 @@ import sys, os, io, functools, threading, http.server
 from PIL import Image, ImageStat
 from playwright.sync_api import sync_playwright
 ROOT = os.path.abspath(sys.argv[1]); OUT = os.path.join(ROOT, 'assets', 'maps'); os.makedirs(OUT, exist_ok=True); SHEET = '--sheet' in sys.argv; IDS = [a for a in sys.argv[2:] if a != '--sheet']
-PICK = {'green-halt': [0.64, 0.86, 0.18], 'long-barrow': [0.68, 0.23, 0.91], 'weir-street': [0.09, 0.5, 0.68], 'switchbacks': [0.82, 0.45, 0.09], 'the-chimney': [0.09, 0.86, 0.45], 'rootworks': [0.14, 0.91, 0.59], 'hydro': [0.68, 0.45, 0.09], 'end-of-the-line': [0.64, 0.27, 0.82]}
+PICK = {'green-halt': [0.64, 0.86, 0.18], 'long-barrow': [0.68, 0.23, 0.91], 'weir-street': [0.09, 0.5, 0.68], 'switchbacks': [0.82, 0.45, 0.09], 'the-chimney': [0.09, 0.86, 0.45], 'rootworks': [0.14, 0.91, 0.59], 'hydro': [0.68, 0.45, 0.09], 'rush-hour': [0.5, 0.64, 0.14], 'pier-nineteen': [0.86, 0.18, 0.59], 'end-of-the-line': [0.82, 0.27, 0.64]}
 # level id: places along the route (0 to 1) chosen by hand, the best one first
 class H(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
