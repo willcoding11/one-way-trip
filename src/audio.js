@@ -1,6 +1,6 @@
 // Sound: recorded samples only (see CREDITS.md). Loops run all the time and are only turned up and down.
 const LOOPS = ['engine', 'rumble', 'wind', 'train', 'scrape', 'fire'];
-const SHOTS = ['launch', 'ignite', 'blast', 'nuke', 'knock', 'clank1', 'clank2', 'clank3', 'clank4', 'turret', 'crash', 'bump1', 'bump2', 'bump3', 'land', 'splash', 'whoosh', 'lighter', 'exhale', 'toss', 'cloth', 'sip', 'clap', 'guitar', 'thud', 'click', 'boostgo', 'load', 'lasso', 'shutter', 'ohh'];
+const SHOTS = ['launch', 'ignite', 'blast', 'nuke', 'knock', 'clank1', 'clank2', 'clank3', 'clank4', 'turret', 'crash', 'bump1', 'bump2', 'bump3', 'land', 'splash', 'whoosh', 'lighter', 'exhale', 'toss', 'cloth', 'sip', 'clap', 'guitar', 'thud', 'click', 'boostgo', 'load', 'lasso', 'shutter', 'ohh', 'squeak', 'violin', 'paper', 'crumple'];
 export class Audio {
   constructor() { this.buf = {}; this.loops = {}; this.vol = 0.8; this.ctx = null; this.raw = {}; this.live = new Set(); }
   preload() { return Promise.all([...LOOPS, ...SHOTS].map(async n => { try { this.raw[n] = await (await fetch(`assets/sfx/${n}.mp3`)).arrayBuffer(); if (this.ctx) await this.decode(n); } catch { /* a missing sound must never stop the game */ } })); }

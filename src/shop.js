@@ -1,12 +1,14 @@
-// The shop: skins, and emotes with the ring of four they are picked from in flight.
+// The shop: skins, emotes with the ring of four they are picked from in flight, and explosions.
 import { SKINS, EMOTES, skinById, emoteById } from './missile.js';
-import { emoteIcon, skinPix, drawRing, SIDES } from './icons.js';
+import { EXPLOSIONS } from './explosions.js';
+import { emoteIcon, blastIcon, skinPix, drawRing, SIDES } from './icons.js';
 
 const $ = id => document.getElementById(id);
-export function makeShop({ D, save, missile, fx, snd, num, input, puffAt, look }) {
+export function makeShop({ D, save, missile, fx, snd, num, input, puffAt, look, boom }) {
   const TABS = {
     skins: { list: SKINS, own: () => D.skins, used: () => D.skin, use: id => { D.skin = id; }, icon: skinIcon, show(id) { missile.stop(); missile.setSkin(id); puffAt(); } },
     emotes: { list: [...EMOTES].sort((a, b) => a.price - b.price), own: () => D.emotes, used: () => null, icon: s => emoteIcon(s.id), show: id => missile.play(id) },
+    explosions: { list: [...EXPLOSIONS].sort((a, b) => a.price - b.price), own: () => D.explosions, used: () => D.explosion, use: id => { D.explosion = id; }, icon: blastIcon, show: id => boom(id) }, // boom: a tank for show, null ends it
   };
   let tab = 'skins', pick = 'standard', slot = -1, arm = null, back = null; // slot: the one waiting for an emote; arm: the emote waiting for a slot
   const R4 = D.emotes4, T = () => TABS[tab], click = () => snd.play('click', 0.28);
@@ -40,13 +42,13 @@ export function makeShop({ D, save, missile, fx, snd, num, input, puffAt, look }
     B.disabled = off; B.textContent = txt; $('gText').firstChild.textContent = s.name; $('gText').lastChild.textContent = s.note;
     box.classList.toggle('wait', wait()); if (tab === 'emotes') { if (!D.ringTip) tip = true; $('slotTip').hidden = !wait() && !!D.ringTip; drawRing($('slots'), R4.map(id => id ? emoteById(id) : null), slot, { tag: 'button', keys: !input.touch, click: tapSlot, mark: i => arm || slot >= 0 && i !== slot }); $('slotTip').textContent = arm ? 'Tap a slot for it' : slot >= 0 ? 'Now tap an emote, or a slot to swap' : input.touch ? 'Hold Emote in flight, slide to one' : 'Hold E in flight, pick with WASD'; }
   }
-  document.querySelectorAll('.tabs button').forEach(b => { b.onclick = () => { tab = b.dataset.tab; reset(); missile.stop(); missile.setSkin(D.skin); click(); fill(); }; }); $('gBuy').onclick = buy;
+  document.querySelectorAll('.tabs button').forEach(b => { b.onclick = () => { tab = b.dataset.tab; reset(); boom(null); missile.stop(); missile.setSkin(D.skin); click(); fill(); if (tab === 'explosions') T().show(pick); }; }); $('gBuy').onclick = buy; document.querySelector('[data-tab=explosions]').hidden = EXPLOSIONS.length < 2;
   return {
     // the part of the screen that is free for the preview, in pixels; size: metres to show there, across and up, and the height of the middle
     frame() { const p = $('goods').parentNode.getBoundingClientRect(), h = innerHeight, tall = h > innerWidth, w = tab === 'emotes' && wait() ? box.offsetLeft : innerWidth; return tall ? { x: 0, y: 8, w, h: Math.max(80, p.top - 16) } : { x: p.right, y: 0, w: Math.max(80, w - p.right - (tab === 'emotes' ? 48 : 8)), h }; },
-    get size() { return tab === 'emotes' ? wait() ? [2, 4.9, 0.4] : [4.4, 4.9, 0.4] : [3.2, 4.4, 0.05]; },
+    get size() { return tab === 'explosions' ? EXPLOSIONS.find(e => e.id === pick)?.size || [14, 10.5, 2] : tab === 'emotes' ? wait() ? [2, 4.9, 0.4] : [4.4, 4.9, 0.4] : [3.2, 4.4, 0.05]; },
     busy(on) { box.classList.toggle('busy', on && !wait()); },
-    get tab() { return tab; }, get back() { return back; }, open(b = null) { back = b; reset(); fill(); },
-    left() { if (tip) { D.ringTip = 1; tip = false; save.write(); } back = null; missile.stop(); missile.setSkin(D.skin); }, // whatever comes next, the preview ends
+    get tab() { return tab; }, get back() { return back; }, open(b = null) { back = b; if (tab === 'explosions') tab = 'skins'; reset(); fill(); },
+    left() { if (tip) { D.ringTip = 1; tip = false; save.write(); } back = null; boom(null); missile.stop(); missile.setSkin(D.skin); }, // whatever comes next, the preview ends
   };
 }
