@@ -20,7 +20,7 @@
   <div id="mark"><i></i><span class="px"></span></div>
   <div id="pops"></div>
   <div id="msg" class="px"></div>
-  <div id="hint"></div>
+  <div id="hint"><span class="hGo"><kbd>Space</kbd>Hold</span><span class="hSt"><kbd>&larr;</kbd><kbd>&uarr;</kbd><kbd>&darr;</kbd><kbd>&rarr;</kbd>Steer</span></div>
   <div id="speed">0<small> m/s</small></div>
   <div id="tags"></div>
   <div id="rank"></div>
@@ -66,6 +66,14 @@
   <button class="back" data-go="back">Back</button>
 </main>
 
+<main id="help" class="scr">
+  <div class="panel"><header><h2>How to fly</h2></header>
+    <ul><li>The motor pushes where the nose points. Gravity does the rest.</li><li>The yellow ring shows where you are drifting. Point the other way and burn to turn or stop.</li><li>The dots show where you come down with the motor off, green where you can land.</li><li>Hit the tank at the end.</li></ul>
+    <div id="keys2"></div>
+  </div>
+  <button class="back" data-go="back">Back</button>
+</main>
+
 <main id="room" class="scr" data-v="enter">
   <div class="panel"><header><h2 id="oTitle">Race friends</h2><span id="oCount"></span></header>
     <div class="oEnter">
@@ -84,7 +92,7 @@
   <button class="back" id="oBack" data-go="home">Back</button>
 </main>
 
-<main id="pause" class="scr"><h2 class="px" id="pName"></h2><p id="pNote" class="px">The race goes on.</p><nav class="list"><button data-go="resume">Resume</button><button data-go="restart">Restart</button><button data-go="settings">Settings</button><button data-go="board">Departures</button><button data-go="full" class="fs">Full screen</button><button data-go="end">End race for all</button><button data-go="home">Home<small>leaves the race</small></button></nav></main>
+<main id="pause" class="scr"><h2 class="px" id="pName"></h2><p id="pNote" class="px">The race goes on.</p><nav class="list"><button data-go="resume">Resume</button><button data-go="restart">Restart</button><button data-go="help">How to fly</button><button data-go="settings">Settings</button><button data-go="board">Departures</button><button data-go="full" class="fs">Full screen</button><button data-go="end">End race for all</button><button data-go="home">Home<small>leaves the race</small></button></nav></main>
 
 <main id="result" class="scr">
   <div class="ticket">

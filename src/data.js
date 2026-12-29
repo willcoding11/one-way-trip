@@ -24,9 +24,10 @@ export const LEVELS = [
 export const medalTimes = l => [l.par * 1.18, l.par * 1.55, l.par * 2.3]; // gold, silver, bronze
 export const medalFor = (l, t) => { const m = medalTimes(l); return t <= m[0] ? 3 : t <= m[1] ? 2 : t <= m[2] ? 1 : 0; };
 
-// Stretches with a steady picture, e.g. shafts. s: from, to in metres along the route. yaw: the way it looks, 0 is -z. pitch: how far up, in radians. light: extra light from all round
+// Stretches with a steady picture, e.g. shafts. s: from, to in metres along the route. yaw: the way it looks, 0 is -z. pitch: how far up, in radians. follow: the share of its sideways movement and climb the picture still goes along with.
+// out: metres after the stretch until the normal picture is back. light: extra light from all round
 export const VIEWS = {
-  'the-chimney': [{ s: [262, 500], yaw: 0, pitch: 0.55, light: 2.2 }],
+  'the-chimney': [{ s: [262, 450], yaw: 0, pitch: 0.55, follow: 0.25, out: 30, light: 2.2 }],
   sinkhole: [{ s: [120, 490], yaw: 0, pitch: -1.15, follow: 0.2, out: 40 }],
   storeys: [{ s: [842, 890], yaw: 0, pitch: 0.55, follow: 0.25, out: 25 }]
 };
