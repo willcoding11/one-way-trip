@@ -27,7 +27,7 @@
 #pNote,[data-go=leave],[data-go=end]{display:none}.race.host #pause [data-go=end]{display:block}.race #pNote,.race [data-go=leave]{display:block}.race #pause [data-go=board],.watch #pause [data-go=restart]{display:none}#pNote{font:400 25px Jersey}
 #spec{position:fixed;display:none;left:50%;transform:translateX(-50%);bottom:max(var(--b),4vh);align-items:center;background:rgba(22,21,20,.94);font-size:22px}
 .watch[data-screen=fly] #spec{display:flex}#spec button{padding:12px 18px}#spec button:hover{background:var(--yel);color:#000}#spec span{min-width:170px;text-align:center;white-space:nowrap}
-.watch #touch,.watch #corner,.watch #cross,.watch #fuel,.watch #mark,.watch #pops,.watch #style,.watch #split{display:none!important}
+.watch #touch,.watch #corner,.watch #speed,.watch #mark,.watch #pops,.watch #style,.watch #split{display:none!important}
 .touch.race #pops{top:calc(var(--t) + 250px)}
 @media (orientation:portrait){
   #rank{left:var(--l);top:calc(var(--t) + 138px);font-size:20px}#rank .place{font-size:46px}.race.touch #pops{top:calc(var(--t) + 310px)}

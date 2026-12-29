@@ -3,9 +3,10 @@
 import * as THREE from 'three';
 import { Net, WHY, REC, LIMIT, cleanCode, cleanName, letters, tab } from './net.js';
 import { LEVELS } from './data.js';
-import { Missile, EMOTES, makeTube } from './missile.js';
+import { Missile, EMOTES } from './missile.js';
 import { lane } from './lanes.js';
 import { foresee } from './foresee.js';
+import { T as FLIGHT } from './sim.js';
 
 const $ = id => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), ZERO = V();
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), rnd = (a, b) => a + Math.random() * (b - a);
@@ -29,9 +30,9 @@ export class Ghost {
     this.t = -1e9; this.seen = -1e9; this.state = 0; this.flags = 0; this.em = 0; this.prog = this.rate = 0; this.hitT = this.passT = this.inside = -9; this.shown = false; this.near = 1e9;
     const far = () => clamp(1 - this.near / 45, 0, 1); this.m = new Missile(c.gfx.scene, { cue: (s, vol) => { const k = far(); if (k > 0.05) c.snd.play(s, vol * (c.GAIN[s] || 1) * k * k, 1, c.pan(this.pos)); }, puff: (p, s) => c.fx.cig(p, s), confetti: p => c.fx.confetti(p) }); this.m.setSkin(m.skin);
     const band = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.2, this.m.skin.sides || 12), new THREE.MeshLambertMaterial({ color: COLORS[m.slot], emissive: COLORS[m.slot], emissiveIntensity: 0.35 })); band.position.y = 0.62; this.m.body.add(band);
-    this.tube = makeTube(); c.gfx.scene.add(this.tube); this.tag = el('div', 'tag px', m.name); this.tag.style.color = COLORS[m.slot]; $('tags').append(this.tag);
+    this.tag = el('div', 'tag px', m.name); this.tag.style.color = COLORS[m.slot]; $('tags').append(this.tag);
   }
-  place(s) { this.p.set(...s.p); this.pos.copy(this.p); this.prev.copy(this.p); this.nose.set(-Math.sin(s.yaw) * Math.cos(s.pitch || 0), Math.sin(s.pitch || 0), -Math.cos(s.yaw) * Math.cos(s.pitch || 0)); this.dir.copy(this.nose); this.ahead.copy(this.nose); this.tube.position.copy(this.p); this.tube.quaternion.setFromUnitVectors(UP, this.nose); }
+  place(s) { for (const v of [this.p, this.pos, this.prev]) v.set(...s.p); for (const v of [this.nose, this.ahead, this.dir]) v.copy(UP); }
   read(v, T, now) {
     const t = v.getFloat32(4), x = v.getFloat32(8), y = v.getFloat32(12), z = v.getFloat32(16); if (![t, x, y, z].every(Number.isFinite) || Math.abs(x) + Math.abs(y) + Math.abs(z) > 9000 || t <= this.t || t > T + 1) return;
     const dt = t - this.t, f = v.getUint8(1), st = f & 3, was = this.state; t1.set(v.getInt16(20), v.getInt16(22), v.getInt16(24)).multiplyScalar(0.01); t1.clampLength(0, FASTEST);
@@ -45,23 +46,23 @@ export class Ghost {
   get landed() { return !!(this.flags & 16) || this.state !== 1; }
   // never through a wall: past a surface it goes on along it
   guess(T, out) {
-    foresee(this, this.c.sim.tune, T - this.t, out, this.ahead); const l = t1.copy(out).sub(this.p).length(); if (l < 0.3) return out; const h = this.c.level.world.ray(this.p, t1.divideScalar(l), l + 0.5);
+    foresee(this, FLIGHT, T - this.t, out, this.ahead); const l = t1.copy(out).sub(this.p).length(); if (l < 0.3) return out; const h = this.c.level.world.ray(this.p, t1.divideScalar(l), l + 0.5);
     if (h) { const d = t1.copy(out).sub(h.point).dot(h.normal); if (d < 0.5) out.addScaledVector(h.normal, 0.5 - d); } return out;
   }
   along(T) { return this.prog + this.rate * clamp(T - this.t, 0, 0.5); }
   get solid() { return this.shown && this.state === 1 && !(this.flags & 32); }
   frame(dt, T, now, cam, clock) {
-    const known = this.t > -1e8, fresh = now - this.seen < 1; this.tube.visible = T < 6; this.shown = this.state < 2 && (known ? fresh : T < 1); this.near = this.pos.distanceTo(cam.position);
+    const known = this.t > -1e8, fresh = now - this.seen < 1; this.shown = this.state < 2 && (known ? fresh : T < 1); this.near = this.pos.distanceTo(cam.position);
     this.prev.copy(this.pos); if (known) { this.push.multiplyScalar(Math.exp(-dt * 6)); this.err.multiplyScalar(Math.exp(-dt * 9)).addScaledVector(this.push, dt); this.guess(T, this.pos).add(this.err); } if (this.jump) { this.prev.copy(this.pos); this.lastTail.copy(this.pos); this.jump = false; }
     this.dir.lerp(this.ahead, 1 - Math.exp(-dt * 20)).normalize(); const M = this.m; M.root.visible = this.shown && !(this.flags & 32 && T > SAFE_START && clock * 9 % 1 < 0.35); if (!this.shown) return;
     M.update(dt, this.pos, this.dir, t1.setFromMatrixColumn(cam.matrixWorld, 0), clock); M.root.updateMatrixWorld(); M.tail(this.tail); const th = this.on;
-    if (th && this.near < 260) this.c.fx.exhaust(this.lastTail, this.tail, this.dir, this.v, false, M.skin.flame || 'fire', this.near > 90 ? dt * 0.5 : dt); this.lastTail.copy(this.tail); M.finMat.emissiveIntensity += ((th ? 1 : 0) - M.finMat.emissiveIntensity) * (1 - Math.exp(-dt * 20));
+    if (th && this.near < 260) this.c.fx.exhaust(this.lastTail, this.tail, this.dir, this.v, M.skin.flame || 'fire', this.near > 90 ? dt * 0.5 : dt); this.lastTail.copy(this.tail); M.finMat.emissiveIntensity += ((th ? 1 : 0) - M.finMat.emissiveIntensity) * (1 - Math.exp(-dt * 20));
   }
   name(cam, w, h, behind) {
     const s = this.tag.style; if (!this.shown) { s.display = 'none'; return; } t1.copy(this.pos).applyMatrix4(cam.matrixWorldInverse); const d = -t1.z; t1.y += 1.5; t1.applyMatrix4(cam.projectionMatrix);
     if (d < 1.5 || Math.abs(t1.x) > 1.05 || Math.abs(t1.y) > 1.05) { s.display = 'none'; return; } s.display = 'block'; s.opacity = behind ? 0 : d > 140 ? 0.6 : 1; s.transform = `translate(${Math.round((t1.x + 1) / 2 * w)}px,${Math.round((1 - t1.y) / 2 * h)}px) translate(-50%,-100%)`;
   }
-  gone() { this.tag.remove(); for (const o of [this.m.root, this.tube]) { this.c.gfx.scene.remove(o); o.traverse(x => { x.geometry?.dispose(); x.material?.map?.dispose(); x.material?.dispose?.(); }); } }
+  gone() { this.tag.remove(); this.c.gfx.scene.remove(this.m.root); this.m.root.traverse(x => { x.geometry?.dispose(); x.material?.map?.dispose(); x.material?.dispose?.(); }); }
 }
 
 export class Race {

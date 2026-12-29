@@ -1,7 +1,7 @@
 // how far off the prediction of other missiles is on a bad line, with wild flying: node tools/foresee.mjs
 import { Vector3 } from 'three';
-import { foresee } from '../src/foresee.js';
-const F = { thrust: 64, gravity: 25, turn: 4.4, drag: 0.0017 }, DT = 1 / 120, V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z);
+import { T } from '../src/sim.js'; import { foresee } from '../src/foresee.js';
+const F = T, DT = 1 / 120, V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z);
 let seed = 7; const R = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 function run(delay, loss, events, guess) {
   const p = V(), v = V(0, 0, -40), nose = V(0, 1, 0), side = V(1, 0, 0), turn = V(), q = []; let on = true, x = 0, next = 0, sent = -1, was = on, last = null, shown = V(), err = V(), old = null; const off = [], jump = [], prev = V(), pv = V();
