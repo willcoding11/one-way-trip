@@ -1,19 +1,21 @@
 {
   "name": "one-way-trip",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Third-person missile game for the browser",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build": "esbuild src/main.js --bundle --minify --format=esm --target=es2022 --outfile=game.js",
+    "levels": "node tools/genlevels.mjs",
+    "test": "node tools/bot.mjs"
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "type": "module",
   "dependencies": {
     "esbuild": "^0.28.2",
     "meshoptimizer": "^1.3.0",
     "three": "^0.188.0",
     "three-mesh-bvh": "^0.10.1"
-  }
+  },
+  "private": true
 }

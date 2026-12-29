@@ -40,7 +40,7 @@ export class Fx {
   // exhaust between last and current tail position, so fast flight leaves an unbroken tail
   exhaust(prev, tail, dir, vel, boost, pal, dt) {
     this.acc += dt * (boost ? 130 : 85); const n = Math.floor(this.acc); this.acc -= n; const c = FLAMES[pal] || FLAMES.fire;
-    for (let i = 0; i < n; i++) { const k = (i + Math.random()) / n, sp = boost ? 26 : 17; this.fire.add({ x: prev.x + (tail.x - prev.x) * k, y: prev.y + (tail.y - prev.y) * k, z: prev.z + (tail.z - prev.z) * k, vx: vel.x * 0.42 - dir.x * sp + R(1.6), vy: vel.y * 0.42 - dir.y * sp + R(1.6), vz: vel.z * 0.42 - dir.z * sp + R(1.6), s0: (boost ? 0.86 : 0.62) * R(1.2, 0.8), s1: 0.18, k: 1.2, life: R(0.34, 0.2) * (boost ? 1.25 : 1), cols: c, drag: 1.5 }); }
+    for (let i = 0; i < n; i++) { const k = (i + Math.random()) / n, sp = boost ? 26 : 17; this.fire.add({ x: prev.x + (tail.x - prev.x) * k, y: prev.y + (tail.y - prev.y) * k, z: prev.z + (tail.z - prev.z) * k, vx: vel.x * 0.42 - dir.x * sp + R(1.6), vy: vel.y * 0.42 - dir.y * sp + R(1.6), vz: vel.z * 0.42 - dir.z * sp + R(1.6), s0: (boost ? 0.8 : 0.58) * R(1.2, 0.8), s1: 0.2, k: 1.5, life: R(0.24, 0.13) * (boost ? 1.3 : 1), cols: c, drag: 1.5 }); }
     if (boost) {
       if (Math.random() < dt * 34) this.smoke.add({ ...xyz(tail), vx: vel.x * 0.2 - dir.x * 9 + R(4), vy: vel.y * 0.2 - dir.y * 9 + R(4), vz: vel.z * 0.2 - dir.z * 9 + R(4), s0: 0.4, s1: R(1.7, 0.9), k: 0.5, life: R(0.9, 0.45), fade: 0.6, cols: SMOKE, drag: 2.4 });
       if (Math.random() < dt * 26) this.fire.add({ ...xyz(tail), vx: vel.x * 0.5 - dir.x * 18 + R(12), vy: vel.y * 0.5 - dir.y * 18 + R(12), vz: vel.z * 0.5 - dir.z * 18 + R(12), s0: 0.2, s1: 0.06, life: R(0.5, 0.25), cols: SPARK, g: 14 });

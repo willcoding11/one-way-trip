@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>One Way Trip</title>
+<meta name="description" content="You are the missile. Ten routes, one tank at the end of each.">
+<meta name="theme-color" content="#161514">
+<meta property="og:title" content="One Way Trip"><meta property="og:description" content="You are the missile. Ten routes, one tank at the end of each."><meta property="og:image" content="https://willcoding11.github.io/one-way-trip/assets/cover.jpg">
+<link rel="icon" href="assets/icon.png">
+<link rel="preload" href="assets/fonts/pixelify.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-screen="load">
+<canvas id="view"></canvas>
+
+<div id="hud" aria-hidden="true">
+  <div class="top"><div id="time" class="px">0:00,00</div><div id="style" class="px">STYLE <span>0</span></div><div id="split" class="px"></div></div>
+  <div id="cross"></div>
+  <div id="mark"><i></i><span class="px"></span></div>
+  <div id="pops"></div>
+  <div id="msg" class="px"></div>
+  <div id="hint"></div>
+  <div id="fuel"><i></i></div>
+</div>
+
+<div id="touch">
+  <div id="stick"><i></i></div>
+  <div id="tBrake" class="tb">Brake</div><div id="tBoost" class="tb">Boost</div><div id="tThrust" class="tb">Thrust</div>
+</div>
+<div id="corner"><button id="cEmote" aria-label="Emote">Emote</button><button id="cRestart" aria-label="Restart">Restart</button><button id="cPause" aria-label="Pause">Pause</button></div>
+<div id="wheel"></div>
+
+<main id="home" class="scr">
+  <h1 class="px"><span>ONE WAY</span><span>TRIP</span></h1>
+  <nav class="list"><button data-go="play">Launch<small id="nextName"></small></button><button data-go="board">Departures</button><button data-go="shop">Shop</button><button data-go="settings">Settings</button></nav>
+</main>
+
+<main id="board" class="scr">
+  <div class="panel"><header><h2>Departures</h2><span id="bCount"></span></header><div id="rows"></div></div>
+  <button class="back" data-go="home">Back</button>
+</main>
+
+<main id="shop" class="scr">
+  <div class="panel"><header><div class="tabs"><button data-tab="skins" class="on">Skins</button><button data-tab="emotes">Emotes</button></div><span class="scrap"></span></header><div id="goods"></div>
+    <footer><div id="gText"><b></b><p></p></div><button id="gBuy" class="solid"></button></footer></div>
+  <button class="back" data-go="home">Back</button>
+</main>
+
+<main id="settings" class="scr">
+  <div class="panel"><header><h2>Settings</h2></header>
+    <label class="set">Volume<input type="range" id="sVol" min="0" max="100" step="5"><output></output></label>
+    <label class="set">Steering speed<input type="range" id="sSens" min="30" max="250" step="10"><output></output></label>
+    <button class="set tg" data-set="invert">Invert up and down<b></b></button>
+    <button class="set tg" data-set="guide">Route marker<b></b></button>
+    <button class="set tg" data-set="shake">Camera shake<b></b></button>
+    <button class="set tg" data-set="sharp">Sharp picture<b></b></button>
+    <button class="set tg" data-set="auto">Touch: always thrust<b></b></button>
+    <div id="keys"></div>
+    <a class="set" href="CREDITS.md" target="_blank" rel="noopener">Credits and sound sources</a>
+  </div>
+  <button class="back" data-go="back">Back</button>
+</main>
+
+<main id="pause" class="scr"><h2 class="px" id="pName"></h2><nav class="list"><button data-go="resume">Resume</button><button data-go="restart">Restart</button><button data-go="settings">Settings</button><button data-go="board">Departures</button></nav></main>
+
+<main id="result" class="scr">
+  <div class="ticket">
+    <div class="tmain"><div class="trow"><span>Single</span><span id="rNo"></span></div><h2 id="rName"></h2>
+      <div class="big"><div><small>Time</small><b id="rTime"></b><em id="rBest"></em></div><div><small>Style</small><b id="rStyle"></b><em id="rBestS"></em></div></div>
+      <ul id="rLog"></ul></div>
+    <div class="stub"><div id="rMedal"><i></i><span></span></div><div id="rNext"></div><div id="rScrap"></div></div>
+  </div>
+  <nav class="acts"><button data-go="next" class="solid" id="aNext">Next</button><button data-go="restart">Again</button><button data-go="board">Departures</button></nav>
+</main>
+
+<div id="load"><div><small>Now departing</small><b id="lName" class="px">One Way Trip</b><p id="lErr"></p></div></div>
+<script type="module" src="game.js"></script>
+</body>
+</html>

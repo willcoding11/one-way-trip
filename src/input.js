@@ -21,7 +21,7 @@ export class Input {
     const which = (x, y) => { let best = null, bd = 1e9; for (const n in B) { const r = B[n].getBoundingClientRect(), d = Math.hypot(x - r.left - r.width / 2, y - r.top - r.height / 2) - r.width / 2; if (d < bd) { bd = d; best = n; } } return bd < 46 ? best : null; };
     const sync = () => { for (const n in B) { const a = [...ids.values()].includes(n); this.pad[n] = a; B[n].classList.toggle('on', a); } };
     z.addEventListener('pointerdown', e => {
-      if (e.pointerType === 'mouse') return; if (!this.touch) { this.touch = true; this.on.device?.(); } e.preventDefault(); this.on.tap?.(); try { z.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
+      if (e.pointerType === 'mouse') { this.touch = false; this.on.device?.(); return; } if (!this.touch) { this.touch = true; this.on.device?.(); } e.preventDefault(); this.on.tap?.(); try { z.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
       const b = which(e.clientX, e.clientY); if (b) { ids.set(e.pointerId, b); sync(); navigator.vibrate?.(8); }
       else if (sid === null && e.clientX < innerWidth * 0.58) { sid = e.pointerId; ox = e.clientX; oy = e.clientY; st.style.cssText = `left:${ox}px;top:${oy}px;opacity:1`; kn.style.transform = ''; }
     });
