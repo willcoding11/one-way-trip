@@ -12,7 +12,7 @@ import { parseLevel, World } from './world.js';
 import { at } from './route.js';
 import { moverBoxes } from './movers.js';
 import { Arena, drawMap } from './arena.js';
-import { LEVELS, CAMPAIGNS, campOf, ARENAS, isArena, levelOf, WIDE, medalFor, medalTimes, styleScrap } from './data.js';
+import { LEVELS, CAMPAIGNS, campOf, ARENAS, isArena, levelOf, WIDE, ROUTE, medalFor, medalTimes, styleScrap } from './data.js';
 import { Audio } from './audio.js';
 import { Input } from './input.js';
 import { save } from './save.js';
@@ -48,7 +48,7 @@ const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 8), new THREE.MeshBasi
 // ---- input
 const input = new Input($('view'), {
   key(c) {
-    snd.unlock();
+    snd.unlock(); if (c === 'KeyV' && race.net.R) return void race.voice.toggle();
     if (screen === 'fly') {
       if (race.key(c)) return; if (sim.state === 'done' && skip(c)) return;
       if (c === 'KeyR') restart(); else if (sim.free && (c === 'KeyM' || c === 'Tab')) go('map'); else if (c === 'Escape' || c === 'KeyP') setPause(true); else if (c === 'KeyE') ringDown(); else if (/^Digit[1-4]$/.test(c)) emote(D.emotes4[+c[5] - 1]);
@@ -143,7 +143,7 @@ function freeEvent(e) {
 }
 const snap = () => { pp.copy(sim.pos); pn.copy(sim.nose); lastTail.copy(sim.pos).addScaledVector(sim.nose, -1.6); };
 function setPause(on) { if (on === (screen === 'pause')) return; if (on) { pausedAt = performance.now(); input.clear(); $('pName').textContent = lv.name; show('pause'); snd.hush(); } else { input.clear(); show('fly'); } }
-const canEmote = () => screen === 'fly' && sim?.state === 'fly';
+const canEmote = () => screen === 'fly' && sim?.state === 'fly' && !race.watching;
 function emote(id) { if (!canEmote() || !D.emotes.includes(id)) return; if (D.emote !== id) { D.emote = id; save.write(); } missile.play(id); }
 // the emote ring: opens while E (or the button) is held, a quick tap plays the last one. The flight goes on meanwhile
 const RING = { on: false, down: false, t: 0, i: -1 };
@@ -180,7 +180,7 @@ function fillHome() { $('nextName').textContent = nextLevel().name; }
 function fillBoard(camp) {
   const all = LEVELS.filter(l => campOf(l) === camp), n = all.filter(l => D.best[l.id]).length; $('bCount').textContent = `${n} of ${all.length} delivered`;
   const T = $('camps'); T.textContent = ''; CAMPAIGNS.forEach((name, i) => { const b = document.createElement('button'); b.textContent = name; b.className = i + 1 === camp ? 'on' : ''; b.setAttribute('aria-pressed', i + 1 === camp); b.onclick = () => { snd.play('click', 0.28); fillBoard(i + 1); }; T.append(b); }); const R = $('rows'); R.textContent = ''; const cur = nextLevel();
-  R.scrollTop = 0; all.forEach((l, k) => { const i = LEVELS.indexOf(l), b = document.createElement('button'), r = D.best[l.id]; b.className = 'row' + (l === cur ? ' cur' : ''); b.innerHTML = `<span class="no">${i + 1}</span><img class="shot" src="assets/maps/${l.id}-s.jpg" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><span class="nm">${l.name}</span><span class="via">${l.via}</span><span class="n best">${r ? fmt(r.t) : NO_TIME}</span><span class="n sty">${r ? num(r.style) : ''}</span><i class="medal m${r ? medalFor(l, r.t) : 0}"></i>`; b.onclick = () => play(l.id); R.append(b); flap(b.querySelector('.nm'), k); });
+  R.scrollTop = 0; all.forEach((l, k) => { const i = LEVELS.indexOf(l), b = document.createElement('button'), r = D.best[l.id]; b.className = 'row' + (l === cur ? ' cur' : ''); b.innerHTML = `<span class="no">${i + 1}</span><img class="shot" src="assets/maps/${l.id}-s.jpg" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><span class="nm">${l.name}</span><span class="via">${l.via}</span><span class="n best">${r?.t ? fmt(r.t) : NO_TIME}</span><span class="n sty">${r ? num(r.style) : ''}</span><i class="medal m${r?.t ? medalFor(l, r.t) : 0}"></i>`; b.onclick = () => play(l.id); R.append(b); flap(b.querySelector('.nm'), k); });
 }
 // split-flap letters settling, once per visit
 function flap(el, i) { const w = el.textContent, A = 'ABCDEFGHIKLMNOPRSTUW'; let k = -i * 0.8; const f = () => { k += 1.4; if (k >= w.length || !el.isConnected) { el.textContent = w; return; } el.textContent = [...w].map((c, j) => j < k || c === ' ' ? c : A[Math.random() * A.length | 0].toLowerCase()).join(''); setTimeout(f, 28); }; f(); }
@@ -189,11 +189,11 @@ function openShop(back) { shop.open(back); return sim ? menu('shop') : show('sho
 // settings
 function apply() { const s = D.set; snd.volume(s.vol / 100); input.plane = s.plane; const n = s.sharp ? 900 : 372; if (gfx.lines !== n) { gfx.lines = n; gfx.resize(); } }
 function fillSet() {
-  const s = D.set; for (const [i, k, u] of [['sVol', 'vol', '']]) { const e = $(i); e.value = s[k]; e.nextElementSibling.textContent = s[k] + u; e.oninput = () => { s[k] = +e.value; e.nextElementSibling.textContent = s[k] + u; apply(); save.write(); }; }
+  const s = D.set; for (const [i, k, u] of [['sVol', 'vol', ''], ['sVoice', 'voice', '']]) { const e = $(i); e.value = s[k]; e.nextElementSibling.textContent = s[k] + u; e.oninput = () => { s[k] = +e.value; e.nextElementSibling.textContent = s[k] + u; apply(); save.write(); }; }
   document.querySelectorAll('.tg').forEach(b => { const k = b.dataset.set, w = () => { b.lastChild.textContent = s[k] ? 'On' : 'Off'; b.lastChild.className = s[k] ? '' : 'off'; }; w(); b.onclick = () => { s[k] = !s[k]; w(); apply(); save.write(); fillKeys(); snd.play('click', 0.28); }; }); fillKeys();
 }
 function fillKeys() {
-  const p = D.set.plane; $('keys').innerHTML = $('keys2').innerHTML = (input.touch ? [['Left thumb', `turns the nose, pull ${p ? 'down' : 'up'} to raise it`], ['Go', 'hold it to burn'], ['Emote', 'tap: the last one, hold: pick'], ['Restart', 'at once']] : [['Left, right', 'turn the nose, A and D too'], [p ? 'Down' : 'Up', `nose up, ${p ? 'S' : 'W'} too`], [p ? 'Up' : 'Down', `nose down, ${p ? 'W' : 'S'} too`], ['Space', 'hold it to burn'], ['E', 'last emote, hold to pick with WASD'], ['R', 'restart at once'], ['M', 'map in freestyle'], ['Esc', 'pause']]).map(a => `<span><b>${a[0]}</b> ${a[1]}</span>`).join('');
+  const p = D.set.plane; $('keys').innerHTML = $('keys2').innerHTML = (input.touch ? [['Left thumb', `turns the nose, pull ${p ? 'down' : 'up'} to raise it`], ['Go', 'hold it to burn'], ['Emote', 'tap: the last one, hold: pick'], ['Restart', 'at once'], ['Microphone', 'on and off in a room']] : [['Left, right', 'turn the nose, A and D too'], [p ? 'Down' : 'Up', `nose up, ${p ? 'S' : 'W'} too`], [p ? 'Up' : 'Down', `nose down, ${p ? 'W' : 'S'} too`], ['Space', 'hold it to burn'], ['E', 'last emote, hold to pick with WASD'], ['R', 'restart at once'], ['M', 'map in freestyle'], ['V', 'mic on and off in a room'], ['Esc', 'pause']]).map(a => `<span><b>${a[0]}</b> ${a[1]}</span>`).join('');
 }
 // touch corner buttons
 $('cMap').onclick = () => go('map'); $('cPause').onclick = () => setPause(true); $('cRestart').onclick = () => restart();
@@ -236,13 +236,13 @@ let result = null, skipped = false;
 // a key or tap ends the view of the wreck; R and N at once, others not in the first moments, when somebody may still be steering
 function skip(c) { if (sim?.state !== 'done' || screen !== 'fly' || c === 'KeyR' || c === 'Escape' || c === 'KeyP') return false; if (c === 'KeyN' && !race.on && !sim.free) { go('next'); return true; } if (doneT > 0.7 && (!c || ['Space', 'Enter', 'KeyN'].includes(c))) { if (!skipped) { blast.cut(); blast.quiet(); } skipped = true; } return true; }
 function win() {
-  blast.hit(sim.pos, sim.vel, true, D.explosion); missile.stop(); snd.hush(); msg(''); doneT = 0; skipped = false; if (race.on) return race.finish(); const t = Math.floor(sim.time * 100) / 100, old = D.best[lv.id], md = medalFor(lv, t), om = old ? medalFor(lv, old.t) : 0;
+  blast.hit(sim.pos, sim.vel, true, D.explosion); missile.stop(); snd.hush(); msg(''); doneT = 0; skipped = false; if (race.on) return race.finish(); const t = Math.floor(sim.time * 100) / 100, old = D.best[lv.id], md = medalFor(lv, t), om = old?.t ? medalFor(lv, old.t) : 0;
   const got = 40 + styleScrap(sim.style) + (old ? 0 : 100) + Math.max(0, md - om) * 50; D.scrap += got; D.runs++;
-  result = { t, md, got, old, style: sim.style, log: { ...sim.log }, best: sim.tricks.best, combo: sim.tricks.bestCombo }; const nb = { ...(old || { t: 1e9, style: 0 }) }; if (t < nb.t) { nb.t = t; nb.splits = splits.slice(); } nb.style = Math.max(nb.style, sim.style); D.best[lv.id] = nb; save.write();
+  result = { t, md, got, old, style: sim.style, log: { ...sim.log }, best: sim.tricks.best, combo: sim.tricks.bestCombo }; const nb = { t: 1e9, style: 0, ...old, r: ROUTE[lv.id] || 1 }; if (t < nb.t) { nb.t = t; nb.splits = splits.slice(); } nb.style = Math.max(nb.style, sim.style); D.best[lv.id] = nb; save.write();
 }
 function showResult() {
   const r = result, i = LEVELS.indexOf(lv), m = medalTimes(lv); $('rNo').textContent = `No. ${String(i + 1).padStart(2, '0')}`; $('rName').textContent = lv.name; $('rTime').textContent = fmt(r.t); $('rStyle').textContent = num(r.style);
-  const set = (el, a, b, better) => { el.textContent = !r.old ? 'First delivery' : better ? `Best yet, was ${b}` : `Best ${b}`; el.className = better && r.old ? 'new' : ''; }; set($('rBest'), r.t, r.old && fmt(r.old.t), r.old && r.t < r.old.t); set($('rBestS'), r.style, r.old && num(r.old.style), r.old && r.style > r.old.style); if (!r.old) $('rBestS').textContent = '';
+  const set = (el, a, b, better) => { el.textContent = !r.old ? 'First delivery' : better ? `Best yet, was ${b}` : `Best ${b}`; el.className = better && r.old ? 'new' : ''; }; set($('rBest'), r.t, r.old?.t && fmt(r.old.t), r.old?.t && r.t < r.old.t); if (r.old && !r.old.t) $('rBest').textContent = 'First on the new route'; set($('rBestS'), r.style, r.old && num(r.old.style), r.old && r.style > r.old.style); if (!r.old) $('rBestS').textContent = '';
   $('rLog').innerHTML = Object.entries(r.log).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `<li><span>${k[0] + k.slice(1).toLowerCase()}</span><span>${num(v)}</span></li>`).join('');
   $('rTrick').textContent = trickLine(r.best, r.combo, num); $('rMedal').firstChild.className = 'm' + r.md; $('rMedal').lastChild.textContent = ['No medal', 'Bronze', 'Silver', 'Gold'][r.md]; $('rNext').textContent = r.md < 3 ? `${['Bronze', 'Silver', 'Gold'][r.md]} at ${fmt(m[2 - r.md])}` : ''; $('rScrap').textContent = `+${r.got} scrap`;
   $('aNext').textContent = i < LEVELS.length - 1 ? 'Next' : 'First route'; input.clear(); show('result');

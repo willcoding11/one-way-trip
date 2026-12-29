@@ -8,7 +8,7 @@ export class Audio {
   unlock() { // browsers only allow sound after a tap or key press
     if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume(); return; }
     const A = window.AudioContext || window.webkitAudioContext; if (!A) return; const c = this.ctx = new A({ latencyHint: 'interactive' });
-    this.master = c.createGain(); this.master.gain.value = this.vol; const k = c.createDynamicsCompressor(); k.threshold.value = -14; k.ratio.value = 5; k.attack.value = 0.003; k.release.value = 0.18; this.master.connect(k).connect(c.destination);
+    this.master = c.createGain(); this.base = this.master.gain.value = this.vol; const k = c.createDynamicsCompressor(); k.threshold.value = -14; k.ratio.value = 5; k.attack.value = 0.003; k.release.value = 0.18; this.master.connect(k).connect(c.destination);
     // room: filtered noise tail, faded in inside tunnels and caves
     const n = Math.round(c.sampleRate * 1.3), ir = c.createBuffer(2, n, c.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); let l = 0; for (let i = 0; i < n; i++) { const u = i / n; l += (Math.random() * 2 - 1 - l) * (0.55 - 0.4 * u); d[i] = l * Math.pow(1 - u, 3.2) * (i < 300 ? i / 300 : 1); } }
     this.verb = c.createConvolver(); this.verb.buffer = ir; this.wet = c.createGain(); this.wet.gain.value = 0; this.bus = c.createGain(); this.bus.connect(this.master); this.bus.connect(this.verb); this.verb.connect(this.wet).connect(this.master);
@@ -24,7 +24,8 @@ export class Audio {
   }
   cut(tag) { for (const v of this.live) if (v.tag === tag) { v.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.045); v.s.stop(this.ctx.currentTime + 0.22); } }
   wreck() { this.cut('blast'); this.cut('show'); this.loop('fire', 0, 1, 14000, 0.045); } // everything that belongs to an explosion: gone in a fifth of a second
-  volume(v) { this.vol = v; if (this.ctx) this.master.gain.setTargetAtTime(v * v * 1.3, this.ctx.currentTime, 0.03); }
+  volume(v) { this.vol = v; this.base = v * v * 1.3; if (this.ctx) this.master.gain.setTargetAtTime(this.base * (this.low ? 0.5 : 1), this.ctx.currentTime, 0.03); }
+  duck(on) { if (!!this.low === on) return; this.low = on; if (this.ctx) this.master.gain.setTargetAtTime(this.base * (on ? 0.5 : 1), this.ctx.currentTime, on ? 0.07 : 0.3); } // somebody talks
   room(v) { if (this.ctx) this.wet.gain.setTargetAtTime(v, this.ctx.currentTime, 0.15); }
   hush() { for (const n in this.loops) this.loop(n, 0, 1, 18000, n === 'fire' ? 0.045 : 0.08); }
   suspend(on) { if (this.ctx) on ? this.ctx.suspend() : this.ctx.resume(); }

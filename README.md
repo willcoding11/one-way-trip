@@ -60,6 +60,10 @@ The browsers connect to each other directly (WebRTC), so players in a room could
 find out each other's IP address. There is no relay server: some school, guest and
 mobile networks block direct connections, and the game says so when that happens.
 
+Voice (`src/voice.js`): the mic button or V. Every two browsers have a sound connection of
+their own, set up over the room; nothing is recorded or passes a server. Tap a name in the
+lobby, or use the list in the pause menu, to mute somebody for yourself.
+
 ## Building
 
     npm install

@@ -51,6 +51,8 @@ export const ARENAS = [
   { id: 'mine-cavern', name: 'The Old Mine', via: 'Freestyle: seven caves, carts, a long way down' }
 ];
 export const isArena = id => ARENAS.some(a => a.id === id), levelOf = id => LEVELS.find(l => l.id === id) || ARENAS.find(a => a.id === id);
+// routes that were laid anew: raise the number and the best times flown on the old route no longer count (the level stays delivered). Not listed: 1
+export const ROUTE = {};
 export const campOf = l => l.camp || 1;
 export const medalTimes = l => [l.par * 1.18, l.par * 1.55, l.par * 2.3]; // gold, silver, bronze
 export const medalFor = (l, t) => { const m = medalTimes(l); return t <= m[0] ? 3 : t <= m[1] ? 2 : t <= m[2] ? 1 : 0; };
