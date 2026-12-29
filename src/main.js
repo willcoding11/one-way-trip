@@ -106,7 +106,7 @@ async function play(id) {
   await useLevel(id, l.name); const s = A && level.meta.arena.starts.find(s => s.name === freeBest(id).start); sim = new Sim(level.world, s ? { ...level.meta, start: s } : level.meta); restart(true); launcher.aim(0); if (A) D.lastFree = id; else D.last = id; save.write();
 }
 function restart(fresh) {
-  if (race.on && fresh !== true) return race.reset(); if (!sim) return; if (sim.free && fresh !== true && sim.state !== 'ready') return freeAgain(); sim.reset(); sim.reset(); missile.stop(); fx.clear(); water.clear(); blast.reset(); splits = []; acc = deadT = doneT = 0; shake = 0; slow = 1; relaunch = true; input.clear(); cam.pitch = cam.side = 0; cam.far = 1; cam.snap = true; offT = 9; nearWas = 99; launcher.hull.scale.x = race.on ? 0.75 : 1; launcher.paint(race.on ? race.hull : '#4f6f86'); launcher.place(level.world, sim.meta.start, sim.meta.id); snap();
+  if (race.on && fresh !== true) return race.reset(); if (!sim) return; if (sim.free && fresh !== true && sim.state !== 'ready') return freeAgain(); sim.reset(); sim.reset(); missile.stop(); fx.clear(); water.clear(); blast.reset(); splits = []; acc = deadT = doneT = 0; shake = 0; slow = 1; relaunch = true; input.clear(); input.ahead(); cam.pitch = cam.side = 0; cam.far = 1; cam.snap = true; offT = 9; nearWas = 99; launcher.hull.scale.x = race.on ? 0.75 : 1; launcher.paint(race.on ? race.hull : '#4f6f86'); launcher.place(level.world, sim.meta.start, sim.meta.id); snap();
   shownStyle = 0; $('style').lastChild.textContent = '0'; pops.clear(); comboEnd = 0; $('combo').className = ''; arena.set(level, sim, sim.free ? freeBest(level.id).found : null); $('split').textContent = ''; $('split').className = 'px'; msg(''); show('fly');
 }
 let shownStyle = 0;
@@ -222,7 +222,7 @@ function event(e) {
     case 'skip': water.splash(sim.pos, sim.vel, sim.wetY, e.vn, sim.tide); snd.play('splash', clamp(e.vn / 32, 0.1, 0.45), rnd(1.25, 1.5)); shake = Math.max(shake, e.vn / 60); break;
     case 'crash': missile.stop(); boomAt.copy(sim.pos); fx.boom(sim.pos, false, sim.pos.y - 6); snd.play(e.reason === 'water' ? 'splash' : 'crash', 0.75, rnd(0.94, 1.05)); shake = 1; deadT = 0; msg(race.crashed() ? 'NO MISSILES LEFT' : WHY[e.reason] || WHY.wall, 9); break;
     case 'door': snd.play('clank' + (1 + Math.random() * 4 | 0), 0.5, 0.7); break;
-    case 'respawn': msg(''); snap(); cam.pitch = sim.steady().k ? cam.pitch : 0; break;
+    case 'respawn': input.ahead(); msg(''); snap(); cam.pitch = sim.steady().k ? cam.pitch : 0; break;
     case 'checkpoint': { splits[e.i] = sim.time; const b = D.best[lv.id]?.splits?.[e.i], s = $('split'); if (b) { const d = sim.time - b; s.textContent = `${d < 0 ? '-' : '+'}${dec(Math.abs(d))}`; s.className = 'px ' + (d < 0 ? 'ahead' : 'late'); splitT = 1.6; } break; }
     case 'style': pops.add(e); break;
     case 'win': win(); break;
@@ -259,10 +259,10 @@ function flyCam(dt) {
   const { z: wide, k: wk } = sim.steady(WIDE[lv.id] || []), W = k => wk ? wide[k] * wk : 0; gfx.lift = hold?.light * held || 0;
   if ((l.idle += dt) > 0.5) { const k = ease(3); l.x -= l.x * k; l.y -= l.y * k; }
   cam.far = sim.state === 'ready' ? 1 : Math.max(0, cam.far - dt / 0.65); const behind = cam.far * cam.far * (3 - 2 * cam.far);
-  const yaw = sim.view - cam.side - l.x + behind * 0.42, p = clamp(cam.pitch + W('pitch') + l.y - behind * 0.12, -1.3, 1.1), q = Math.cos(p); dir.set(-Math.sin(yaw) * q, Math.sin(p), -Math.cos(yaw) * q);
+  const [yaw, p] = input.orbit(sim.view - cam.side - l.x + behind * 0.42, clamp(cam.pitch + W('pitch') + l.y - behind * 0.12, -1.3, 1.1), dt), q = Math.cos(p); dir.set(-Math.sin(yaw) * q, Math.sin(p), -Math.cos(yaw) * q);
   const tall = innerHeight > innerWidth, up = (tall ? 3 : 2.5) + W('up'); t1.copy(rp); if (behind && sim.state === 'fly') t1.addScaledVector(v, (sim.shot - sim.time) * behind * 0.85); t1.y += up; // the shot runs ahead of the picture for a moment
    const roof = level.world.ray(rp, UP, up + 0.5); if (roof) t1.y = rp.y + Math.max(0.2, roof.distance - 0.5);
-  let d = (tall ? 11 : 9.5) + W('back') + Math.min(5, sp * 0.03) + behind * 3.6; const h = sim.doors.ray(t1, t2.copy(dir).negate(), d + 0.6); if (h) d = Math.max(1.4, h.distance - 0.6); if (cam.snap) { cam.d = d; cam.snap = false; } cam.d += (d - cam.d) * ease(d < cam.d ? 26 : 4);
+  let d = (tall ? 11 : 9.5) + W('back') + Math.min(5, sp * 0.03) + behind * 3.6; const h = sim.doors.ray(t1, t2.copy(dir).negate(), d + 0.6); if (h) d = Math.max(1.4, h.distance - 0.6); if (cam.snap) { cam.d = d; cam.snap = false; } cam.d += (d - cam.d) * (d < cam.d && input.turn.on ? 1 : ease(d < cam.d ? 26 : 4)); // turned by hand it meets walls quickly
   c.position.copy(t1).addScaledVector(dir, -cam.d); const w = level.world.closest(c.position, 0.45); if (w) c.position.add(t2.copy(c.position).sub(w.point).normalize().multiplyScalar(0.45 - w.distance));
   under(dt, c.position); c.up.copy(UP); c.lookAt(t1.copy(c.position).add(dir)); c.fov = gfx.baseFov + clamp((sp - 25) / 70, 0, 1) * 11; lens(tall ? 0.12 : 0.04); doShake(dt);
 }

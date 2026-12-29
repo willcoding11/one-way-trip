@@ -221,8 +221,8 @@ export class Race {
   // ---- watching
   // out of missiles. When that ended the round the wreck stays in view
   retire() { if (!this.closing) { this.c.msg(''); this.watch(); } }
-  watch() { const s = this.c.sim; if (!this.on || !s) return; s.state = 'watch'; s.vel.set(0, 0, 0); this.watching = true; this.c.missile.stop(); this.c.input.clear(); this.c.input.active = false; document.body.classList.add('watch'); }
-  next(d) { const l = this.order().filter(m => this.alive(m)).map(m => m.slot); this.yaw = null; if (l.length) this.follow1 = l[(l.indexOf(this.follow1) + d + l.length) % l.length]; }
+  watch() { const s = this.c.sim; if (!this.on || !s) return; s.state = 'watch'; s.vel.set(0, 0, 0); this.watching = true; this.c.missile.stop(); this.c.input.clear(); this.c.input.ahead(); this.c.input.active = false; document.body.classList.add('watch'); }
+  next(d) { const l = this.order().filter(m => this.alive(m)).map(m => m.slot); this.yaw = null; this.c.input.ahead(); if (l.length) this.follow1 = l[(l.indexOf(this.follow1) + d + l.length) % l.length]; }
   key(c) { if (!this.watching || !this.on) return false; if (['ArrowRight', 'ArrowDown', 'Space', 'KeyD'].includes(c)) this.next(1); else if (['ArrowLeft', 'ArrowUp', 'KeyA'].includes(c)) this.next(-1); else return false; return true; }
   // camera behind another missile, or around the tank when nobody is left
   follow(dt) {
@@ -230,9 +230,9 @@ export class Race {
     if (g && this.on) { s.doors.from(g.prog); // the doors as that player sees them
       // turns with the flight, but slowly enough to follow when it reverses
       const v = g.v, sp = v.length(), hs = Math.hypot(v.x, v.z); this.yaw ??= hs > 3 ? Math.atan2(-v.x, -v.z) : Math.hypot(g.dir.x, g.dir.z) > 0.1 ? Math.atan2(-g.dir.x, -g.dir.z) : this.c.level.meta.start.yaw; if (hs > 4 && !g.landed) { const e = Math.atan2(-v.x, -v.z) - this.yaw; this.yaw += clamp(Math.atan2(Math.sin(e), Math.cos(e)) * 2.6 * Math.min(1, hs / 20), -2.4, 2.4) * dt; }
-      const el = clamp(Math.atan2(g.landed ? 0 : v.y, Math.max(hs, 9)) * Math.min(1, sp / 18) * 0.6, -0.95, 0.65), q = Math.cos(this.tilt += (el - this.tilt) * (1 - Math.exp(-dt * 3.2))); this.look.set(-Math.sin(this.yaw) * q, Math.sin(this.tilt), -Math.cos(this.yaw) * q); let far = 0; // straight behind if there is room, otherwise higher or to the side
-      for (const [up, side] of [[0.32, 0], [0.9, 0], [0.7, 1.2], [0.7, -1.2], [2.5, 0]]) { t2.set(-this.look.x - this.look.z * side, -this.look.y + up, -this.look.z + this.look.x * side).normalize(); const h = W.ray(g.pos, t2, 12), d = h ? h.distance - 0.6 : 11; if (d > far) { far = d; t3.copy(g.pos).addScaledVector(t2, d); } if (far > 5) break; }
-      if (far < 3) t3.copy(g.pos).addScaledVector(UP, 7); c.position.lerp(t3, c.position.distanceTo(t3) > 60 ? 1 : 1 - Math.exp(-dt * 16)); t4.copy(g.pos).addScaledVector(this.look, 6); }
+      const el = clamp(Math.atan2(g.landed ? 0 : v.y, Math.max(hs, 9)) * Math.min(1, sp / 18) * 0.6, -0.95, 0.65), I = this.c.input, [yaw, tilt] = I.orbit(this.yaw, this.tilt += (el - this.tilt) * (1 - Math.exp(-dt * 3.2)), dt), own = I.turn.on, q = Math.cos(tilt); this.look.set(-Math.sin(yaw) * q, Math.sin(tilt), -Math.cos(yaw) * q); let far = 0; // straight behind if there is room, otherwise higher or to the side
+      for (const [up, side] of own ? [[0.32, 0]] : [[0.32, 0], [0.9, 0], [0.7, 1.2], [0.7, -1.2], [2.5, 0]]) { t2.set(-this.look.x - this.look.z * side, -this.look.y + up, -this.look.z + this.look.x * side).normalize(); const h = W.ray(g.pos, t2, 12), d = h ? h.distance - 0.6 : 11; if (d > far) { far = d; t3.copy(g.pos).addScaledVector(t2, d); } if (far > 5) break; }
+      if (far < 3 && !own) t3.copy(g.pos).addScaledVector(UP, 7); c.position.lerp(t3, c.position.distanceTo(t3) > 60 ? 1 : 1 - Math.exp(-dt * 16)); t4.copy(g.pos).addScaledVector(this.look, 6); }
     else { const a = performance.now() / 1000 * 0.12, R = 22; this.yaw = null; t3.copy(s.target).add(t1.set(Math.sin(a) * R, 8, Math.cos(a) * R)); t4.copy(s.target).setY(s.target.y + 2.5); t2.copy(t3).sub(t4).normalize(); const h = W.ray(t4, t2, R); if (h) t3.copy(h.point).addScaledVector(t2, -1); c.position.lerp(t3, c.position.distanceTo(t3) > 60 ? 1 : 1 - Math.exp(-dt * 3)); }
     if (c.view) c.clearViewOffset(); c.up.copy(UP); c.lookAt(t4); c.fov = this.c.gfx.baseFov; c.updateProjectionMatrix(); this.c.rp.copy(c.position);
   }
