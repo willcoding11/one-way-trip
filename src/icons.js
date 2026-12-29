@@ -21,6 +21,10 @@ const SKINS = {
   warhead: ['......rr......', '.....dddd.....', '....dddddd....', '...ykykykyk...', '...dddddddd...', '..dddyyyyddd..', '..ddykyykydd..', '..ddyykkyydd..', '..ddyykkyydd..', '..dddykkyddd..', '...dddddddd...', '...dsdssdsd...', '....dddddd....', '..yyyyyyyyyy..', '..DDDDDDDDDD..', '..DDDDDDDDDD..'],
 };
 export const skinPix = id => SKINS[id] && draw(SKINS[id], 16);
+// voice: the own microphone, on and off, and the speaker of another player, talking, quiet and muted
+const MIC = ['.....kk.....', '....kkkk....', '....kkkk....', '....kkkk....', '..k.kkkk.k..', '..k.kkkk.k..', '..k..kk..k..', '...k....k...', '....kkkk....', '.....kk.....', '.....kk.....', '...kkkkkk...'], SPK = ['............', '....kk...a..', '...kkk....a.', 'kkkkkk.a..a.', 'kkkkkk..a..a', 'kkkkkk..a..a', 'kkkkkk..a..a', 'kkkkkk.a..a.', '...kkk....a.', '....kk...a..', '............', '............'];
+const cross = p => p.map((r, y) => [...r].map((q, x) => x === y ? 'r' : x === y + 1 || x === y - 1 ? '.' : q).join('')), url = (p, k) => { const c = draw(p, 12, k), o = document.createElement('canvas'); o.width = o.height = 12; o.getContext('2d').drawImage(c, 0, 0); return `url(${o.toDataURL()})`; };
+export const voiceIcons = () => ({ mic: url(MIC, { k: '#000' }), nomic: url(cross(MIC), { k: '#f4f1e8', r: '#ff5a3c' }), talk: url(SPK, { k: '#7dff5a', a: '#7dff5a' }), quiet: url(SPK, { k: '#c9c4b6' }), mute: url(cross(SPK), { k: '#8a857a', r: '#ff5a3c' }) });
 // a burst in the three colours of an explosion
 export function blastIcon(s) { const m = { a: s.icon[0], b: s.icon[1], c: s.icon[2] }; return draw(['.....aa..a....', '..a.aaaa.aa...', '..aaabbbaaaa..', '.aabbbbbbbbaa.', '.aabbbccbbbba.', 'aabbccccccbbaa', '.abbccccccbbaa', '.aabbccccbbba.', '..abbbccbbbaa.', '..aabbbbbbaa..', '...aaabbaaa.a.', '..a..aaaa.....'], 12, m); }
 function draw(p, h, k = C) { const c = document.createElement('canvas'); c.width = 14; c.height = h; const g = c.getContext('2d'); p.forEach((r, y) => [...r].forEach((q, x) => { if (k[q]) { g.fillStyle = k[q]; g.fillRect(x, y, 1, 1); } })); return c; }

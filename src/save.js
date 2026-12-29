@@ -1,7 +1,7 @@
 // Progress lives in this browser only. v 2: new flight and new routes, so older best times are dropped, but as many routes stay open.
 import { NOW, EMOTES, SKINS } from './missile.js';
 const KEY = 'one-way-trip.v1';
-const fresh = () => ({ scrap: 0, best: {}, skins: ['standard'], emotes: ['smoke', 'selfie'], skin: 'standard', emote: 'smoke', emotes4: null, explosion: 'default', explosions: ['default'], name: '', free: { day: '', coins: 0, maps: {} }, v: 2, open: 0, set: { vol: 80, plane: true, shake: true, guide: true, sharp: false }, runs: 0 });
+const fresh = () => ({ scrap: 0, best: {}, skins: ['standard'], emotes: ['smoke', 'selfie'], skin: 'standard', emote: 'smoke', emotes4: null, explosion: 'default', explosions: ['default'], name: '', free: { day: '', coins: 0, maps: {} }, v: 2, open: 0, set: { vol: 80, voice: 100, mic: false, plane: true, shake: true, guide: true, sharp: false }, runs: 0 });
 export const save = (() => {
   let d = fresh(); try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && typeof s === 'object') { d = { ...d, ...s, set: { ...d.set, ...s.set } }; if (s.v !== 2) { d.open = Object.keys(s.best || {}).length; d.best = {}; d.v = 2; } } } catch { /* private mode or damaged data: start fresh */ }
   if (!Array.isArray(d.skins)) d.skins = ['standard']; if (!Array.isArray(d.emotes)) d.emotes = []; if (!Number.isFinite(d.scrap)) d.scrap = 0; if (typeof d.best !== 'object' || !d.best) d.best = {}; if (!Array.isArray(d.explosions)) d.explosions = ['default'];

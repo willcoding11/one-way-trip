@@ -7,6 +7,8 @@ import { Missile, EMOTES, groundSpot } from './missile.js';
 import { lane } from './lanes.js';
 import { foresee } from './foresee.js';
 import { Platform } from './platform.js';
+import { Voice } from './voice.js';
+import { voiceIcons } from './icons.js';
 import { Launcher } from './launcher.js';
 import { T as FLIGHT } from './sim.js';
 
@@ -83,8 +85,8 @@ export class Race {
       const s = c.sim, F = s.free; let q = null, d = 14; for (const x of F.targets) { const e = F.place(x, s.time).distanceTo(g.p); if (e < d) { d = e; q = x; } } if (!q) return;
       if (s.state !== 'done') { c.free.arena.put(c.free.tank, q.i, s.time); c.blast.hit(g.p, t1.copy(g.ahead).multiplyScalar(45), false, g.boom); } else c.far('crash', g.p, 0.75, () => c.fx.boom(g.p, false, g.p.y - 2)); q.back = Math.max(q.back, s.time + 4);
     };
-    this.net = new Net({ room: R => this.room(R), snap: (s, v) => this.ghost(s)?.read(v, this.T, performance.now() / 1000), hit: m => this.hit(m), emote: m => { const p = this.net.R?.members.find(x => x.slot === m.from), e = EMOTES[m.i]; if (p && e && p.pid !== this.net.pid) this.lobby.emote(p.pid, e.id); }, note: s => this.note(s), wait: s => { this.waiting = s; this.note(s, s ? 1e9 : 0.01); }, down: s => { this.stop(); this.err = s; c.menu('room'); this.fill(); } });
-    this.lobby = new Platform({ gfx: c.gfx, snd: c.snd, GAIN: c.GAIN, colors: COLORS, box: $('oScene') }); this.wire(); setInterval(() => { this.board(); this.left(); }, 200);
+    this.net = new Net({ room: R => this.room(R), snap: (s, v) => this.ghost(s)?.read(v, this.T, performance.now() / 1000), hit: m => this.hit(m), emote: m => { const p = this.net.R?.members.find(x => x.slot === m.from), e = EMOTES[m.i]; if (p && e && p.pid !== this.net.pid) this.lobby.emote(p.pid, e.id); }, voice: m => this.voice.on(m), note: s => this.note(s), wait: s => { this.waiting = s; this.note(s, s ? 1e9 : 0.01); }, down: s => { this.stop(); this.err = s; c.menu('room'); this.fill(); } });
+    this.lobby = new Platform({ gfx: c.gfx, snd: c.snd, GAIN: c.GAIN, colors: COLORS, box: $('oScene') }); this.voice = new Voice({ net: this.net, snd: c.snd, set: c.D.set, save: c.save, note: (s, t) => this.note(s, t) }); this.wire(); setInterval(() => this.marks(), 100); setInterval(() => { this.board(); this.left(); }, 200);
   }
   get T() { return this.net.R?.t0 && this.net.R.phase !== 'load' ? this.net.now() - this.net.R.t0 : -99; }
   ghost(slot) { return this.on ? this.ghosts.get(slot) : null; }
@@ -246,11 +248,30 @@ export class Race {
   }
   tags() { const c = this.c.gfx.cam; c.updateMatrixWorld(); for (const g of this.ghosts.values()) g.name(c, innerWidth, innerHeight, this.watching && g.slot === this.follow1, this.T < 1.5 ? g.slot % 3 : 0); } // side by side at the start: the names on different lines
   board() {
-    if (!this.on || !this.loaded || !this.net.R) return; const R = this.net.R, o = this.order(), i = o.findIndex(m => m.pid === this.net.pid), box = $('rank'), A = this.arena, small = innerWidth < 700 || innerHeight < 500, rows = small && o.length > 4 ? o.slice(clamp(i - 1, 0, o.length - 4), clamp(i - 1, 0, o.length - 4) + 4) : o; if (R.phase === 'load') { box.textContent = ''; return; }
+    if (!this.on || !this.loaded || !this.net.R) return; const R = this.net.R, o = this.order(), i = o.findIndex(m => m.pid === this.net.pid), box = $('rank'), A = this.arena, small = innerWidth < 700 || innerHeight < 500, rows = small && o.length > 4 ? o.slice(clamp(i - 1, 0, o.length - 4), clamp(i - 1, 0, o.length - 4) + 4) : o, sound = m => { const s = this.mark(m); return s && s !== 'quiet' ? [el('u', s)] : []; }; if (R.phase === 'load') { box.textContent = ''; return; }
     box.textContent = ''; if (i >= 0 && !A) { const p = el('div', 'place', String(i + 1)); p.append(el('small', '', `/${o.length}`)); if (livesOf(R) && !this.watching) p.append(this.stock(R.lives - this.lost)); box.append(p); }
-    for (const m of rows) { const f = R.fins.find(x => x.pid === m.pid), g = this.ghosts.get(m.slot), r = el('div', m.out ? 'off' : m.pid === this.net.pid ? 'me' : m.away || g && this.T > 1 && !g.shown && g.state < 2 ? 'off' : ''), c = el('i'); c.style.background = COLORS[m.slot]; r.append(el('b', '', String(o.indexOf(m) + 1)), c, el('span', '', m.name)); if (f) r.append(el('em', '', this.c.fmt(f.t))); else if (m.out) r.append(el('em', '', 'out')); if (A && m[R.timed ? 'total' : 'combo']) r.append(el('em', '', this.c.num(m[R.timed ? 'total' : 'combo']))); box.append(r); }
+    for (const m of rows) { const f = R.fins.find(x => x.pid === m.pid), g = this.ghosts.get(m.slot), r = el('div', m.out ? 'off' : m.pid === this.net.pid ? 'me' : m.away || g && this.T > 1 && !g.shown && g.state < 2 ? 'off' : ''), c = el('i'); c.style.background = COLORS[m.slot]; r.append(el('b', '', String(o.indexOf(m) + 1)), c, el('span', '', m.name), ...sound(m)); if (f) r.append(el('em', '', this.c.fmt(f.t))); else if (m.out) r.append(el('em', '', 'out')); if (A && m[R.timed ? 'total' : 'combo']) r.append(el('em', '', this.c.num(m[R.timed ? 'total' : 'combo']))); box.append(r); }
+    for (const m of R.members.filter(m => !rows.includes(m) && this.voice.talks(m.pid)).slice(0, 3)) { const r = el('div'), c = el('i'); c.style.background = COLORS[m.slot]; r.append(el('b'), c, el('span', '', m.name), ...sound(m)); box.append(r); } // talks, but has no row: watching, or cut off on a small screen
     const end = (R.over || R.t0 + LIMIT) - this.net.now(); if (R.phase === 'race' && end < 41 && !A) box.append(el('div', 'left', `Ends in ${Math.max(0, Math.ceil(end))}`));
     if (this.watching) $('specName').textContent = this.ghosts.has(this.follow1) ? `Watching ${R.members.find(m => m.slot === this.follow1)?.name || ''}` : 'Waiting for the results';
+  }
+  // ---- voice: buttons and marks. talk, quiet (mic on), mute, or nothing while the mic is off
+  mark(m) { const v = this.voice; return v.mutes.has(m.pid) ? 'mute' : v.talks(m.pid) ? 'talk' : m.mic && m.pid !== this.net.pid ? 'quiet' : ''; }
+  marks() {
+    const R = this.net.R, v = this.voice, put = (e, k, x) => { if (e[k] !== x) e[k] = x; }; document.body.classList.toggle('inroom', !!R); document.body.classList.toggle('live', v.live); if (!R) return;
+    for (const b of [$('oMic'), $('cMic')]) { put(b, 'className', `mic${v.live ? ' on' : ''}${v.busy ? ' busy' : ''}${v.self ? ' talk' : ''}`); const s = v.live ? 'Your mic is on. Turn it off' : 'Your mic is off. Turn it on'; if (b.title !== s) { b.title = s; b.setAttribute('aria-label', s); } } put($('onAir'), 'className', v.self ? 'talk' : '');
+    for (const m of R.members) {
+      const g = this.ghosts.get(m.slot), p = this.lobby.list.find(x => x.pid === m.pid), s = this.mark(m); if (g?.pid === m.pid) put(g.tag, 'className', `tag px ${s === 'quiet' ? '' : s}`);
+      if (p) { put(p.tag.dataset, 'v', s); if (m.pid !== this.net.pid) p.tag.onclick ||= e => { e.stopPropagation(); this.hush(m.pid); }; }
+    }
+    if (this.c.screen === 'pause') this.voices();
+  }
+  hush(pid) { const m = this.net.R?.members.find(x => x.pid === pid); if (!m) return; this.c.snd.play('click', 0.28); this.voice.mute(pid); this.note(this.voice.mutes.has(pid) ? `${m.name} is muted for you` : `You hear ${m.name} again`); }
+  // the list in the pause menu
+  voices() {
+    const R = this.net.R, v = this.voice, box = $('pVoice'), rows = [{ name: 'Your mic', s: v.live ? 'On' : 'Off', c: v.live ? 'live' : '', f: () => v.toggle() }, ...R.members.filter(m => m.pid !== this.net.pid).map(m => ({ name: m.name, slot: m.slot, c: this.mark(m), s: v.mutes.has(m.pid) ? 'Muted' : v.blocked(m.pid) ? 'No voice link' : m.mic ? 'Mute' : 'Mic off', f: () => this.hush(m.pid) }))];
+    while (box.children.length > rows.length) box.lastChild.remove(); while (box.children.length < rows.length) { const b = el('button'); b.append(el('span'), el('u'), el('b')); box.append(b); }
+    rows.forEach((r, i) => { const b = box.children[i], [n, , s] = b.children; b.onclick = r.f; b.className = r.c; n.style.color = r.slot === undefined ? '' : COLORS[r.slot]; if (n.textContent !== r.name) n.textContent = r.name; if (s.textContent !== r.s) s.textContent = r.s; });
   }
   // one small missile for each that is left, the one in flight included
   stock(n) { const e = this.lives ||= el('p', 'lives'), id = this.c.D.skin; if (e.dataset.of !== id + n) { e.dataset.of = id + n; e.textContent = ''; for (let i = 0; i < n; i++) e.append(this.c.icon(id)); } return e; }
@@ -258,7 +279,8 @@ export class Race {
 
   // ---- room screen
   wire() {
-    const go = f => () => { this.c.snd.play('click', 0.28); f(); }; $('oName').value = this.c.D.name || ''; for (const e of [$('oIn'), $('oName')]) e.onkeydown = x => { if (x.key === 'Enter') { x.preventDefault(); if (cleanCode($('oIn').value).length === 6) this.join(); else e === $('oName') ? this.create() : this.join(); } else if (x.key === 'Escape') this.c.go('home'); };
+    const go = f => () => { this.c.snd.play('click', 0.28); f(); }; for (const [k, u] of Object.entries(voiceIcons())) document.documentElement.style.setProperty('--' + k, u);
+    for (const i of ['oMic', 'cMic', 'onAir']) $(i).onclick = () => { this.c.snd.play('click', 0.28); this.voice.toggle(); $(i).blur(); }; $('oName').value = this.c.D.name || ''; for (const e of [$('oIn'), $('oName')]) e.onkeydown = x => { if (x.key === 'Enter') { x.preventDefault(); if (cleanCode($('oIn').value).length === 6) this.join(); else e === $('oName') ? this.create() : this.join(); } else if (x.key === 'Escape') this.c.go('home'); };
     $('oName').oninput = e => { const v = $('oName').value, c = letters(v); if (!e.isComposing && c !== v) $('oName').value = c; };
     $('oIn').oninput = () => { const v = $('oIn').value; $('oIn').value = cleanCode(/room=/i.test(v) ? v.split(/room=/i)[1] : v); }; $('oNew').onclick = go(() => this.create()); $('oJoin').onclick = go(() => this.join()); $('oShare').onclick = go(() => this.share());
     const edit = f => go(() => this.net.edit(f)), turn = d => edit(R => { const l = [RANDOM, ...LEVELS.map(x => x.id), ...ARENAS.map(x => x.id)]; R.queue[R.look] = l[(l.indexOf(R.queue[R.look]) + d + l.length) % l.length]; }); $('oPrev').onclick = turn(-1); $('oFwd').onclick = turn(1);
