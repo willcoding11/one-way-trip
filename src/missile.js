@@ -153,6 +153,13 @@ export class Missile {
 const _M = new THREE.Matrix4();
 function tex(c) { const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; return t; }
 
+// the tube a racer is shot out of, standing on the ground. h: how high it is
+export function makeCannon(h, color) {
+  const g = new THREE.Group(), dark = mat('#2b2d2f', { side: THREE.DoubleSide }), steel = mat('#565957'), paint = mat(color, { emissive: color, emissiveIntensity: 0.25 }), ring = (r, t, y, m) => mesh(new THREE.TorusGeometry(r, t, 6, 14).rotateX(Math.PI / 2), m, 0, y, 0), b = g.barrel = new THREE.Group();
+  b.add(mesh(new THREE.CylinderGeometry(0.86, 0.94, h, 14, 1, true), dark, 0, h / 2, 0), ring(0.88, 0.12, h, steel), mesh(new THREE.CylinderGeometry(0.93, 0.95, 0.34, 14, 1, true), paint, 0, h - 0.5, 0), ring(0.96, 0.1, h * 0.38, steel));
+  g.add(b, mesh(cyl(1.08, 1.16, 0.22, 12), steel, 0, 0.05, 0)); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4, f = mesh(box(0.14, 0.75, 0.3), steel, Math.sin(a) * 1.0, 0.42, Math.cos(a) * 1.0); f.rotation.y = a; g.add(f); } return g;
+}
+
 export function makeTank() {
   const g = new THREE.Group(), o = mat('#59613c'), d = mat('#3f452c'), k = mat('#1d1c1a');
   g.add(mesh(box(3.4, 0.9, 5.6), o, 0, -0.35, 0), mesh(box(3.0, 0.5, 4.2), o, 0, 0.25, -0.3), mesh(box(2.1, 0.85, 2.4), d, 0, 0.85, 0.3)); for (const s of [-1, 1]) { g.add(mesh(box(0.8, 1.05, 6), k, s * 1.75, -0.75, 0), mesh(box(0.95, 0.12, 6.1), o, s * 1.75, -0.15, 0)); for (let i = 0; i < 5; i++) g.add(mesh(cyl(0.38, 0.38, 0.86, 8).rotateZ(Math.PI / 2), d, s * 1.77, -0.85, (i - 2) * 1.15)); }
