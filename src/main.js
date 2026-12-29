@@ -61,7 +61,7 @@ const input = new Input($('view'), {
   up() { ringUp(); }, pick(i) { ringPick(i); }, tap() { snd.unlock(); skip(); }, device() { document.body.classList.toggle('touch', input.touch); hints(); }
 });
 let pausedAt = 0, loads = 0; // rooms with friends; stays out of the way until one is opened
-const race = new Race({ launcher, blast, gfx, fx, snd, missile, input, save, D, GAIN, fmt, num, msg, show, menu, go, rp, openShop: b => openShop(b), pan: p => pan(p), full, prefetch(id) { fetchLevel(id).catch(() => {}); }, resume() { setPause(false); }, pause() { setPause(true); }, shake(k) { shake = Math.max(shake, k); }, icon: id => skinIcon(skinById(id)), fetchLevel: id => fetchLevel(id),
+const race = new Race({ launcher, blast, gfx, fx, snd, missile, input, save, D, GAIN, fmt, num, msg, show, menu, go, rp, openShop: b => openShop(b), pan: p => pan(p), full, prefetch(id) { if (id) fetchLevel(id).catch(() => {}); }, resume() { setPause(false); }, pause() { setPause(true); }, shake(k) { shake = Math.max(shake, k); }, icon: id => skinIcon(skinById(id)), fetchLevel: id => fetchLevel(id),
   async load(id, meta) { await useLevel(id, LEVELS.find(l => l.id === id).name); sim = new Sim(level.world, meta(level)); restart(true); },
   get sim() { return sim; }, get level() { return level; }, get screen() { return screen; }, get acc() { return acc; } });
 document.body.classList.toggle('touch', input.touch);
