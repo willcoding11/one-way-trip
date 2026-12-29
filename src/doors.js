@@ -15,8 +15,8 @@ export class Doors {
   // the part of the route it can be on
   get lo() { return this.n ? this.first[this.n - 1] : 0; }
   get hi() { return this.ahead[this.n + 1] ?? this.len; }
-  // walls and a lid all round: here nobody is off the map
-  get indoors() { return this.n > 0 && this.n < this.list.length - 1; }
+  // a level with doors is a closed house: nobody is off the map
+  get indoors() { return this.list.length > 0; }
   // the first thing in the way, a wall or a shut door. From inside a door there is none
   ray(p, d, max) {
     let h = this.world.ray(p, d, max), best = h ? h.distance : max;
