@@ -96,10 +96,23 @@ def('windrow', {
     }
     // a lighthouse, a wall of field stones, sheds
     L.cyl([-62, -2, -205], [-62, 36, -205], 6, 4, 6, 12); L.cyl([-62, 12, -205], [-62, 20, -205], 5.6, 5.1, 7, 12); L.cyl([-62, 36, -205], [-62, 41, -205], 3, 3, 11, 10); L.cyl([-62, 41, -205], [-62, 45, -205], 5, 0.4, 7, 12);
+    const FIELDS = [[34, -86, 28, 11], [-32, -330, 24, 11], [34, -470, 28, 12], [-33, -600, 24, 10], [32, -215, 24, 10]];
     const R = rng(4); for (let i = 0; i < 26; i++) {
-      const q = L.route[Math.round((i + 0.5) / 26 * (L.route.length - 1))], s = R() < 0.5 ? -1 : 1, x = q[0] + s * (24 + R() * 22), z = q[2] + 10; if (rows.some(r => Math.abs(r[1] - z) < 16)) continue; const g = L.heightAt(x, z);
-      if (R() < 0.45) { L.box([x, g + 2.6, z], [9, 6, 7], 0.3, 8); L.box([x, g + 6.2, z], [10.4, 1.6, 8.4], 0.3, 7); } else L.box([x, g + 0.6, z], [18, 2.4, 1.6], R() * 3, 6);
+      const q = L.route[Math.round((i + 0.5) / 26 * (L.route.length - 1))], s = R() < 0.5 ? -1 : 1, x = q[0] + s * (24 + R() * 22), z = q[2] + 10; if (rows.some(r => Math.abs(r[1] - z) < 16) || FIELDS.some(f => f[0] * s > 0 && z < f[1] + 12 && z > f[1] - f[3] * 3.8 - 12)) continue; const g = L.heightAt(x, z);
+      if (R() < 0.45) { L.box([x, g + 2.6, z], [9, 6, 7], 0.3, 8); L.box([x, g + 6.2, z], [10.4, 1.6, 8.4], 0.3, 7); } else L.box([x, g + 0.6, z], [1.6, 2.4, 14], R() * 0.4 - 0.2, 6);
     }
+    // the farm below: fences along the way, round bales, strips of corn across it, a house and a barn. All of it low
+    const free = (z, m = 9) => rows.every(r => Math.abs(r[1] - z) > m), at = (z, o) => { const c = L.route.reduce((a, q) => Math.abs(q[2] - z) < Math.abs(a[2] - z) ? q : a); return [c[0] + o, z]; };
+    for (const [o, z0, z1] of [[-17, -40, -128], [16, -60, -268], [-18, -162, -384], [-17, -416, -530], [17, -420, -650], [-19, -562, -650]]) { let q = null; for (let z = z0; z >= z1; z -= 7) { const [x] = at(z, o), g = L.heightAt(x, z), n = [x, g, z]; L.box([x, g + 1, z], [0.6, 3.6, 0.6], 0, 8); if (q) for (const h of [1.1, 2.3]) L.beam([q[0], q[1] + h, q[2]], [n[0], n[1] + h, n[2]], 0.3, 0.45, 6); q = n; } }
+    for (const [o, z] of [[-9, -58], [8, -74], [-11, -112], [9, -196], [-8, -214], [12, -232], [-10, -322], [7, -344], [-12, -362], [9, -446], [-7, -462], [11, -498], [-10, -586], [8, -604], [-9, -632], [28, -120], [30, -330], [27, -500], [-27, -470], [-26, -240], [26, -622]]) { const [x] = at(z, o), g = L.heightAt(x, z), a = o * 0.7, c = Math.cos(a) * 1.5, s = Math.sin(a) * 1.5; L.cyl([x - c, g + 1.5, z - s], [x + c, g + 1.5, z + s], 1.8, 1.8, 15, 10); }
+    const ground = (x, z) => { let y = L.heightAt(x, z), h = 0.5; const c = L.col(x, z); for (let i = 0; i < 5; i++, h /= 2) if (L.field([x, y + h, z], c) < 0) y += h; return y; };
+    for (const [o, z, w, n] of FIELDS) for (let i = 0; i < n; i++) { // rows of corn that follow the ground
+      const Z = z - i * 3.8, [x] = at(Z, o); if (!free(Z, 5)) continue; let q = null;
+      for (let k = 0; k <= 8; k++) { const X = x + (k / 8 - 0.5) * w, h = 1.5 + noise3(X * 0.5, i, Z) * 0.6, p = [[1.3, -0.4], [0.6, h], [-0.6, h], [-1.3, -0.4]].map(([d, u]) => [X, ground(X, Z + d) + u, Z + d]); if (q) for (let j = 0; j < 3; j++) L.face([q[j], p[j], p[j + 1], q[j + 1]], 15); q = p; }
+    }
+    const house = (o, z, w, d, h, wall, roof, yaw, home) => { const [x] = at(z, o), g = L.heightAt(x, z) - 1, c = Math.cos(yaw), s = Math.sin(yaw), P = (u, y, v) => [x + u * c + v * s, g + y, z - u * s + v * c]; L.box(P(0, h / 2, 0), [w, h, d], yaw, wall); L.hexa([P(-w / 2 - 1, h, -d / 2 - 1), P(w / 2 + 1, h, -d / 2 - 1), P(w / 2 + 1, h, d / 2 + 1), P(-w / 2 - 1, h, d / 2 + 1), P(-w / 2 - 0.4, h + 5, -0.2), P(w / 2 + 0.4, h + 5, -0.2), P(w / 2 + 0.4, h + 5, 0.2), P(-w / 2 - 0.4, h + 5, 0.2)], roof);
+      if (home) { L.box(P(w * 0.3, h + 4, 1), [1.8, 5, 1.8], yaw, 1); for (const k of [-1, 1]) { L.box(P(0, 2.4, k * d / 2), [2, 4.4, 0.5], yaw, 8); for (const u of [-0.32, 0.32]) L.box(P(u * w, 4, k * d / 2), [2.4, 2.2, 0.5], yaw, 3); } } else for (const k of [-1, 1]) { L.box(P(0, 3, k * d / 2), [5, 6, 0.5], yaw, 6); L.beam(P(-2.4, 0.4, k * (d / 2 + 0.3)), P(2.4, 5.6, k * (d / 2 + 0.3)), 0.5, 0.5, 8); } };
+    house(33, -178, 15, 10, 7, 6, 9, 0.5, true); house(38, -306, 20, 13, 8, 9, 3, -0.25); house(-34, -508, 14, 10, 7, 6, 9, 0.2, true); house(33, -585, 20, 13, 8, 9, 3, 0.15);
   };
 });
 
@@ -134,7 +147,8 @@ def('rollers', {
   path: [[0, 11, 30, 4], [0, 19, -30, 9], [0, 19, -58, 9], ...DUNES.flatMap(([z, h], i) => [[WAVE(z), h + 9, z, 8], ...(SILLS[i] ? [[WAVE(SILLS[i]), 10, SILLS[i], 7]] : [])]), [0, 40, -660, 9], [0, 24, -704, 9], [0, 13, -752, 9], [0, 7.5, -812, 4]],
   valley: [[0, 7, 120, 44], [0, 7, -40, 44], [0, 7, -62, 44], ...DUNES.flatMap(([z, h], i) => [[0, h, z, 46], ...(SILLS[i] ? [[0, 0, SILLS[i], 46]] : [])]), [0, 2, -680, 46], [0, 1, -735, 52], [0, 2, -930, 40]], checkpoints: [0]
 }, L => {
-  L.terrain = valley({ wall: 58, run: 26, rough: 2.6, hills: 14, seed: 83, bump: 0.8, terrace: 2 }); const T = L.terrain; L.terrain = (p, c) => T(p, c) - 3.4 * smooth(27, 16, Math.abs(p[0])) * smooth(-694, -712, p[2]); L.water(1.9, [-90, -775, 90, -704]);
+  L.terrain = valley({ wall: 58, run: 26, rough: 2.6, hills: 14, seed: 83, bump: 0.8, terrace: 2 }); const T = L.terrain; const POOLS = [[-37, -737, 17, 27], [38, -748, 16, 23]], shore = (x, z) => Math.min(...POOLS.map(([a, b, u, v]) => (Math.hypot((x - a) / u, (z - b) / v) - 1) * 19)) + noise3(x * 0.07, 3, z * 0.07) * 5;
+  L.terrain = (p, c) => T(p, c) - 3.6 * smooth(-7, 4, shore(p[0], p[2])) * smooth(-680, -704, p[2]); for (const [a, b, u, v] of POOLS) L.water(1.9, [a - u - 14, b - v - 12, a + u + 14, b + v + 12], 3.4);
   L.checkpoints = [0, ...[-170, -370].map(z => near(L, [null, null, z]))];
   L.after = () => {
     SILLS.forEach((z, i) => { // old water gates, hung between two towers each
@@ -143,6 +157,7 @@ def('rollers', {
     });
     for (const [z] of DUNES) for (const s of [-1, 1]) { const x = s * 38, g = L.heightAt(x, z); L.box([x, g + 4, z], [4, 12, 4], 0, 6); L.box([x, g + 10.5, z], [5.4, 1.4, 5.4], 0, 7); }
     for (const [x, z] of [[-34, -726], [30, -736], [-38, -774], [36, -790], [30, -838], [-28, -846]]) palm(L, x, z);
+    const R = rng(21); for (let i = 0, n = 0; i < 900 && n < 34; i++) { const x = (R() < 0.5 ? -1 : 1) * (16 + R() * 42), z = -700 - R() * 82, d = shore(x, z); if (d < -1 || d > 3.5) continue; n++; const g = L.heightAt(x, z); if (n % 3) for (let k = 0; k < 4; k++) L.beam([x + k - 1.5, g - 0.5, z + (k % 2)], [x + (k - 1.5) * 1.5, g + 2.6 + R() * 2, z + (k % 2) * 1.6], 0.35, 0.35, 12); else L.ball([x, g + 0.2, z], 2 + R(), 6, 1.2, i, 6, 4); }
   };
 });
 
@@ -214,7 +229,7 @@ def('slow-freight', {
         const s = (i + 0.5) / n; for (const q of [-1, 1]) { let [x, z] = P(q * 13.2, s); L.box([x, 19, z], [2.4, 24, l / n], yaw, 4); [x, z] = P(q * 11.8, s); L.box([x, 27.4, z], [0.5, 1.2, l / n * 0.6], yaw, 11); [x, z] = P(q * 12, i / n); L.box([x, 19, z], [1, 22, 1.6], yaw, 6); }
         let [x, z] = P(0, s); L.box([x, 31, z], [28, 2.6, l / n], yaw, 4); [x, z] = P(0, i / n); L.box([x, 29.7, z], [23, 0.8, 1.6], yaw, 6);
       }
-      for (const s of [0, 1]) { const [x, z] = P(0, s); L.gate([x, 19, z], yaw, { w: 120, h: 62, d: 4, hole: 11.8, down: 24, round: false }); for (const q of [-1, 1]) { const [X, Z] = P(q * 12.6, s); L.box([X, 19, Z], [1.6, 25, 5.4], yaw, 7); } L.box([x, 31.6, z], [27, 1.6, 5.4], yaw, 7); }
+      for (const s of [0, 1]) { const [x, z] = P(0, s); L.gate([x, 19, z], yaw, { w: 120, h: 62, d: 4, hole: 11.8, down: 24, round: false }); for (const q of [-1, 1]) { const [X, Z] = P(q * 12.4, s); L.box([X, 19, Z], [1.6, 25, 5.4], yaw, 7); } L.box([x, 31.4, z], [26, 1.6, 5.6], yaw, 7); }
     };
     tube([46, -178], [46, -392]); tube([-198, -548], [-398, -548]);
     // where the trains come from and go to: holes for trains only
@@ -223,8 +238,8 @@ def('slow-freight', {
     boards(L, 74, 26, -470, 0, -1); boards(L, -466, 27, -520, Math.PI / 2, -1, 2); boards(L, -500, 26, -570, Math.PI / 2, -1);
     for (const [x, z] of [[-34, -40], [-36, -90], [8, -150], [-30, -470], [-60, -475], [-120, -480], [-450, -640], [-508, -650], [-452, -700], [-508, -712]]) { L.box([x, 20, z], [1, 26, 1], 0, 3); L.box([x, 33, z], [4, 1.4, 1.4], 0, 11); }
   };
-  const line = (a, b, speed, n, cars, gap) => { const l = Math.hypot(b[0] - a[0], b[2] - a[2]); for (let i = 0; i < n; i++) L.movers.push({ type: 'train', a, b, speed, cars, len: 13, w: 18.6, h: 15.6, wait: Math.max(0, n * (cars * 13 + gap) - l - cars * 13), phase: i / n }); };
-  line([46, 9.4, 80], [46, 9.4, -580], 25, 5, 4, 90); line([100, 9.4, -548], [-580, 9.4, -548], 31, 5, 4, 96);
+  const line = (a, b, speed, n, cars, gap, ph = 0) => { const l = Math.hypot(b[0] - a[0], b[2] - a[2]); for (let i = 0; i < n; i++) L.movers.push({ type: 'train', a, b, speed, cars, len: 13, w: 18.6, h: 13.8, tail: true, wait: Math.max(0, n * (cars * 13 + gap) - l - cars * 13), phase: i / n + ph }); };
+  line([46, 9.4, 80], [46, 9.4, -580], 25, 5, 4, 90); line([100, 9.4, -548], [-580, 9.4, -548], 31, 5, 4, 96, 0.06);
 });
 
 // 19 ── revolving doors: step in behind an arm, go round with it, step out at the opening
@@ -239,21 +254,32 @@ def('clockwork', {
 }, L => {
   L.terrain = valley({ wall: 46, run: 30, rough: 2.4, hills: 20, seed: 141 }); for (const [x, z, r] of WHEELS) L.carve(p => Math.max(Math.hypot(p[0] - x, p[2] - z) - r - 5, 8 - p[1]), [[x - r - 14, 0, z - r - 14], [x + r + 14, 140, z + r + 14]], 2, 0);
   for (const [a, b] of [[[-14, 8, -20], [14, 90, -90]], [[-14, 8, -145], [14, 90, -240]], [[-24, 8, -145], [24, 90, -178]], [[30, 8, -276], [125, 90, -248]], [[28, 8, -287], [62, 90, -237]], [[180, 8, -287], [262, 90, -237]]]) box(L, a, b, 0);
-  for (const [x, z, r, , , w, n] of WHEELS) L.movers.push({ type: 'spin', flat: true, c: [x, 26, z], arms: n, speed: w, phase: 0.4, r0: 7, size: [r - 8.4, 1.8, 35], yaw: 0, mat: 9, trim: 7 });
+  for (const [x, z, r, , , w, n] of WHEELS) L.movers.push({ type: 'spin', flat: true, c: [x, 26, z], arms: n, speed: w, phase: 0.4, r0: 7, size: [r - 8.4, 1.8, 35], yaw: 0, look: 'clock' });
   L.after = () => {
     const gear = (x, y, z, yaw, r, teeth = 10, mat = 1) => {
       const c = Math.cos(yaw), s = Math.sin(yaw), P = (u, v, w) => [x + u * c + w * s, y + v, z - u * s + w * c]; L.cyl(P(0, 0, -0.9), P(0, 0, 0.9), r, r, mat, 16); L.cyl(P(0, 0, -1.4), P(0, 0, 1.4), r * 0.3, r * 0.3, 7, 10);
       for (let i = 0; i < teeth; i++) { const a = i / teeth * 6.28319; L.beam(P(Math.cos(a) * r * 0.9, Math.sin(a) * r * 0.9, 0), P(Math.cos(a) * r * 1.2, Math.sin(a) * r * 1.2, 0), 1.6, r * 0.32, mat); }
     };
-    for (const [x, z, r, a, b] of WHEELS) { // drum of plates with two openings, hub in the middle
+    for (const [x, z, r, a, b, w] of WHEELS) { // drum of plates with two openings, hub in the middle
       const N = 32, off = (t, q) => Math.abs(Math.atan2(Math.sin(t - q), Math.cos(t - q)));
-      for (let i = 0; i < N; i++) { const t = (i + 0.5) / N * 6.28319; if (off(t, a) < 0.33 || off(t, b) < 0.6) continue; const X = x + Math.cos(t) * (r + 1.6), Z = z + Math.sin(t) * (r + 1.6), yaw = Math.atan2(Math.cos(t), Math.sin(t)); L.box([X, 27, Z], [7.2, 42, 3], yaw, i % 2 ? 1 : 6); L.box([X, 46.5, Z], [7.6, 2.4, 4], yaw, 3); L.box([X - Math.cos(t) * 1.7, 34, Z - Math.sin(t) * 1.7], [1, 5, 0.5], yaw, 11); }
-      for (const q of [a, b]) for (const s of [-1, 1]) { const t = q + s * (q === b ? 0.62 : 0.335); L.box([x + Math.cos(t) * (r + 1.4), 27, z + Math.sin(t) * (r + 1.4)], [2.2, 43, 5.4], Math.atan2(Math.cos(q), Math.sin(q)), 7); }
+      for (let i = 0; i < N; i++) { const t = (i + 0.5) / N * 6.28319; if (off(t, a) < 0.33 || off(t, b) < 0.6) continue; const X = x + Math.cos(t) * (r + 1.6), Z = z + Math.sin(t) * (r + 1.6), yaw = Math.atan2(Math.cos(t), Math.sin(t)); L.box([X, 27, Z], [7.2, 42, 3], yaw, 1); L.box([X, 46.5, Z], [7.6, 2.4, 4], yaw, 3); L.box([X - Math.cos(t) * 1.7, 34, Z - Math.sin(t) * 1.7], [1, 5, 0.5], yaw, 11); }
+      for (const q of [a, b]) for (const s of [-1, 1]) { const t = q + s * (q === b ? 0.62 : 0.335); L.box([x + Math.cos(t) * (r + 1.4), 27, z + Math.sin(t) * (r + 1.4)], [2.2, 43, 5.4], Math.atan2(Math.cos(q), Math.sin(q)), q === b ? 3 : 7); }
+      // the way out: green lamps up both sides, over it and on the floor, green arrows along the wall towards it
+      const g = Math.sign(w), P = (t, q, y) => [x + Math.cos(t) * q, y, z + Math.sin(t) * q], out = Math.atan2(Math.cos(b), Math.sin(b));
+      for (const s of [-1, 1]) L.box(P(b + s * 0.6, r - 1.9, 25.5), [1.1, 35, 0.8], out, 13); L.box(P(b, r - 1.2, 46.8), [44, 5, 1.6], out, 3); for (const k of [-12, 0, 12]) for (const s of [-1, 1]) { const c = P(b, r - 2.2, 46.8), u = [-Math.sin(b), Math.cos(b)], Q = (o, y) => [c[0] + u[0] * (k + o), c[1] + y, c[2] + u[1] * (k + o)]; L.beam(Q(s * 3, 1.6), Q(0, -1.6), 0.6, 1, 13); }
+      for (const q of [20, 25, 30]) for (const s of [-1, 1]) L.beam(P(b + s * 3.4 / (q - 3), q - 3, 8.15), P(b, q, 8.15), 1.1, 0.4, 13);
+      for (const k of [0.95, 1.2, 1.45]) for (const s of [-1, 1]) L.beam(P(b - g * (k + 0.05), r - 0.7, 24 + s * 3.4), P(b - g * (k - 0.05), r - 0.7, 24), 0.7, 1.3, 13);
+      // wheels of the works on the wall
+      for (let i = 0; i < 12; i++) { const t = i / 12 * 6.28319 + 0.2, k = [7.5, 5, 6.2][i % 3], h = [35, 20, 28][i % 3]; if (off(t, a) < 0.62 || off(t, b) < 0.9 || off(t, b - g * 1.2) < 0.5 && h < 32) continue; const p = P(t, r - 0.9, h); gear(p[0], h, p[2], Math.atan2(Math.cos(t), Math.sin(t)), k, [12, 8, 10][i % 3], [10, 3, 6][i % 3]); }
       L.cyl([x, 4, z], [x, 50, z], 6.5, 6.5, 3, 16); L.cyl([x, 50, z], [x, 53, z], 9, 9, 6, 16); L.cyl([x, 8, z], [x, 12, z], 8, 6.6, 7, 16); L.cyl([x, 6.6, z], [x, 7.9, z], r + 1.4, r + 1.4, 1, 32);
       for (let i = 0; i < 12; i++) { const t = i / 12 * 6.28319; L.box([x + Math.cos(t) * 30, 8, z + Math.sin(t) * 30], [i % 3 ? 1 : 2, 0.4, 5], Math.atan2(Math.cos(t), Math.sin(t)), 6); } // the face of a clock
     }
+    // the dial over the way in
+    L.box([0, 49, -60], [134, 6, 5], 0, 3); L.cyl([0, 66, -61.5], [0, 66, -58], 19, 19, 10, 28); L.cyl([0, 66, -58], [0, 66, -57.4], 17, 17, 6, 28); L.cyl([0, 66, -57.4], [0, 66, -55.6], 1.8, 1.8, 10, 10);
+    for (let i = 0; i < 12; i++) { const t = i / 12 * 6.28319, c = Math.cos(t), s = Math.sin(t), q = i % 3 ? 13.4 : 12; L.beam([c * q, 66 + s * q, -57.1], [c * 15.6, 66 + s * 15.6, -57.1], i % 3 ? 0.8 : 1.6, i % 3 ? 0.8 : 1.6, 3); }
+    L.beam([0, 66, -56.6], [6.5, 73.5, -56.6], 1.5, 1.5, 3); L.beam([0, 66, -56.2], [-7, 77.5, -56.2], 1, 1, 3); for (const s of [-1, 1]) L.box([s * 24, 57, -60], [4, 12, 4], 0, 1);
     // ways between the wheels
-    const wall = (x0, z0, x1, z1) => { const l = Math.hypot(x1 - x0, z1 - z0), yaw = Math.atan2(x1 - x0, z1 - z0), n = Math.round(l / 12); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; L.box([lerp(x0, x1, t), 26, lerp(z0, z1, t)], [2.6, 40, l / n], yaw, i % 2 ? 1 : 6); } L.beam([x0, 46.6, z0], [x1, 46.6, z1], 3.4, 1.6, 3); };
+    const wall = (x0, z0, x1, z1) => { const l = Math.hypot(x1 - x0, z1 - z0), yaw = Math.atan2(x1 - x0, z1 - z0), n = Math.round(l / 12); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; L.box([lerp(x0, x1, t), 26, lerp(z0, z1, t)], [2.6, 40, l / n], yaw, 1); } L.beam([x0, 46.6, z0], [x1, 46.6, z1], 3.4, 1.6, 3); };
     wall(-13, -60, -13, -84); wall(13, -60, 13, -84); wall(-22.5, -149, -13, -176); wall(22.5, -149, 13, -176); wall(-13, -176, -13, -228); wall(13, -176, 13, -228); wall(31, -284.5, 60, -275); wall(31, -239.5, 60, -249); wall(60, -275, 118, -275); wall(60, -249, 118, -249); wall(183, -284.5, 212, -275); wall(183, -239.5, 212, -249);
     for (const s of [-1, 1]) { L.box([s * 40, 26, -60], [54, 40, 4], 0, 1); L.box([212, 26, -262 + s * 40], [4, 40, 54], 0, 1); gear(s * 32, 27, -57, 0, 11, 12, 6); gear(s * 48, 40, -57.4, 0, 7, 10, 3); gear(214.6, 27, -262 + s * 32, Math.PI / 2, 11, 12, 6); }
     gear(-11, 30, -190, Math.PI / 2, 7, 10, 6); gear(11, 24, -172, Math.PI / 2, 5.5, 9, 3); gear(11, 32, -206, Math.PI / 2, 7, 10, 6); gear(60, 30, -251, 0, 6.6, 10, 6); gear(94, 28, -273, 0, 7.5, 11, 6); gear(74, 24, -273, 0, 5, 9, 3);
