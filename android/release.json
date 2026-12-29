@@ -1,1 +1,8 @@
-{ "code": 1, "name": "1.0", "note": "First version", "url": "", "sha256": "", "size": 0 }
+{
+ "code": 1,
+ "name": "1.0",
+ "note": "First version",
+ "url": "https://github.com/willcoding11/one-way-trip/releases/download/app-v1/OneWayTrip.apk",
+ "sha256": "284253b5f0b095764f96b7f9cb8ca3d59ae59ca59658f841cf9ce2fe18201144",
+ "size": 21832298
+}
