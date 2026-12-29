@@ -141,7 +141,7 @@ function fillBoard() {
 }
 // split-flap letters settling, once per visit
 function flap(el, i) { const w = el.textContent, A = 'ABCDEFGHIKLMNOPRSTUW'; let k = -i * 0.8; const f = () => { k += 1.4; if (k >= w.length || !el.isConnected) { el.textContent = w; return; } el.textContent = [...w].map((c, j) => j < k || c === ' ' ? c : A[Math.random() * A.length | 0].toLowerCase()).join(''); setTimeout(f, 28); }; f(); }
-const shop = makeShop({ D, save, missile, fx, snd, num, input, look() { race.look?.(); }, puffAt() { fx.puff(t1.copy(spot.p).setY(spot.p.y - 1.4), 7, 3, 0.8, 1); } });
+const shop = makeShop({ D, save, missile, fx, snd, num, input, boom(id) { if (id) blast.preview(id, t1.copy(spot.p).setY(spot.p.y - 1.4), spot.yaw + 0.7); else { blast.reset(); fx.clear(); } }, look() { race.look?.(); }, puffAt() { fx.puff(t1.copy(spot.p).setY(spot.p.y - 1.4), 7, 3, 0.8, 1); } });
 function openShop(back) { shop.open(back); return sim ? menu('shop') : show('shop'); } // Back and Escape call back()
 // settings
 function apply() { const s = D.set; snd.volume(s.vol / 100); input.plane = s.plane; const n = s.sharp ? 900 : 372; if (gfx.lines !== n) { gfx.lines = n; gfx.resize(); } }
@@ -268,8 +268,8 @@ function update(dt) {
     } else if (screen === 'result') doneT += dt;
     const k = clamp(acc / DT, 0, 1); rp.lerpVectors(pp, sim.pos, k); rn.lerpVectors(pn, sim.nose, k).normalize(); if (race.on) race.frame(dt, clock); if (race.on || screen !== 'pause' && screen !== 'settings' && screen !== 'help') { gfx.updateMovers(sim.time); fly(dt); } hud(dt); if (live) flightSound(dt); if (sim.state === 'done' || sim.state === 'watch') snd.hush(); blast.sound();
   } else if (screen !== 'load') {
-    menuT += dt; right.set(Math.cos(spot.yaw), 0, -Math.sin(spot.yaw)); missile.root.visible = true; dots.count = 0; ring.visible = false; missile.finMat.emissiveIntensity = 0; missile.update(dt, spot.p, UP, right, clock); if (screen === 'shop') shop.busy(!!missile.emote); if (!missile.emote && screen !== 'shop' && menuT > nextIdle) { missile.play(Math.random() < 0.6 ? 'smoke' : D.emotes[Math.random() * D.emotes.length | 0]); nextIdle = menuT + rnd(13, 19); }
-    menuCam(dt); shadowAt(spot.p); const g = missile.glowK; gfx.flame.intensity = g * 6; gfx.flame.position.copy(spot.p).add(t1.set(0, 0.6, 0)).addScaledVector(gfx.cam.getWorldDirection(t2), -1); fx.tips(missile.tips(), false); gfx.updateMovers(clock); fx.update(dt);
+    menuT += dt; right.set(Math.cos(spot.yaw), 0, -Math.sin(spot.yaw)); missile.root.visible = true; dots.count = 0; ring.visible = false; missile.finMat.emissiveIntensity = 0; missile.update(dt, spot.p, UP, right, clock); if (screen === 'shop') { shop.busy(!!missile.emote); missile.root.visible = shop.tab !== 'explosions'; } if (!missile.emote && screen !== 'shop' && menuT > nextIdle) { missile.play(Math.random() < 0.6 ? 'smoke' : D.emotes[Math.random() * D.emotes.length | 0]); nextIdle = menuT + rnd(13, 19); }
+    menuCam(dt); shadowAt(spot.p); if (!missile.root.visible) { shadow.visible = false; blast.previewUpdate(dt); gfx.updateMovers(clock); fx.update(dt); return; } const g = missile.glowK; gfx.flame.intensity = g * 6; gfx.flame.position.copy(spot.p).add(t1.set(0, 0.6, 0)).addScaledVector(gfx.cam.getWorldDirection(t2), -1); fx.tips(missile.tips(), false); gfx.updateMovers(clock); fx.update(dt);
   }
 }
 let relaunch = false, pilot = null;
