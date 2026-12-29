@@ -1,4 +1,4 @@
-// The ten levels for thrust-only flight. Forward is -Z. path = [x, y, z, clearance]; valley = [x, floorY, z, half width].
+// Levels 1 to 10 for thrust-only flight; 11 to 20 are in levels2.mjs. Forward is -Z. path = [x, y, z, clearance]; valley = [x, floorY, z, half width].
 // Rule of thumb for widths: a turn at speed v needs about v * v / 75 m to stop the old direction plus v * 0.35 m to swing the nose.
 // So a hard turn wants 25 m each side for 30 m/s, 60 m for 55 m/s. Early levels give the second, late ones the first.
 import { Level, noise3, ridge, smooth, lerp, sdBox, sdCap, smin } from './kit.mjs';
@@ -28,8 +28,9 @@ const bridge = L => (x, y, z, yaw, w = 5, h = 1.4) => {
 const hill = (L, a, b, r, k = 14, wob = 5) => L.solid(p => sdCap(p, a, b, r) + noise3(p[0] * 0.05, p[1] * 0.06, p[2] * 0.05) * wob, [[0, 1, 2].map(i => Math.min(a[i], b[i]) - r - 24), [0, 1, 2].map(i => Math.max(a[i], b[i]) + r + 24)], k);
 
 export const LEVELS = [];
-const def = (id, o, build) => LEVELS.push({ id, make() {
-  const L = new Level({ id, clearR: 9, ceil: 60, range: 110, cell: 4.5, pad: 125, ...o }), a = L.path[0], b = L.path.at(-1); slab(L, a[0], a[1] - 3, a[2]); slab(L, b[0], b[1] - 2.5, b[2]);
+export { rng, valley, slab, perch, bridge, hill };
+export const def = (id, o, build) => LEVELS.push({ id, make() {
+  const L = new Level({ id, clearR: 9, ceil: 60, range: 110, cell: 4.5, pad: 125, ...o }), a = L.path[0], b = L.path.at(-1); slab(L, a[0], a[1] - 3, a[2]); if (o.onRoof) L.slabs.push([b[0], b[1] - 2.5, b[2], 18]); else slab(L, b[0], b[1] - 2.5, b[2]);
   build(L); L.buildTerrain(); (L.after || (() => {}))(L);
   for (const [x, y, z, s, m] of L.slabs) { L.box([x, y - 1.8, z], [s, 3.6, s], 0, 1, { t: 1 }); L.box([x, y - 0.35, z], [s + 0.8, 0.5, s + 0.8], 0, m ? 7 : 6); }
   { const [x, y, z] = b, t = y - 2.55, q = (r, h) => [[-r, -r], [r, -r], [r, r], [-r, r]].map(([u, w]) => [x + u, h, z + w]); L.hexa([...q(34, t - 6), ...q(9.2, t)], 1); } // sloping sides: no edge to trip over just before the tank
