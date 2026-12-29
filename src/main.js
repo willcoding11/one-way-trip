@@ -179,6 +179,7 @@ function event(e) {
     case 'land': fx.puff(t1.copy(sim.pos).setY(sim.pos.y - 1.4), 16, 9, 1.7); snd.play('land', clamp(0.35 + e.hard / 18, 0.35, 1), rnd(0.94, 1.05)); if (e.hard > 2) squeak(); shake = Math.max(shake, e.hard / 40); break;
     case 'bump': if (e.vn > 2) { snd.play('bump' + (1 + Math.random() * 3 | 0), clamp(e.vn / 16, 0.12, 0.85), rnd(0.88, 1.1)); squeak(); fx.bump(t1.copy(sim.pos).addScaledVector(e.n, -0.5), e.n); shake = Math.max(shake, e.vn / 34); } break;
     case 'crash': missile.stop(); boomAt.copy(sim.pos); fx.boom(sim.pos, false, sim.pos.y - 6); snd.play(e.reason === 'water' ? 'splash' : 'crash', 0.75, rnd(0.94, 1.05)); shake = 1; deadT = 0; msg(WHY[e.reason] || WHY.wall, 9); break;
+    case 'door': snd.play('clank' + (1 + Math.random() * 4 | 0), 0.5, 0.7); break;
     case 'respawn': msg(''); snap(); cam.pitch = sim.steady().k ? cam.pitch : 0; break;
     case 'checkpoint': { splits[e.i] = sim.time; const b = D.best[lv.id]?.splits?.[e.i], s = $('split'); if (b) { const d = sim.time - b; s.textContent = `${d < 0 ? '-' : '+'}${dec(Math.abs(d))}`; s.className = 'px ' + (d < 0 ? 'ahead' : 'late'); splitT = 1.6; } break; }
     case 'style': pops.add(e); break;
@@ -217,7 +218,7 @@ function flyCam(dt) {
   const yaw = sim.view - cam.side - l.x + behind * 0.42, p = clamp(cam.pitch + W('pitch') + l.y - behind * 0.12, -1.3, 1.1), q = Math.cos(p); dir.set(-Math.sin(yaw) * q, Math.sin(p), -Math.cos(yaw) * q);
   const tall = innerHeight > innerWidth, up = (tall ? 3 : 2.5) + W('up'); t1.copy(rp); if (behind && sim.state === 'fly') t1.addScaledVector(v, (sim.shot - sim.time) * behind * 0.85); t1.y += up; // the shot runs ahead of the picture for a moment
    const roof = level.world.ray(rp, UP, up + 0.5); if (roof) t1.y = rp.y + Math.max(0.2, roof.distance - 0.5);
-  let d = (tall ? 11 : 9.5) + W('back') + Math.min(5, sp * 0.03) + behind * 3.6; const h = level.world.ray(t1, t2.copy(dir).negate(), d + 0.6); if (h) d = Math.max(1.4, h.distance - 0.6); if (cam.snap) { cam.d = d; cam.snap = false; } cam.d += (d - cam.d) * ease(d < cam.d ? 26 : 4);
+  let d = (tall ? 11 : 9.5) + W('back') + Math.min(5, sp * 0.03) + behind * 3.6; const h = sim.doors.ray(t1, t2.copy(dir).negate(), d + 0.6); if (h) d = Math.max(1.4, h.distance - 0.6); if (cam.snap) { cam.d = d; cam.snap = false; } cam.d += (d - cam.d) * ease(d < cam.d ? 26 : 4);
   c.position.copy(t1).addScaledVector(dir, -cam.d); const w = level.world.closest(c.position, 0.45); if (w) c.position.add(t2.copy(c.position).sub(w.point).normalize().multiplyScalar(0.45 - w.distance));
   c.up.copy(UP); c.lookAt(t1.copy(c.position).add(dir)); c.fov = gfx.baseFov + clamp((sp - 25) / 70, 0, 1) * 11; lens(tall ? 0.12 : 0.04); doShake(dt);
 }
@@ -230,7 +231,7 @@ function path() {
   const p = t1.copy(rp), v = t2.copy(sim.vel), q = gfx.cam.quaternion, eye = gfx.cam.position, h = 1 / 11, l0 = v.length(); let n = 0, skip = 2.6; if (l0 < 2) return;
   ring.visible = l0 > 5; ring.position.copy(p).addScaledVector(v, 45 / l0); ring.quaternion.copy(q); ring.scale.setScalar(eye.distanceTo(ring.position) * 0.019); ring.material.opacity = clamp((l0 - 5) / 10, 0, 1);
   for (let i = 0; i < N; i++) {
-    v.multiplyScalar(1 - T.drag * v.length() * h); v.y -= T.gravity * h; const l = v.length() * h, hit = level.world.ray(p, t3.copy(v).normalize(), l + 0.5);
+    v.multiplyScalar(1 - T.drag * v.length() * h); v.y -= T.gravity * h; const l = v.length() * h, hit = sim.doors.ray(p, t3.copy(v).normalize(), l + 0.5);
     if (hit) { const ok = hit.normal.y > 0.7 && hit.mat !== 5 && -v.dot(hit.normal) < T.land; dots.setMatrixAt(n, MX.compose(t3.copy(hit.point).addScaledVector(hit.normal, 0.2), q, SC.setScalar(clamp(eye.distanceTo(hit.point) * 0.035, 0.5, 5)))); dots.setColorAt(n++, ok ? GREEN : RED); break; }
     p.addScaledVector(v, h); if ((skip -= l) > 0) continue; dots.setMatrixAt(n, MX.compose(p, q, SC.setScalar(eye.distanceTo(p) * (0.013 - i * 0.0004)))); dots.setColorAt(n++, WHITE);
   }
@@ -269,7 +270,7 @@ function update(dt) {
       if (sim.state === 'dead') { if ((deadT += dt) > 0.75) sim.respawn(), sim.ev.splice(0).forEach(event); }
       if (sim.state === 'done') { doneT += dt; if (doneT > blast.view || skipped) race.on ? race.watch() : showResult(); }
     } else if (screen === 'result') doneT += dt;
-    const k = clamp(acc / DT, 0, 1); rp.lerpVectors(pp, sim.pos, k); rn.lerpVectors(pn, sim.nose, k).normalize(); if (race.on) race.frame(dt, clock); if (race.on || screen !== 'pause' && screen !== 'settings' && screen !== 'help') { gfx.updateMovers(sim.time); fly(dt); } hud(dt); if (live) flightSound(dt); if (sim.state === 'done' || sim.state === 'watch') snd.hush(); if (race.on || !['pause', 'settings', 'help'].includes(screen)) blast.sound();
+    const k = clamp(acc / DT, 0, 1); rp.lerpVectors(pp, sim.pos, k); rn.lerpVectors(pn, sim.nose, k).normalize(); if (race.on) race.frame(dt, clock); if (race.on || screen !== 'pause' && screen !== 'settings' && screen !== 'help') { gfx.updateMovers(sim.time); gfx.updateDoors(sim.doors, dt); fly(dt); } hud(dt); if (live) flightSound(dt); if (sim.state === 'done' || sim.state === 'watch') snd.hush(); if (race.on || !['pause', 'settings', 'help'].includes(screen)) blast.sound();
   } else if (screen !== 'load') {
     menuT += dt; launcher.root.visible = false; right.set(Math.cos(spot.yaw), 0, -Math.sin(spot.yaw)); missile.root.visible = true; dots.count = 0; ring.visible = false; missile.finMat.emissiveIntensity = 0; missile.update(dt, spot.p, UP, right, clock); if (screen === 'shop') { shop.busy(!!missile.emote); missile.root.visible = shop.tab !== 'explosions'; } if (!missile.emote && screen !== 'shop' && menuT > nextIdle) { missile.play(Math.random() < 0.6 ? 'smoke' : D.emotes[Math.random() * D.emotes.length | 0]); nextIdle = menuT + rnd(13, 19); }
     menuCam(dt); shadowAt(spot.p); if (!missile.root.visible) { shadow.visible = false; blast.previewUpdate(dt); gfx.updateMovers(clock); fx.update(dt); return; } const g = missile.glowK; gfx.flame.intensity = g * 6; gfx.flame.position.copy(spot.p).add(t1.set(0, 0.6, 0)).addScaledVector(gfx.cam.getWorldDirection(t2), -1); fx.tips(missile.tips(), false); gfx.updateMovers(clock); fx.update(dt);
@@ -291,6 +292,7 @@ function fly(dt) {
   fx.tips(missile.tips(), !s.landed && s.vel.length() > 45); if (s.state === 'ready') shadow.visible = false; else shadowAt(rp); fx.update(dt);
 }
 function shadowAt(p) { const S = t2.copy(gfx.u.uSun.value).negate(), h = level.world.ray(p, S, 70); shadow.visible = !!h; if (!h) return; shadow.position.copy(h.point).addScaledVector(h.normal, 0.06); t1.copy(h.point).add(h.normal); shadow.up.copy(UP); shadow.lookAt(t1); const k = 1 - h.distance / 70; shadow.scale.set(0.65, sim ? 0.9 : 1.3, 1); shadow.material.opacity = 0.42 * k; }
+const blocked = p => { t1.set(...p).sub(sim.pos); const l = t1.length(); return !!level.world.ray(sim.pos, t1.divideScalar(l || 1), l); };
 const S3 = V(), guideP = V(); let guide = 0, guideT = 0;
 function hud(dt) {
   if (screen !== 'fly') return; const s = sim; if (race.on) race.tags(); $('time').textContent = fmt(race.on ? race.own(s.time) : s.time); if (shownStyle !== s.style) { shownStyle = Math.min(s.style, shownStyle + Math.max(1, Math.ceil((s.style - shownStyle) * Math.min(1, dt * 14)))); $('style').lastChild.textContent = num(shownStyle); }
@@ -298,7 +300,7 @@ function hud(dt) {
   if (splitT > 0 && (splitT -= dt) <= 0) $('split').textContent = ''; if (s.warn > 0.1 && s.state === 'fly') msg(`TURN BACK ${dec(Math.max(0, T.outside - s.warn), 1)}`, 0.1, 'warn'); else if (msgT > 0 && (msgT -= dt) <= 0) msg('');
   // marker: the furthest point of the route it can see from here without a gap in between, then the tank. The number is the way still to go
   const m = $('mark'), R = level.meta.route, len = R.at(-1).s; if (!D.set.guide || s.state !== 'fly') { m.style.display = 'none'; return; }
-  if ((guideT -= dt) < 0) { guideT = 0.12; let q = Math.min(len, s.progS + 26); for (let k = q, miss = 0; k < Math.min(len, s.progS + 320) && miss < 2; k += 11) { t1.set(...at(R, k).p).sub(s.pos); const l = t1.length(); if (level.world.ray(s.pos, t1.divideScalar(l || 1), l)) miss++; else { miss = 0; q = k; } } guide = q > len - 14 ? len : q; }
+  if ((guideT -= dt) < 0) { guideT = 0.12; const doors = s.doors.list.length; let q = Math.min(len, s.progS + 26); if (doors) while (q > s.progS + 5 && blocked(at(R, q).p)) q -= 4; /* round a corner only as far as it can see */ for (let k = q, miss = 0; k < Math.min(len, s.progS + 320) && miss < 2; k += 11) { t1.set(...at(R, k).p).sub(s.pos); const l = t1.length(); if (level.world.ray(s.pos, t1.divideScalar(l || 1), l)) miss += doors ? 2 : 1; else { miss = 0; q = k; } } guide = q > len - 14 ? len : q; }
   const lastLeg = guide >= len, P = lastLeg ? s.target : t1.set(...at(R, guide).p); if (guideP.distanceToSquared(P) > 160 * 160) guideP.copy(P); const d = guideP.lerp(P, 1 - Math.exp(-dt * 9)).distanceTo(s.pos); S3.copy(guideP); gfx.cam.updateMatrixWorld(); S3.applyMatrix4(gfx.cam.matrixWorldInverse); const back = S3.z > 0; S3.applyMatrix4(gfx.cam.projectionMatrix); let x = S3.x, y = S3.y; if (back) { x = -x; y = -y; const l = Math.max(Math.abs(x), Math.abs(y), 1e-3); x /= l; y /= l; } x = clamp(x, -0.9, 0.9); y = clamp(y, input.touch ? -0.15 : -0.78, innerHeight < 480 ? 0.4 : 0.6);
   t2.copy(rp).addScaledVector(rn, 1.6).project(gfx.cam); const up = t2.y + 0.16; if (y < up && y > t2.y - 0.9) y += (up - y) * clamp(2 - Math.abs(x - t2.x) / 0.09, 0, 1); // sits above the nose, not on the body
   m.style.display = lastLeg && d < 24 ? 'none' : 'block'; m.className = lastLeg ? 'tgt' : ''; m.style.transform = `translate(${Math.round((x + 1) / 2 * innerWidth)}px,${Math.round((1 - y) / 2 * innerHeight)}px)`; m.lastChild.textContent = `${Math.round(lastLeg ? d : len - s.progS)} m`;

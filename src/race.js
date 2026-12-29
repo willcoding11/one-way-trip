@@ -196,7 +196,8 @@ export class Race {
   // camera behind another missile, or around the tank when nobody is left
   follow(dt) {
     const c = this.c.gfx.cam, s = this.c.sim, W = this.c.level.world; if (!this.on) s.time += dt; let g = this.ghosts.get(this.follow1); if (!g || g.state === 3) { this.follow1 = this.order().map(m => m.slot).find(x => this.ghosts.get(x)?.state < 3) ?? null; g = this.ghosts.get(this.follow1); }
-    if (g && this.on) { // turns with the flight, but slowly enough to follow when it reverses
+    if (g && this.on) { s.doors.from(g.prog); // the doors as that player sees them
+      // turns with the flight, but slowly enough to follow when it reverses
       const v = g.v, sp = v.length(), hs = Math.hypot(v.x, v.z); this.yaw ??= hs > 3 ? Math.atan2(-v.x, -v.z) : Math.hypot(g.dir.x, g.dir.z) > 0.1 ? Math.atan2(-g.dir.x, -g.dir.z) : this.c.level.meta.start.yaw; if (hs > 4 && !g.landed) { const e = Math.atan2(-v.x, -v.z) - this.yaw; this.yaw += clamp(Math.atan2(Math.sin(e), Math.cos(e)) * 2.6 * Math.min(1, hs / 20), -2.4, 2.4) * dt; }
       const el = clamp(Math.atan2(g.landed ? 0 : v.y, Math.max(hs, 9)) * Math.min(1, sp / 18) * 0.6, -0.95, 0.65), q = Math.cos(this.tilt += (el - this.tilt) * (1 - Math.exp(-dt * 3.2))); this.look.set(-Math.sin(this.yaw) * q, Math.sin(this.tilt), -Math.cos(this.yaw) * q); let far = 0; // straight behind if there is room, otherwise higher or to the side
       for (const [up, side] of [[0.32, 0], [0.9, 0], [0.7, 1.2], [0.7, -1.2], [2.5, 0]]) { t2.set(-this.look.x - this.look.z * side, -this.look.y + up, -this.look.z + this.look.x * side).normalize(); const h = W.ray(g.pos, t2, 12), d = h ? h.distance - 0.6 : 11; if (d > far) { far = d; t3.copy(g.pos).addScaledVector(t2, d); } if (far > 5) break; }

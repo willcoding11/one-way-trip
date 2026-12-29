@@ -23,9 +23,10 @@ export function sampleRoute(pts, step = 4) {
   out.length_m = s;
   return out;
 }
-export function nearest(route, x, y, z, hint = -1, win = 30) {
+// lo, hi: only this part of the route counts
+export function nearest(route, x, y, z, hint = -1, win = 30, lo = 0, hi = route.length) {
   let best = 1e18, bi = 0;
-  const a = hint < 0 ? 0 : Math.max(0, hint - win), b = hint < 0 ? route.length : Math.min(route.length, hint + win);
+  const a = hint < 0 ? lo : Math.max(lo, hint - win), b = hint < 0 ? hi : Math.min(hi, hint + win);
   for (let i = a; i < b; i++) {
     const r = route[i], d = (r[0] - x) ** 2 + (r[1] - y) ** 2 + (r[2] - z) ** 2;
     if (d < best) { best = d; bi = i; }

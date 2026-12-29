@@ -16,7 +16,7 @@ export const LEVELS = [
   { id: 'sinkhole', name: 'Sinkhole', via: 'Fall from gap to gap', par: 18 },
   { id: 'rollers', name: 'Rollers', via: 'Over the dunes, under the gates', par: 27 },
   { id: 'thin-ice', name: 'Thin Ice', via: 'Low roof. Tiny burns', par: 19 },
-  { id: 'storeys', name: 'Storeys', via: 'Down a floor, back the way you came', par: 25.5 },
+  { id: 'storeys', name: 'Storeys', via: 'Down a floor, back the way you came', par: 28 },
   { id: 'slow-freight', name: 'Slow Freight', via: 'Keep up with the train ahead', par: 37 },
   { id: 'clockwork', name: 'Clockwork', via: 'Go round with the arms', par: 30 },
   { id: 'cinder', name: 'Cinder', via: 'Climb it, then dive in', par: 25 }
@@ -29,7 +29,7 @@ export const medalFor = (l, t) => { const m = medalTimes(l); return t <= m[0] ? 
 export const VIEWS = {
   'the-chimney': [{ s: [262, 450], yaw: 0, pitch: 0.55, follow: 0.25, out: 30, light: 2.2 }],
   sinkhole: [{ s: [120, 490], yaw: 0, pitch: -1.15, follow: 0.2, out: 40 }],
-  storeys: [{ s: [842, 890], yaw: 0, pitch: 0.55, follow: 0.25, out: 25 }]
+  storeys: [{ s: [925, 985], yaw: 0, pitch: 0.55, follow: 0.25, out: 25 }]
 };
 
 // Stretches seen from further up and back, to look over what turns ahead. Only the camera's place changes, not where it turns to

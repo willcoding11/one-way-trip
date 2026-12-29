@@ -2,6 +2,7 @@
 // Fixed 120 Hz step, no rendering, no DOM: the browser and the Node test bot run exactly this file.
 import { Vector3 } from 'three';
 import { moverBoxes } from './movers.js';
+import { Doors } from './doors.js';
 import { nearest, at } from './route.js';
 import { Tricks } from './tricks.js';
 import { VIEWS } from './data.js';
@@ -17,7 +18,7 @@ const clamp = (x, a, b) => x < a ? a : x > b ? b : x, wrap = a => Math.atan2(Mat
 
 export class Sim {
   constructor(world, meta) {
-    this.world = world; this.meta = meta; this.route = meta.route; this.tune = T; this.views = VIEWS[meta.id] || [];
+    this.world = world; this.meta = meta; this.route = meta.route; this.tune = T; this.views = VIEWS[meta.id] || []; this.doors = new Doors(meta, world);
     this.pos = V(); this.vel = V(); this.nose = V(); this.side = V(); this.spot = V(); this.ev = []; // side: the axis up/down turns about
     this.target = new Vector3(...meta.target.p); this.tricks = new Tricks(this);
     this.reset();
@@ -27,7 +28,7 @@ export class Sim {
     Object.assign(this, {
       time: 0, tick: 0, state: 'ready', style: 0, crashes: 0, prog: 0, progS: 0, cp: 0, near: 99, contact: 0, topSpeed: 0, burns: 0, shieldT: 0, spotProg: 0,
       skim: 0, skimT: 0, skimD: 0, skimN: 99, skimV: 0, scorch: 0, scorchT: 0, turn: 0, turnT: 0, threadCd: 0, threadIn: 0, fast: 0, fall: 0, lateS: -99, composed: false, lastTurn: -9, ev: [], log: {}
-    }); this.tricks.reset(); this.load();
+    }); this.doors.n = 0; this.tricks.reset(); this.load();
   }
   // stand upright on the ground below p
   home(p, yaw) {
@@ -48,7 +49,7 @@ export class Sim {
   }
   launch() { if (this.state !== 'ready') return; this.state = 'fly'; this.fire(); }
   respawn() { // back to the last pad or checkpoint, the clock keeps running
-    const q = this.spotProg; this.home(this.spot.clone(), this.spotYaw); this.prog = q; this.progS = this.route[q].s; this.state = 'fly'; this.contact = this.fall = 0; this.skim = this.scorch = this.turn = 0; this.emit('respawn'); this.shot = -9; if (this.barrel) { this.load(); this.fire(); }
+    const q = this.spotProg; this.home(this.spot.clone(), this.spotYaw); this.prog = q; this.progS = this.route[q].s; this.doors.from(this.progS); this.state = 'fly'; this.contact = this.fall = 0; this.skim = this.scorch = this.turn = 0; this.emit('respawn'); this.shot = -9; if (this.barrel) { this.load(); this.fire(); }
   }
   crash(reason) {
     if (this.state !== 'fly') return;
@@ -107,8 +108,8 @@ export class Sim {
     const v = this.vel, p = this.pos, d = v.length() * DT;
     if (d > 0.02) {
       _n.copy(v).normalize();
-      const h = this.world.ray(p, _n, d + T.radius * 0.8);
-      if (h) { this.touch(_n.copy(h.normal), h.mat); if (this.state !== 'fly') { p.copy(h.point); return; } _n.copy(v).normalize(); const d2 = v.length() * DT; if (!this.world.ray(p, _n, d2 + 0.1)) p.addScaledVector(v, DT); }
+      const h = this.doors.ray(p, _n, d + T.radius * 0.8);
+      if (h) { this.touch(_n.copy(h.normal), h.mat); if (this.state !== 'fly') { p.copy(h.point); return; } _n.copy(v).normalize(); const d2 = v.length() * DT; if (!this.doors.ray(p, _n, d2 + 0.1)) p.addScaledVector(v, DT); }
       else p.addScaledVector(v, DT);
     } else p.addScaledVector(v, DT);
     const L = this.landed ? 0 : T.len;
@@ -126,7 +127,8 @@ export class Sim {
     this.movers();
   }
   movers() {
-    const p = this.pos; for (const m of this.meta.movers || []) for (const b of moverBoxes(m, this.time)) {
+    const p = this.pos; if (this.doors.push(p, T.radius + 0.25, _n)) { this.touch(_n, 3); if (this.state !== 'fly') return; }
+    for (const m of this.meta.movers || []) for (const b of moverBoxes(m, this.time)) {
       const r = T.radius + 0.25; _a.set(p.x - b.c[0], p.y - b.c[1], p.z - b.c[2]);
       if (Math.abs(_a.x) + Math.abs(_a.y) + Math.abs(_a.z) > b.h[0] + b.h[1] + b.h[2] + 4) continue;
       let D = 0, inside = true, best = 1e9, bi = 0, sg = 1; const q = [0, 0, 0];
@@ -149,6 +151,8 @@ export class Sim {
       }
     }
   }
+  // the way on from here: with one floor over the other, a start facing back is a start facing lost
+  wayYaw() { const { d } = at(this.route, this.progS + 14); return Math.hypot(d[0], d[2]) > 0.3 ? Math.atan2(-d[0], -d[2]) : this.view; }
   // in the way of something that moves is no place to start again from
   inWay(p) {
     return (this.meta.movers || []).some(m => { if (!m.a) return false; _b.set(...m.b).sub(_l.set(...m.a)); const t = clamp(_u.copy(p).sub(_l).dot(_b) / (_b.lengthSq() || 1), 0, 1); return _u.addScaledVector(_b, -t).length() < (m.w || Math.max(...m.size)) / 2 + 3; });
@@ -159,7 +163,7 @@ export class Sim {
     if (!moving && n.y > 0.7 && mat !== 5 && !this.thrusting && upright && vn < T.land && slide < T.slide) {
       const h = this.world.ray(_a.copy(this.pos).addScaledVector(UP, 0.5), DOWN, 6);
       if (h) {
-        v.set(0, 0, 0); this.landed = true; this.pos.y = h.point.y + T.stand; if (!this.inWay(this.pos)) { this.spot.copy(this.pos); this.spotYaw = this.view; this.spotProg = this.prog; this.barrel = false; } this.emit('land', { hard: vn, mat });
+        v.set(0, 0, 0); this.landed = true; this.pos.y = h.point.y + T.stand; if (!this.inWay(this.pos)) { this.spot.copy(this.pos); this.spotYaw = this.doors.list.length ? this.wayYaw() : this.view; this.spotProg = this.prog; this.barrel = false; } this.emit('land', { hard: vn, mat });
         if (this.fall > 26 && this.progS > this.lateS + 40) { this.tricks.pay('LATE BURN', 60 + (this.fall - 26) * 6); this.lateS = this.progS; } this.fall = 0; return;
       }
     }
@@ -173,7 +177,8 @@ export class Sim {
     const sp = this.vel.length(), p = this.pos;
     // progress, checkpoints, range
     // it only looks a little ahead: whoever leaves the route behind is out of the airspace, not further along
-    const near = nearest(this.route, p.x, p.y, p.z, this.prog, 45); this.prog = near.i;
+    // behind a door that shut the way is done: progress can neither fall back there nor run ahead through a slab
+    if (this.doors.step(p)) this.emit('door'); const D = this.doors, near = nearest(this.route, p.x, p.y, p.z, clamp(this.prog, D.lo, D.hi - 1), 45, D.lo, D.hi); this.prog = near.i;
     this.progS = this.route[this.prog].s;
     const cps = this.meta.checkpoints;
     while (near.d < 45 && this.cp < cps.length - 1 && this.progS > cps[this.cp + 1]) {
@@ -181,7 +186,7 @@ export class Sim {
       if (g && g.mat !== 5) { this.spot.copy(g.point).y += T.stand; this.spotYaw = Math.atan2(-s.d[0], -s.d[2]); this.spotProg = s.i; this.barrel = false; } this.emit('checkpoint', { i: this.cp });
     }
     const r = this.route[near.i], over = p.y - r[1] > (this.meta.ceil || 60) || Math.hypot(p.x - r[0], p.z - r[2]) > (this.meta.range || 130);
-    if (over) { this.warn += dt; if (this.warn > T.outside) this.crash('airspace'); } else this.warn = Math.max(0, this.warn - dt * 0.5);
+    if (over && !D.indoors) { this.warn += dt; if (this.warn > T.outside) this.crash('airspace'); } else this.warn = Math.max(0, this.warn - dt * 0.5);
 
     const c = this.world.closest(p, 9); this.near = c ? c.distance : 99;
     this.nearPoint = c ? c.point : null;

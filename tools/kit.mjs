@@ -229,7 +229,7 @@ export class Level {
     const S = this.start || {}, a = this.route[0], b = this.route[3], sp = S.p || a.slice(0, 3), yaw = S.yaw ?? Math.atan2(-(b[0] - a[0]), -(b[2] - a[2]));
     const Lr = this.route.length_m, nCp = Math.max(1, Math.round(Lr / 330)), cps = this.checkpoints || Array.from({ length: nCp }, (_, i) => i / nCp * Lr);
     const e = this.route.at(-1);
-    const meta = { id: this.id, name: this.name, theme: this.theme, path: this.path, start: { p: sp, yaw, pitch: S.pitch ?? Math.asin(clamp((b[1] - a[1]) / Math.max(1, len(sub(b, a))), -0.9, 0.9)) }, target: { p: e.slice(0, 3), r: 8, yaw: this.targetYaw || 0, kind: this.target || 'tank' }, checkpoints: cps, ceil: this.ceil, range: this.range, movers: this.movers, groups, length: Math.round(Lr), box: [this.min, this.max] };
+    const meta = { id: this.id, name: this.name, theme: this.theme, path: this.path, start: { p: sp, yaw, pitch: S.pitch ?? Math.asin(clamp((b[1] - a[1]) / Math.max(1, len(sub(b, a))), -0.9, 0.9)) }, target: { p: e.slice(0, 3), r: 8, yaw: this.targetYaw || 0, kind: this.target || 'tank' }, checkpoints: cps, ceil: this.ceil, range: this.range, movers: this.movers, doors: this.doors, groups, length: Math.round(Lr), box: [this.min, this.max] };
     const j = Buffer.from(JSON.stringify(meta)), h = Buffer.alloc(4); h.writeUInt32LE(j.length); put(Buffer.concat([h, j]));
     const P = new Int16Array(this.v.length); for (let i = 0; i < P.length; i++) P[i] = Math.round((this.v[i] - origin[i % 3]) / scale); put(Buffer.from(P.buffer));
     const N = new Int8Array(V * 4); for (let i = 0; i < V; i++) for (let k = 0; k < 3; k++) N[i * 4 + k] = clamp(Math.round(this.n[i * 3 + k] * 127), -127, 127); put(Buffer.from(N.buffer));

@@ -82,6 +82,7 @@ export class Gfx {
       else if(id<8.5) col=vec3(.34,.2,.1)*(.7+.6*mid);
       else if(id<10.5){ col=id<9.5?vec3(.40,.09,.07):vec3(.75,.42,.05); float wy=vM.y; }
       else if(id<11.5){ col=vec3(1.,.72,.32); glow=2.2; }
+      else if(id>15.5){ col=id<16.5?vec3(1.,.62,.04):id<17.5?vec3(.03,.27,1.):id<18.5?vec3(1.,.08,.62):vec3(.1,1.,.1); glow=1.9; }
       else if(id>14.5) col=vec3(.80,.62,.25)*(.72+.3*fine+.25*mid);
       else if(id>12.5){ col=id<13.5?vec3(.22,1.,.5):vec3(1.,.1,.05); glow=1.5; }
       else { col=mix(uGrass,uGrass2,smoothstep(.3,.7,mid*.6+fine*.4))*(.75+.6*fine); glow=.12; }
@@ -126,6 +127,19 @@ export class Gfx {
     this.sun.shadow.bias = -0.0012; this.sun.shadow.normalBias = 0.35; this.r.shadowMap.needsUpdate = true;
     this.movers = (meta.movers || []).map(m => { const n = m.type === 'train' ? m.cars : m.arms || 1, g = new THREE.Group(), parts = []; for (let i = 0; i < n; i++) { const o = m.type === 'train' ? this.car(m, i === 0, i === n - 1) : m.look === 'clock' ? this.clockArm(m) : new THREE.Mesh(this.boxGeo(m.size, m.mat ?? 7), this.mat); o.matrixAutoUpdate = false; g.add(o); parts.push(o); } this.scene.add(g); return { m, g, parts }; });
     this.updateMovers(0);
+    for (const d of this.doors || []) { this.scene.remove(d.g); d.g.geometry.dispose(); }
+    this.doors = (meta.doors || []).map(d => { const g = this.shutter(d); g.visible = false; this.scene.add(g); return { g, k: 0, a: d.grow[0] }; });
+  }
+  // heavy, dark and striped. Its origin is the end it rolls out from
+  shutter(d) {
+    const [a, e] = d.grow, b = 3 - a, L = d.size[a], W = d.size[0], T = d.size[b], n = Math.round(L / 3), G = [];
+    const add = (w, l, th, x, u, mat) => { const s = [w, 0, 0], p = [x, 0, 0]; s[a] = l; s[b] = th; p[a] = -e * u; G.push(this.boxGeo(s, mat).translate(...p)); };
+    add(W, L, T * 0.6, 0, L / 2, 3); for (let i = 0; i < n; i++) add(W, L / n - 0.5, T, 0, (i + 0.5) * L / n, 3);
+    for (const u of [1.2, L / 2, L - 1.2]) add(W, 2.4, T + (u < 2 && a === 1 ? 2.4 : 0.3), 0, u, 7); for (const s of [-1, 1]) add(2.4, L, T + (a === 1 ? 2.3 : 0.24), s * (W / 2 - 1.2), L / 2, 7); // over the lit frame: what is shut is dark
+    const o = new THREE.Mesh(mergeGeometries(G), this.mat); o.position.set(...d.c); o.position.setComponent(a, d.c[a] + e * L / 2); return o;
+  }
+  updateDoors(doors, dt) {
+    this.doors.forEach((d, i) => { const to = doors.shut(i) ? 1 : 0; d.k += Math.max(-dt * 4, Math.min(dt * 4, to - d.k)); d.g.visible = d.k > 0.01; d.g.scale.setComponent(d.a, Math.max(0.01, d.k)); });
   }
   boxGeo(s, mat, tint = 0) { const g = new THREE.BoxGeometry(...s), n = g.attributes.position.count, a = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { a[i * 4] = mat; a[i * 4 + 1] = tint; a[i * 4 + 3] = 255; } g.setAttribute('aMat', new THREE.BufferAttribute(a, 4)); return g; }
   car(m, front, last) {

@@ -186,28 +186,61 @@ def('thin-ice', {
   };
 });
 
-// 17 ── back the way you came, one floor lower: fall off the end of each floor, turn round in the air
+// 17 ── back the way you came, one floor lower: fall off the end of each floor, turn round in the air. A closed house: one way through, doors shut behind you
 def('storeys', {
   name: 'Storeys', theme: 'garden', ceil: 27, range: 48, pad: 150, y0: -40, y1: 190, onRoof: true, clearR: 6,
-  path: [[0, 84, 62, 4], [0, 94, 10, 9], [0, 92, -50, 9], [-10, 91, -120, 9], [8, 91, -190, 9], [0, 88, -238, 9], [0, 74, -262, 9], [0, 59, -240, 9], [8, 57, -190, 9], [-10, 57, -120, 9], [0, 55, -52, 9], [0, 40, -26, 9], [0, 25, -48, 9], [-10, 22, -110, 9], [8, 22, -180, 9], [0, 24, -236, 9], [0, 46, -266, 9], [0, 90, -274, 9], [0, 126, -264, 9], [0, 136, -232, 9], [0, 134, -170, 9], [0, 124.5, -110, 4]],
-  valley: [[0, 78, 170, 60], [0, 78, 34, 60], [0, 6, 12, 60], [0, 5, -120, 74], [0, 5, -300, 74], [0, 5, -460, 60]], checkpoints: [0, 180, 420, 645]
+  path: [[0, 84, 62, 4], [0, 94, 10, 9], [0, 92, -50, 9], [-10, 91, -120, 9], [8, 91, -190, 9], [0, 88, -238, 9], [0, 75, -268, 9], [0, 59, -244, 9], [8, 57, -190, 9], [-10, 57, -120, 9], [0, 55, -52, 9], [0, 40, -24, 9], [0, 25, -48, 9], [-10, 22, -110, 9], [8, 22, -180, 9], [0, 23, -240, 9], [0, 25, -300, 9], [0, 46, -332, 9], [0, 90, -336, 9], [0, 124, -332, 9], [0, 137, -304, 9], [0, 133, -250, 9], [0, 124.5, -190, 4]],
+  valley: [[0, 78, 170, 60], [0, 78, 54, 60], [0, 5, 36, 60], [0, 5, -120, 74], [0, 5, -300, 74], [0, 5, -480, 60]]
 }, L => {
-  L.terrain = valley({ wall: 70, run: 60, rough: 2.6, hills: 30, seed: 121, bump: 1.6 }); L.water(3.4, [-140, -420, 140, -290]);
+  L.terrain = valley({ wall: 70, run: 60, rough: 2.6, hills: 30, seed: 121, bump: 1.6 }); L.water(3.4, [-140, -430, 140, -372]);
+  const Z0 = -50, Z1 = -236, ZD = -310, ZE = -358, W = 34, AMBER = 16, BLUE = 17, PINK = 18, GREEN = 19;
+  const S = [[92, -50], [88, -238], [58, -238], [55, -50], [25, -50], [26, -311], [131, -318]].map(([y, z]) => near(L, [0, y, z]));
+  // c, size: the shutter. grow: the axis it rolls out along and from which end. past: well beyond it, there it shuts for good. from: shut before so many others are
+  const wall = (y0, y1, z) => ({ c: [0, (y0 + y1) / 2, z], size: [W * 2, y1 - y0, 1.6], grow: [1, 1] });
+  L.doors = [
+    { ...wall(78.6, 112.4, Z0 - 1.8), past: [[[-40, 77, -235], [40, 114, -72]]] }, { ...wall(76, 112.4, Z1 - 1.8), past: [[[-40, 42, -309], [40, 62, -237]], [[-40, 42, -309], [40, 114, -257]]] },
+    { ...wall(44.6, 76, Z1 - 1.8), past: [[[-40, 43, -216], [40, 78, -52]]] }, { ...wall(42, 76, Z0 + 1.8), past: [[[-40, 8, -49], [40, 28, 30]], [[-40, 8, -30], [40, 78, 30]]] },
+    { ...wall(10.6, 42, Z0 + 1.8), past: [[[-40, 8, -308], [40, 43, -70]]] }, { ...wall(10.6, 42, ZD - 2.4), past: [[[-40, 8, -357], [40, 112, -331]], [[-40, 58, -357], [40, 112, -311]]] },
+    { c: [0, 117.2, (ZD + ZE) / 2], size: [W * 2, 1.6, 46], grow: [2, -1], past: [[[-40, 118, -291], [40, 220, -60]]], from: 5 }
+  ].map((d, i) => ({ s: Math.round(S[i]), ...d }));
+  L.checkpoints = [0, 180, near(L, [null, 57, -204]), near(L, [null, 22, -86]), near(L, [0, 42, -331])].map(Math.round);
   L.after = () => {
-    const Z0 = -50, Z1 = -236, W = 34;
-    for (const y of [79, 45, 11]) { for (let z = Z0; z > Z1 + 1; z -= 31) L.box([0, y - 1.5, z - 15.5], [W * 2, 3, 31], 0, 1); for (const z of [Z0, Z1]) L.box([0, y - 1.4, z], [W * 2, 3.4, 1.6], 0, 7); }
-    L.beam([0, 3.4, -18], [0, 9.6, -51], W * 2, 3, 1);
-    L.box([0, 114.5, (Z0 + Z1) / 2], [W * 2 + 8, 5, Z0 - Z1], 0, 1); for (const z of [Z0, Z1]) L.box([0, 114.5, z], [W * 2 + 8, 5.4, 2], 0, 7);
-    // outer walls with tall slits, on past both ends as far as the turns need
-    for (const s of [-1, 1]) for (let z = 30; z > -332; z -= 14.5) { const end = z > Z0 + 6 || z < Z1 - 2; L.box([s * (W + 2), end ? 50 : 56, z - 5.5], [4, end ? 116 : 122, 11], 0, 1); if (Math.round(z / 14.5) % 2) for (const y of [30, 64, 98]) L.box([s * (W - 0.6), y, z - 12.7], [0.8, 14, 1], 0, 11); }
-    L.box([0, 48, -334], [76, 112, 5], 0, 1); L.box([0, 104.5, -331], [76, 2, 2], 0, 7); L.box([0, 38, 31], [76, 80, 5], 0, 1);
-    for (const y of [40, 74]) L.box([0, y, -330.8], [60, 2.4, 1.4], 0, 7); for (const y of [22, 56]) L.box([0, y, 27.8], [60, 2.4, 1.4], 0, 7);
+    // painted light: arrow heads and stripes on a surface. d: where it points, r: its side, n: out of the surface
+    const on = (c, d, r, n, a, b, h) => [0, 1, 2].map(k => c[k] + d[k] * a + r[k] * b + n[k] * h);
+    const flat = (q, mat, c, d, r, n) => L.hexa([...q.map(([a, b]) => on(c, d, r, n, a, b, -0.1)), ...q.map(([a, b]) => on(c, d, r, n, a, b, 0.14))], mat);
+    const head = (c, d, r, n, mat, w = 7, t = 3.4, l = w * 0.9) => { for (const s of [-1, 1]) flat([[0, 0], [-t, 0], [-l - t, s * w], [-l, s * w]], mat, c, d, r, n); };
+    const X = [1, 0, 0], up = [0, 1, 0], down = [0, -1, 0], out = [0, 0, -1], back = [0, 0, 1];
+    const line = (c, d, r, n, l, mat, w = 1.2) => flat([[0, -w], [0, w], [l, w], [l, -w]], mat, c, d, r, n);
+    // a lit frame round the way on
+    const frame = (y0, y1, z, mat) => { for (const s of [-1, 1]) L.box([s * (W - 1), (y0 + y1) / 2, z], [2, y1 - y0, 1], 0, mat); L.box([0, y1 - 1, z], [W * 2 - 4, 2, 1], 0, mat); };
+    // each floor runs on under the drop that leads to it
+    const floor = (y, a, b, th = 3) => { const n = Math.ceil((a - b) / 31), l = (a - b) / n; for (let i = 0; i < n; i++) L.box([0, y - th / 2, a - l * (i + 0.5)], [W * 2, th, l], 0, 1); };
+    floor(79, 42, Z1); floor(45, Z0, ZD); floor(11, 29, ZE + 1); L.box([0, 114.5, (Z0 + ZD) / 2], [W * 2 + 8, 5, Z0 - ZD], 0, 1); L.box([0, 77.6, Z1], [W * 2, 3.4, 1.6], 0, 7); L.box([0, 43.6, Z0], [W * 2, 3.4, 1.6], 0, 7);
+    // side walls: slits with bars along the floors, shut tight round the ends
+    for (const s of [-1, 1]) for (let z = 30; z > ZE; z -= 14.5) {
+      const end = z > Z0 + 6 || z < Z1 + 6, y1 = z - 11 > Z0 ? 108 : 142, a = Math.max(z - 11, ZE - 2), m = (y1 - 8) / 2, h = y1 + 8; L.box([s * (W + 2), m, (z + a) / 2], [4, h, z - a], 0, 1); if (a < ZE) continue;
+      if (end) L.box([s * (W + 2.4), m, z - 12.75], [2.6, h, 3.7], 0, 1); else for (const o of [-12.15, -13.35]) L.box([s * (W + 2), m, z + o], [0.8, h, 0.5], 0, 3);
+    }
+    L.box([0, 72, ZE], [76, 164, 5], 0, 1); L.box([0, 38, 31], [76, 80, 5], 0, 1); L.box([0, 79.5, ZD], [W * 2, 75, 3], 0, 1); // far end, near end, and the wall between the drop and the shaft
+    L.box([0, 128, Z0 - 2], [W * 2, 24, 4], 0, 1); L.box([0, 129.5, -150], [W * 2, 25, 4], 0, 1);
     // rows of columns and a few half walls
-    for (const y of [79, 45, 11]) for (const x of [-23, 23]) for (let z = Z0 - 6; z > Z1; z -= 29) { L.box([x, y + 15.5, z], [3, 31, 3], 0, 6); L.box([x, y + 28.5, z], [5, 2, 5], 0, 1); }
+    for (const [y, m, zz] of [[79, AMBER, Z1], [45, BLUE, Z1], [11, PINK, ZD + 14]]) for (const x of [-23, 23]) for (let z = Z0 - 6; z > zz; z -= 29) { L.box([x, y + 15.5, z], [3, 31, 3], 0, 6); L.box([x, y + 28.5, z], [5, 2, 5], 0, 1); L.box([x, y + 24, z], [3.5, 2.4, 3.5], 0, m); }
     for (const [x, y, z, w] of [[21, 79, -122, 26], [-20, 79, -190, 28], [-19, 45, -188, 30], [21, 45, -122, 26], [22, 11, -112, 26], [-19, 11, -180, 30]]) { L.box([x, y + 15, z], [w, 31, 3], 0, 1); L.box([x - Math.sign(x) * w / 2, y + 15, z], [1.4, 31, 4.4], 0, 7); }
+    // one colour a floor: arrows along the ground, a lit edge on both sides
+    const run = (y, a, b, mat) => { const d = a > b ? out : back, k = Math.sign(b - a), l = Math.abs(b - a); for (const s of [-1, 1]) L.box([s * (W - 0.4), y + 1.2, (a + b) / 2], [0.8, 1, l], 0, mat); for (let o = 12; o < l; o += 24) head([0, y, a + k * o], d, X, up, mat); };
+    run(79, 20, Z1, AMBER); run(45, Z1, Z0, BLUE); run(11, Z0, ZD, PINK);
+    frame(79, 112, Z0 + 0.6, AMBER); for (const s of [-1, 1]) head([s * 24, 119, Z0], down, X, back, AMBER, 5, 2.6);
+    // the ends: down the wall, along the ground, in at the lit door
+    const turn = (z, top, y, zo, k, mat) => { const N = k > 0 ? back : out; for (let h = top - 13; h > y + 4; h -= 14) head([0, h, z], down, X, N, mat, 14, 7, 9); for (let o = 24; o < Math.abs(zo - z); o += 20) head([0, y, z + k * o], N, X, up, mat, 9, 4.4); };
+    turn(ZD + 1.5, 108, 45, Z1, 1, BLUE); frame(45, 75.8, Z1 - 0.5, BLUE); turn(28.5, 73, 11, Z0, -1, PINK); frame(11, 41.8, Z0 + 0.5, PINK);
+    // the shaft: up the wall and over the edge, back along the roof to the tank
+    frame(11, 41.8, ZD + 2, GREEN); head([0, 11, ZD - 14], out, X, up, GREEN, 9, 4.4); line([0, 11, ZD - 2], out, X, up, 43, GREEN); line([0, 11, ZE + 2.5], up, X, back, 135, GREEN); for (let y = 34; y < 148; y += 16) head([0, y, ZE + 2.5], up, X, back, GREEN, 13, 5.5);
+    for (const s of [-1, 1]) { L.box([s * (W - 0.4), 116.4, (ZD + ZE) / 2], [0.8, 1.2, 45], 0, GREEN); for (let z = -322; z < -180; z += 22) head([s * W, 129, z], back, up, [-s, 0, 0], GREEN, 6, 3.4); }
+    L.box([0, 116, ZD - 1.7], [W * 2, 1.6, 0.6], 0, GREEN); for (let z = -296; z < -212; z += 20) head([0, 117, z], back, X, up, GREEN, 9, 4.4);
+    for (const z of [-292, -246]) { for (const s of [-1, 1]) L.box([s * 27, 130, z], [2, 26, 2], 0, GREEN); L.box([0, 143, z], [56, 2, 2], 0, GREEN); }
     // it has been left to the plants
-    const R = rng(33); for (let i = 0; i < 60; i++) { const y = [79, 45, 11, 117][i % 4], x = (R() < 0.5 ? -1 : 1) * (25 + R() * 6), z = Z0 - 5 - R() * 176; L.ball([x, y + 1.5, z], 2.5 + R() * 3, 12, 2.5 + R() * 2, i, 7, 4); if (R() < 0.35) { L.cyl([x, y, z], [x, y + 8, z], 0.6, 0.4, 8, 6); L.ball([x, y + 9, z], 4, 12, 3, i, 7, 4); } }
-    for (let i = 0; i < 34; i++) palm(L, (i % 2 ? 1 : -1) * (44 + R() * 50), 10 - R() * 400, 12, 7 + R() * 3);
+    const R = rng(33); for (let i = 0; i < 60; i++) { const y = [79, 45, 11, 117][i % 4], x = (R() < 0.5 ? -1 : 1) * (25 + R() * 6), z = y > 100 ? -200 - R() * 90 : Z0 - 5 - R() * 176; L.ball([x, y + 1.5, z], 2.5 + R() * 3, 12, 2.5 + R() * 2, i, 7, 4); if (R() < 0.35) { L.cyl([x, y, z], [x, y + 8, z], 0.6, 0.4, 8, 6); L.ball([x, y + 9, z], 4, 12, 3, i, 7, 4); } }
+    for (let i = 0; i < 34; i++) palm(L, (i % 2 ? 1 : -1) * (46 + R() * 48), 10 - R() * 400, 12, 7 + R() * 3);
   };
 });
 
