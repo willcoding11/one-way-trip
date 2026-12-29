@@ -297,14 +297,14 @@ export class Race {
   url(code) { const u = new URL(location.href); if (code) u.searchParams.set('room', code); else u.searchParams.delete('room'); tab.set('room', code); history.replaceState(null, '', u); }
   link() { return `${location.origin}${location.pathname}?room=${this.net.R.code}`; }
   async connect(f, text) {
-    if (this.busy) return; const D = this.c.D; D.name = $('oName').value.trim() ? cleanName($('oName').value) : ''; this.c.save.write(); this.c.full(); this.err = ''; this.busy = text; this.fill();
+    if (this.busy) return; const D = this.c.D; D.name = $('oName').value.trim() ? cleanName($('oName').value) : ''; this.c.save.write(); this.c.full(); this.err = ''; this.busy = text; this.fill(); await this.c.app?.fresh(this.asked);
     try { await f(D.name || 'Pilot'); this.busy = ''; this.url(this.net.R.code); this.fill(); } catch (e) { if (e.message === 'stopped') return; this.busy = ''; this.err = WHY[e.message] || WHY.service; this.url(''); if (!WHY[e.message]) console.error(e); this.fill(); }
   }
-  create() { return this.connect(x => this.net.create(x, this.wear), 'Opening a room'); }
-  join() { const code = cleanCode($('oIn').value); if (code.length !== 6) { this.err = WHY.code; return this.fill(); } return this.connect(x => this.net.join(code, x, this.wear), 'Looking for the room'); }
+  create() { this.asked = ''; return this.connect(x => this.net.create(x, this.wear), 'Opening a room'); }
+  join() { const code = cleanCode($('oIn').value); if (code.length !== 6) { this.err = WHY.code; return this.fill(); } this.asked = code; return this.connect(x => this.net.join(code, x, this.wear), 'Looking for the room'); }
   // from a link, or back after a reload of this tab
   open(code) {
-    code = cleanCode(code); const back = tab.get('room') === code; $('oIn').value = code; $('room').classList.add('asked'); this.fill(); this.c.show('room');
+    code = cleanCode(code); const back = tab.get('room') === code; $('oIn').value = code; $('room').classList.add('asked'); this.fill(); this.c.show('room'); this.asked = code;
     if (back) this.connect(async x => { const s = this.wear; for (let i = 0; i < 3; i++) try { return await this.net.join(code, x, s); } catch (e) { if (!(e.message === 'nobody' && i < 2) && !(e.message === 'service' && i < 2)) { if (e.message === 'nobody') break; throw e; } await new Promise(r => setTimeout(r, 1500)); } return this.net.create(x, s, code); }, 'Back to the room'); // it was the only one in there: open it again
     else if (this.c.D.name) this.join(); else { this.err = ''; $('oName').focus(); }
   }
