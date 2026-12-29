@@ -1,4 +1,5 @@
 // Game loop, camera, screens.
+import { fmt, num, dec, NO_TIME } from './format.js';
 import * as THREE from 'three';
 import { Gfx } from './gfx.js';
 import { Fx } from './fx.js';
@@ -18,8 +19,6 @@ import { Blast } from './blast.js';
 
 const $ = id => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), DOWN = V(0, -1, 0);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), rnd = (a, b) => a + Math.random() * (b - a), D = save.d;
-const fmt = t => { const c = Math.floor(t * 100 + 1e-6); return `${Math.floor(c / 6000)}:${String(Math.floor(c / 100) % 60).padStart(2, '0')},${String(c % 100).padStart(2, '0')}`; };
-const num = n => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, '.');
 
 const gfx = new Gfx($('view')), fx = new Fx(gfx.scene, gfx.cam), snd = new Audio();
 let screen = 'load', prevScreen = 'home', sim = null, level = null, lv = null, acc = 0, clock = 0, last = performance.now(), paused = false, deadT = 0, doneT = 0, shake = 0, menuT = 0, nextIdle = 5, splits = [], roomT = 0, roomV = 0, nearWas = 99, offT = 9, slow = 1, frozen = false;
@@ -136,7 +135,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-go]'
 function fillHome() { $('nextName').textContent = nextLevel().name; }
 function fillBoard() {
   const n = LEVELS.filter(l => D.best[l.id]).length; $('bCount').textContent = `${n} of ${LEVELS.length} delivered`; const R = $('rows'); R.textContent = ''; const cur = nextLevel();
-  LEVELS.forEach((l, i) => { const b = document.createElement('button'), r = D.best[l.id], ok = unlocked(i); b.className = 'row' + (l === cur ? ' cur' : ''); b.disabled = !ok; b.innerHTML = `<span class="no">${i + 1}</span><span class="nm">${l.name}</span><span class="via">${ok ? l.via : `Opens after ${i - 2} deliveries`.replace(' 1 deliveries', ' 1 delivery')}</span><span class="n best">${r ? fmt(r.t) : ok ? '-:--,--' : ''}</span><span class="n sty">${r ? num(r.style) : ''}</span><i class="medal m${r ? medalFor(l, r.t) : 0}"></i>`; b.onclick = () => play(l.id); R.append(b); if (ok) flap(b.querySelector('.nm'), i); });
+  LEVELS.forEach((l, i) => { const b = document.createElement('button'), r = D.best[l.id], ok = unlocked(i); b.className = 'row' + (l === cur ? ' cur' : ''); b.disabled = !ok; b.innerHTML = `<span class="no">${i + 1}</span><span class="nm">${l.name}</span><span class="via">${ok ? l.via : `Opens after ${i - 2} deliveries`.replace(' 1 deliveries', ' 1 delivery')}</span><span class="n best">${r ? fmt(r.t) : ok ? NO_TIME : ''}</span><span class="n sty">${r ? num(r.style) : ''}</span><i class="medal m${r ? medalFor(l, r.t) : 0}"></i>`; b.onclick = () => play(l.id); R.append(b); if (ok) flap(b.querySelector('.nm'), i); });
 }
 // split-flap letters settling, once per visit
 function flap(el, i) { const w = el.textContent, A = 'ABCDEFGHIKLMNOPRSTUW'; let k = -i * 0.8; const f = () => { k += 1.4; if (k >= w.length || !el.isConnected) { el.textContent = w; return; } el.textContent = [...w].map((c, j) => j < k || c === ' ' ? c : A[Math.random() * A.length | 0].toLowerCase()).join(''); setTimeout(f, 28); }; f(); }
@@ -174,7 +173,7 @@ function event(e) {
     case 'bump': if (e.vn > 2) { snd.play('bump' + (1 + Math.random() * 3 | 0), clamp(e.vn / 16, 0.12, 0.85), rnd(0.88, 1.1)); fx.bump(t1.copy(sim.pos).addScaledVector(e.n, -0.5), e.n); shake = Math.max(shake, e.vn / 34); } break;
     case 'crash': missile.stop(); boomAt.copy(sim.pos); fx.boom(sim.pos, false, sim.pos.y - 6); snd.play(e.reason === 'water' ? 'splash' : 'crash', 0.75, rnd(0.94, 1.05)); shake = 1; deadT = 0; msg(WHY[e.reason] || WHY.wall, 9); break;
     case 'respawn': msg(''); snap(); cam.pitch = 0; break;
-    case 'checkpoint': { splits[e.i] = sim.time; const b = D.best[lv.id]?.splits?.[e.i], s = $('split'); if (b) { const d = sim.time - b; s.textContent = `${d < 0 ? '-' : '+'}${Math.abs(d).toFixed(2).replace('.', ',')}`; s.className = 'px ' + (d < 0 ? 'good' : 'bad'); splitT = 1.6; } break; }
+    case 'checkpoint': { splits[e.i] = sim.time; const b = D.best[lv.id]?.splits?.[e.i], s = $('split'); if (b) { const d = sim.time - b; s.textContent = `${d < 0 ? '-' : '+'}${dec(Math.abs(d))}`; s.className = 'px ' + (d < 0 ? 'good' : 'bad'); splitT = 1.6; } break; }
     case 'style': pop(e); break;
     case 'win': win(); break;
   }
@@ -285,7 +284,7 @@ const S3 = V(), guideP = V(); let guide = 0, guideT = 0;
 function hud(dt) {
   if (screen !== 'fly') return; const s = sim; if (race.on) race.tags(); $('time').textContent = fmt(s.time); if (shownStyle !== s.style) { shownStyle = Math.min(s.style, shownStyle + Math.max(1, Math.ceil((s.style - shownStyle) * Math.min(1, dt * 14)))); $('style').lastChild.textContent = num(shownStyle); }
   $('speed').firstChild.textContent = Math.round(s.vel.length());
-  if (splitT > 0 && (splitT -= dt) <= 0) $('split').textContent = ''; if (s.warn > 0.1 && s.state === 'fly') msg(`TURN BACK ${Math.max(0, T.outside - s.warn).toFixed(1).replace('.', ',')}`, 0.1, 'warn'); else if (msgT > 0 && (msgT -= dt) <= 0) msg('');
+  if (splitT > 0 && (splitT -= dt) <= 0) $('split').textContent = ''; if (s.warn > 0.1 && s.state === 'fly') msg(`TURN BACK ${dec(Math.max(0, T.outside - s.warn), 1)}`, 0.1, 'warn'); else if (msgT > 0 && (msgT -= dt) <= 0) msg('');
   // marker: the furthest point of the route it can see from here without a gap in between, then the tank. The number is the way still to go
   const m = $('mark'), R = level.meta.route, len = R.at(-1).s; if (!D.set.guide || s.state !== 'fly') { m.style.display = 'none'; return; }
   if ((guideT -= dt) < 0) { guideT = 0.12; let q = Math.min(len, s.progS + 26); for (let k = q, miss = 0; k < Math.min(len, s.progS + 320) && miss < 2; k += 11) { t1.set(...at(R, k).p).sub(s.pos); const l = t1.length(); if (level.world.ray(s.pos, t1.divideScalar(l || 1), l)) miss++; else { miss = 0; q = k; } } guide = q > len - 14 ? len : q; }
