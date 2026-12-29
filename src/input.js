@@ -15,19 +15,20 @@ export class Input {
   }
   release() { this.clear(); }
   clear() { this.k.clear(); Object.assign(this.pad, { x: 0, y: 0, go: false }); Object.assign(this.look, { x: 0, y: 0 }); document.getElementById('tGo').classList.remove('on'); }
-  initTouch() { // the left thumb turns the nose, the right one burns
-    const z = document.getElementById('touch'), st = document.getElementById('stick'), kn = st.firstElementChild, B = document.getElementById('tGo'), RAD = 54; let sid = null, gid = null, ox = 0, oy = 0;
+  initTouch() { // the left thumb turns the nose, the right one burns. The stick never moves: wherever the thumb lands counts at once, outside the ring as full
+    const z = document.getElementById('touch'), st = document.getElementById('stick'), kn = st.firstElementChild, B = document.getElementById('tGo'), RAD = 54; let sid = null, gid = null;
+    const c = v => Math.abs(v) < 0.16 ? 0 : Math.sign(v) * Math.pow((Math.abs(v) - 0.16) / 0.84, 1.3), stick = e => {
+      const r = st.getBoundingClientRect(); let x = e.clientX - (r.left + r.right) / 2, y = e.clientY - (r.top + r.bottom) / 2; const l = Math.hypot(x, y), k = Math.min(1, l / RAD) / (l || 1); x *= k; y *= k;
+      kn.style.transform = `translate(${x * RAD}px,${y * RAD}px)`; this.pad.x = c(x); this.pad.y = c(y);
+    };
     z.addEventListener('pointerdown', e => {
       if (e.pointerType === 'mouse') { this.touch = false; this.on.device?.(); return; } if (!this.touch) { this.touch = true; this.on.device?.(); } e.preventDefault(); this.on.tap?.(); try { z.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
       if (e.clientX > innerWidth * 0.55) { gid = e.pointerId; this.pad.go = true; B.classList.add('on'); }
-      else if (sid === null) { sid = e.pointerId; ox = e.clientX; oy = e.clientY; st.style.cssText = `left:${ox}px;top:${oy}px;opacity:1`; kn.style.transform = ''; }
+      else if (sid === null) { sid = e.pointerId; st.classList.add('on'); stick(e); }
     });
-    z.addEventListener('pointermove', e => {
-      if (e.pointerId !== sid) return; let x = e.clientX - ox, y = e.clientY - oy; const l = Math.hypot(x, y); if (l > RAD * 1.35) { ox += x * (1 - RAD * 1.35 / l); oy += y * (1 - RAD * 1.35 / l); st.style.left = ox + 'px'; st.style.top = oy + 'px'; }
-      const k = Math.min(1, l / RAD) / (l || 1); x *= k; y *= k; kn.style.transform = `translate(${x * RAD}px,${y * RAD}px)`; const c = v => Math.abs(v) < 0.16 ? 0 : Math.sign(v) * Math.pow((Math.abs(v) - 0.16) / 0.84, 1.3); this.pad.x = c(x); this.pad.y = c(y);
-    });
-    const up = e => { if (e.pointerId === sid) { sid = null; this.pad.x = this.pad.y = 0; st.style.cssText = ''; kn.style.transform = ''; } if (e.pointerId === gid) { gid = null; this.pad.go = false; B.classList.remove('on'); } };
-    z.addEventListener('pointerup', up); z.addEventListener('pointercancel', up);
+    z.addEventListener('pointermove', e => { if (e.pointerId === sid) stick(e); });
+    const up = e => { if (e.pointerId === sid) { sid = null; this.pad.x = this.pad.y = 0; st.classList.remove('on'); kn.style.transform = ''; } if (e.pointerId === gid) { gid = null; this.pad.go = false; B.classList.remove('on'); } };
+    z.addEventListener('pointerup', up); z.addEventListener('pointercancel', up); z.addEventListener('lostpointercapture', up);
   }
   // like a plane's stick: down pulls the nose up. "Invert up and down" off turns that round
   read() {
