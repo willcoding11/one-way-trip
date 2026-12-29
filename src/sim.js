@@ -3,6 +3,8 @@
 import { Vector3 } from 'three';
 import { moverBoxes } from './movers.js';
 import { nearest, at } from './route.js';
+import { Tricks } from './tricks.js';
+import { VIEWS } from './data.js';
 
 export const DT = 1 / 120;
 // Every number of the flight model. thrust, gravity: m/s2. turn: how fast the nose swings, rad/s. drag: per metre, top speed is about sqrt(thrust / drag).
@@ -10,21 +12,21 @@ export const DT = 1 / 120;
 export const T = { thrust: 64, gravity: 25, turn: 4.4, drag: 0.0017, crash: 21, land: 15, slide: 16, stand: 1.45, outside: 1.6, radius: 0.5, len: 0.95 };
 const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), UP = V(0, 1, 0), DOWN = V(0, -1, 0);
 const _a = V(), _b = V(), _c = V(), _n = V(), _p = V(), _t = V(), _l = V(), _u = V(), _h = V();
-const clamp = (x, a, b) => x < a ? a : x > b ? b : x, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+const clamp = (x, a, b) => x < a ? a : x > b ? b : x, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), ramp = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 
 export class Sim {
   constructor(world, meta) {
-    this.world = world; this.meta = meta; this.route = meta.route; this.tune = T;
+    this.world = world; this.meta = meta; this.route = meta.route; this.tune = T; this.views = VIEWS[meta.id] || [];
     this.pos = V(); this.vel = V(); this.nose = V(); this.side = V(); this.spot = V(); this.ev = []; // side: the axis up/down turns about
-    this.target = new Vector3(...meta.target.p);
+    this.target = new Vector3(...meta.target.p); this.tricks = new Tricks(this);
     this.reset();
   }
   reset() {
     const s = this.meta.start; this.home(V(...s.p), s.yaw);
     Object.assign(this, {
       time: 0, tick: 0, state: 'ready', style: 0, crashes: 0, prog: 0, progS: 0, cp: 0, near: 99, contact: 0, topSpeed: 0, burns: 0, shieldT: 0, spotProg: 0,
-      skim: 0, skimT: 0, skimD: 0, skimN: 99, scorch: 0, scorchT: 0, turn: 0, turnT: 0, threadCd: 0, threadIn: 0, fast: 0, fall: 0, lateS: -99, composed: false, lastTurn: -9, ev: [], log: {}
-    });
+      skim: 0, skimT: 0, skimD: 0, skimN: 99, skimV: 0, scorch: 0, scorchT: 0, turn: 0, turnT: 0, threadCd: 0, threadIn: 0, fast: 0, fall: 0, lateS: -99, composed: false, lastTurn: -9, ev: [], log: {}
+    }); this.tricks.reset();
   }
   // stand upright on the ground below p
   home(p, yaw) {
@@ -42,7 +44,7 @@ export class Sim {
   }
   crash(reason) {
     if (this.state !== 'fly') return;
-    this.state = 'dead'; this.crashes++; this.emit('crash', { reason, speed: this.vel.length() }); this.vel.set(0, 0, 0); this.thrusting = false;
+    this.state = 'dead'; this.crashes++; this.tricks.lost(); this.emit('crash', { reason, speed: this.vel.length() }); this.vel.set(0, 0, 0); this.thrusting = false;
   }
   // x: towards the right of the picture, y: back towards the camera
   turnNose(x, y) {
@@ -54,12 +56,19 @@ export class Sim {
     if (x) { _a.copy(n); const c = Math.cos(w * x), k = Math.sin(w * x); n.multiplyScalar(c).addScaledVector(s, k); s.multiplyScalar(c).addScaledVector(_a, -k); }
     n.normalize(); s.addScaledVector(n, -s.dot(n)).normalize();
   }
-  // the picture turns to where the flight goes, at low speed to where the nose leans
+  // how much of a steady picture there is here, 0..1: comes in over the 20 m before the stretch, goes out over z.out metres after it
+  steady() {
+    const s = this.progS; for (const z of this.views) { const k = ramp(z.s[0] - 20, z.s[0], s) * (1 - ramp(z.s[1], z.s[1] + z.out, s)); if (k > 0) return { z, k }; } return { z: null, k: 0 };
+  }
+  // the picture turns to where the flight goes, at low speed to where the nose leans; in a steady stretch it keeps looking one way and only leans a little to where it drifts
   turnView() {
+    const { z: hold, k: held } = this.steady(); if (hold) {
+      const lean = Math.atan2(this.vel.x * Math.cos(hold.yaw) - this.vel.z * Math.sin(hold.yaw), 10) * hold.follow; this.view = wrap(this.view + clamp(wrap(hold.yaw - lean - this.view) * 2.2, -2.4, 2.4) * held * DT); if (held > 0.999) return;
+    }
     const v = this.vel, n = this.nose, fx = -Math.sin(this.view), fz = -Math.cos(this.view), sp = Math.hypot(v.x, v.z), k = Math.min(1.6, sp * 0.05) / (sp || 1);
     let x = v.x * k, z = v.z * k; if (n.x * fx + n.z * fz > -0.25) { const q = this.landed ? 0.8 : 0.55; x += n.x * q; z += n.z * q; }
     const m = Math.hypot(x, z); if (m < 0.12) return; const e = wrap(Math.atan2(-x, -z) - this.view);
-    this.view = wrap(this.view + clamp(e * 2.6 * Math.min(1, m), -2.4, 2.4) * DT);
+    this.view = wrap(this.view + clamp(e * 2.6 * Math.min(1, m), -2.4, 2.4) * (1 - held) * DT);
   }
   stand(x, y) { // on its fins: leans while a key is held, otherwise rights itself
     if (x || y) { _t.copy(this.nose); this.turnNose(x, y); if (this.nose.y < 0.5) this.nose.copy(_t); } else this.nose.lerp(UP, 1 - Math.exp(-DT * 7)).normalize();
@@ -83,7 +92,7 @@ export class Sim {
     }
     this.contact = Math.max(0, this.contact - DT);
     this.move(); this.turnView(); if (this.state !== 'fly') return;
-    if (this.tick % 4 === 0) this.score(DT * 4); if (this.state !== 'fly') return;
+    this.tricks.step(x, y, T.turn * DT, DT); if (this.tick % 4 === 0) this.score(DT * 4); if (this.state !== 'fly') return;
     if (this.pos.distanceTo(this.target) < (this.meta.target.r || 5) && this.progS > this.route.at(-1).s - 90) this.win();
   }
   move() {
@@ -143,7 +152,7 @@ export class Sim {
       const h = this.world.ray(_a.copy(this.pos).addScaledVector(UP, 0.5), DOWN, 6);
       if (h) {
         v.set(0, 0, 0); this.landed = true; this.pos.y = h.point.y + T.stand; if (!this.inWay(this.pos)) { this.spot.copy(this.pos); this.spotYaw = this.view; this.spotProg = this.prog; } this.emit('land', { hard: vn, mat });
-        if (this.fall > 26 && this.progS > this.lateS + 40) { this.award('LATE BURN', 60 + (this.fall - 26) * 6); this.lateS = this.progS; } this.fall = 0; return;
+        if (this.fall > 26 && this.progS > this.lateS + 40) { this.tricks.pay('LATE BURN', 60 + (this.fall - 26) * 6); this.lateS = this.progS; } this.fall = 0; return;
       }
     }
     if (mat === 5) { this.crash('water'); return; } // it does not float
@@ -170,30 +179,30 @@ export class Sim {
     this.nearPoint = c ? c.point : null;
     if (this.landed) return;
     if (sp > 26 && c && c.distance < 7.5) { this.skim += Math.pow(1.12 - c.distance / 7.5, 1.4) * sp * dt * 3.2; this.skimT = 0.28; this.skimD += dt; }
-    if (sp > 32 && c) this.skimN = Math.min(this.skimN, c.distance);
-    if ((this.skimT -= dt) <= 0 && this.skim) { if (this.skimD < 0.3 && this.skimN < 7.5) this.award('NEAR MISS', 30 + (7.5 - this.skimN) * 18); else this.award(this.skim > 180 ? 'WALL HUGGER' : 'SKIM', Math.min(this.skim, 450)); this.skim = this.skimD = 0; this.skimN = 99; }
+    if (sp > 32 && c && c.distance < this.skimN) { this.skimN = c.distance; this.skimV = sp; }
+    if ((this.skimT -= dt) <= 0 && this.skim) { if (this.skimD * this.skimV < 22 && this.skimN < 5) this.tricks.pay('NEAR MISS', (20 + (5 - this.skimN) * 22) * clamp(this.skimV / 45, 0.6, 1.6)); /* past something, not along it */ else this.tricks.pay(this.skim > 180 ? 'WALL HUGGER' : 'SKIM', Math.min(this.skim, 450)); this.skim = this.skimD = 0; this.skimN = 99; }
     if (this.thrusting && sp > 15) {
       _b.copy(this.nose).negate(); const h = this.world.ray(p, _b, 7);
       if (h) { this.scorch += dt * 240; this.scorchT = 0.3; }
       this.burn = h ? h.point.clone() : null;
     } else this.burn = null;
-    if ((this.scorchT -= dt) <= 0 && this.scorch) { this.award('SCORCH', Math.min(this.scorch, 360)); this.scorch = 0; }
-    if ((this.turnT -= dt) <= 0 && this.turn) { if (this.turn > 22) this.award('HARD TURN', Math.min(this.turn * 1.3, 320)); this.turn = 0; }
-    if (sp > 62) { if ((this.fast += dt) > 1.2) { this.award('FLAT OUT', 75); this.fast = -1.2; } } else this.fast = 0;
+    if ((this.scorchT -= dt) <= 0 && this.scorch) { this.tricks.pay('SCORCH', Math.min(this.scorch, 360)); this.scorch = 0; }
+    if ((this.turnT -= dt) <= 0 && this.turn) { if (this.turn > 22) this.tricks.pay('HARD TURN', Math.min(this.turn * 1.3, 320)); this.turn = 0; }
+    if (sp > 62) { if ((this.fast += dt) > 1.2) { this.tricks.pay('FLAT OUT', 75); this.fast = -1.2; } } else this.fast = 0;
     this.threadCd -= dt;
     if (sp > 28 && this.threadCd <= 0) {
       _n.copy(this.vel).normalize(); _l.crossVectors(_n, UP).normalize(); _u.crossVectors(_l, _n);
       const w = x => { const a = this.world.ray(p, x, 13); if (!a) return 0; const b = this.world.ray(p, _b.copy(x).negate(), 13); return b ? a.distance + b.distance : 0; };
       const h1 = w(_l), h2 = w(_u), m = Math.min(h1 || 99, h2 || 99);
-      if (m < 21) { if ((this.threadIn = (this.threadIn || 0) + dt) > 0.03) { this.award('THREADED', 40 + (21 - m) * 12); this.threadCd = 1.4; this.threadIn = 0; } } else this.threadIn = 0;
+      if (m < 21) { if ((this.threadIn = (this.threadIn || 0) + dt) > 0.03) { this.tricks.pay('THREADED', 40 + (21 - m) * 12); this.threadCd = 1.4; this.threadIn = 0; } } else this.threadIn = 0;
     }
   }
   flush() { // bank whatever style is still building up
-    if (this.skim) this.award('SKIM', Math.min(this.skim, 450)); if (this.scorch) this.award('SCORCH', Math.min(this.scorch, 360));
-    if (this.turn > 22) this.award('HARD TURN', Math.min(this.turn * 1.3, 320)); this.skim = this.scorch = this.turn = 0;
+    if (this.skim) this.tricks.pay('SKIM', Math.min(this.skim, 450)); if (this.scorch) this.tricks.pay('SCORCH', Math.min(this.scorch, 360));
+    if (this.turn > 22) this.tricks.pay('HARD TURN', Math.min(this.turn * 1.3, 320)); this.skim = this.scorch = this.turn = 0;
   }
   win() {
-    this.state = 'done'; this.flush(); this.award('DIRECT HIT', 200);
+    this.state = 'done'; this.flush(); this.tricks.tank(); this.award('DIRECT HIT', 200);
     if (this.vel.length() > 55) this.award('FULL SEND', 120);
     if (this.time - this.lastTurn < 0.6) this.award('LAST SECOND', 100);
     if (!this.crashes) this.award('CLEAN RUN', 250);
