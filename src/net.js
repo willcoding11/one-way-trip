@@ -6,19 +6,21 @@ import { LEVELS } from './data.js';
 import { SKINS } from './missile.js';
 
 export const MAX = 8, REC = 32, VERSION = 1;
-const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', EPOCHS = 4, CLOSING = 40, LIMIT = 240;
+const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', EPOCHS = 4, CLOSING = 40, IDLE = 20;
+export const LIMIT = 240;
 const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }] }; // no relay: none exists that is free, works and needs no account
 const sec = () => performance.now() / 1000, wait = s => new Promise(r => setTimeout(r, s * 1000));
 const rand = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => ABC[b & 31]).join('');
 const id = (code, epoch) => `onewaytrip-${code}-${epoch}`;
 export const cleanCode = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
-export const cleanName = s => (typeof s === 'string' ? s : '').normalize('NFC').replace(/[^\p{L}\p{N} ._'!?-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 12) || 'Pilot';
+export const letters = s => (typeof s === 'string' ? s : '').normalize('NFC').replace(/[^\p{L}\p{N} ._'!?-]/gu, '');
+export const cleanName = s => letters(s).replace(/\s+/g, ' ').trim().slice(0, 12) || 'Pilot';
 const num = (x, a, b, d = a) => Number.isFinite(x) ? Math.max(a, Math.min(b, x)) : d;
 const cleanSkin = s => SKINS.some(k => k.id === s) ? s : 'standard', cleanLevel = s => LEVELS.some(l => l.id === s) ? s : LEVELS[0].id;
 const okPid = s => typeof s === 'string' && /^[A-Z0-9]{12}$/.test(s);
 function cleanRoom(r) {
   if (!r || typeof r !== 'object' || !Array.isArray(r.members) || !Array.isArray(r.fins) || !['lobby', 'load', 'race', 'done'].includes(r.phase) || !okPid(r.host)) return null;
-  const slots = new Set(), members = r.members.slice(0, MAX).filter(m => m && okPid(m.pid) && Number.isInteger(m.slot) && m.slot >= 0 && m.slot < MAX && !slots.has(m.slot) && slots.add(m.slot)).map(m => ({ pid: m.pid, slot: m.slot, n: num(m.n, 0, 1e6), name: cleanName(m.name), skin: cleanSkin(m.skin), racing: !!m.racing, ready: !!m.ready, away: !!m.away, wins: num(m.wins, 0, 999) }));
+  const slots = new Set(), members = r.members.slice(0, MAX).filter(m => m && okPid(m.pid) && Number.isInteger(m.slot) && m.slot >= 0 && m.slot < MAX && !slots.has(m.slot) && slots.add(m.slot)).map(m => ({ pid: m.pid, slot: m.slot, n: num(m.n, 0, 1e6), name: cleanName(m.name), skin: cleanSkin(m.skin), racing: !!m.racing, ready: !!m.ready, ran: !!m.ran, away: !!m.away, wins: num(m.wins, 0, 999) }));
   const fins = r.fins.slice(0, MAX * 2).filter(f => f && okPid(f.pid)).map(f => ({ pid: f.pid, slot: num(f.slot, 0, MAX - 1) | 0, name: cleanName(f.name), t: num(f.t, 0, 999), style: num(f.style, 0, 99999) }));
   return { code: cleanCode(r.code), epoch: num(r.epoch, 0, EPOCHS - 1) | 0, host: r.host, phase: r.phase, level: cleanLevel(r.level), race: num(r.race, 0, 1e6) | 0, t0: num(r.t0, -1e9, 1e9, 0), over: num(r.over, 0, 1e9, 0), members, fins };
 }
@@ -42,10 +44,13 @@ class Link {
   close() { if (this.dead) return; this.dead = true; try { this.f?.close(); this.conn.close(); } catch { /* gone already */ } this.onclose?.(); }
 }
 
+// kept for this tab, so that a reload comes back as the same player
+export const tab = { get: k => { try { return sessionStorage.getItem('owt.' + k) || ''; } catch { return ''; } }, set: (k, v) => { try { sessionStorage.setItem('owt.' + k, v); } catch { /* private window */ } } };
+
 export class Net {
   // on: room(R, old) state changed, snap(slot, DataView), hit(m), note(text) small news, wait(text or '') reconnecting, down(text) out of the room
-  constructor(on) { this.on = on; this.pid = rand(12); this.R = null; this.lag = this.loss = 0; this.job = 0; this.reset(); setInterval(() => this.tick(), 250); addEventListener('pagehide', () => this.bye()); }
-  reset() { this.job++; this.up?.close(); for (const l of [...this.links?.values() || []]) l.close(); this.peer?.destroy(); this.peer = this.up = null; this.links = new Map(); this.R = null; this.offset = 0; this.pings = []; this.pingT = 0; this.latest = new Map(); this.flushT = 0; this.flushing = 0; this.away = {}; this.hitT = {}; this.tickT = sec(); }
+  constructor(on) { this.on = on; this.pid = okPid(tab.get('pid')) ? tab.get('pid') : rand(12); tab.set('pid', this.pid); this.R = null; this.lag = this.loss = 0; this.job = 0; this.reset(); setInterval(() => this.tick(), 250); addEventListener('pagehide', () => this.bye(true)); }
+  reset() { this.job++; this.up?.close(); for (const l of [...this.links?.values() || []]) l.close(); this.peer?.destroy(); this.peer = this.up = null; this.links = new Map(); this.R = null; this.offset = 0; this.pings = []; this.pingT = 0; this.latest = new Map(); this.flushT = 0; this.flushing = 0; this.away = {}; this.hitT = {}; this.active = {}; this.tickT = sec(); }
   now() { return sec() + this.offset; }
   get isHost() { return !!this.R && this.R.host === this.pid; }
   get self() { return this.R?.members.find(m => m.pid === this.pid); }
@@ -74,17 +79,21 @@ export class Net {
   }
 
   // ---- entering a room
-  async create(name, skin, level) {
+  async create(name, skin, level, old) {
     this.reset(); const job = this.job;
     for (let i = 0; ; i++) {
-      const code = rand(6); let p; try { p = await this.open(id(code, 0)); } catch (e) { if (e.message === 'taken' && i < 3) continue; throw e; } if (job !== this.job) { p.destroy(); throw new Error('stopped'); }
+      const code = old || rand(6); let p; try { p = await this.open(id(code, 0)); } catch (e) { if (e.message !== 'taken' || i > 2) throw e; if (old) await wait(1.5); if (job !== this.job) throw new Error('stopped'); continue; } if (job !== this.job) { p.destroy(); throw new Error('stopped'); }
       this.host(p, { code, epoch: 0, host: this.pid, phase: 'lobby', level: cleanLevel(level), race: 0, t0: 0, over: 0, fins: [], members: [{ pid: this.pid, slot: 0, n: 0, name: cleanName(name), skin: cleanSkin(skin), racing: false, ready: false, away: false, wins: 0 }] }); return this.R;
     }
   }
   async join(code, name, skin) {
     this.reset(); const job = this.job; this.hello = { name: cleanName(name), skin: cleanSkin(skin) }; code = cleanCode(code); if (code.length !== 6) throw new Error('code');
     const p = await this.open(); if (job !== this.job) { p.destroy(); throw new Error('stopped'); } this.peer = p;
-    try { return await this.enter(await this.seek(p, [[id(code, 0)], [1, 2, 3].map(e => id(code, e))], 14)); } catch (e) { if (job === this.job) this.reset(); throw e; }
+    for (let i = 0; ; i++) {
+      try { return await this.enter(await this.seek(p, [[id(code, 0)], [1, 2, 3].map(e => id(code, e))], 14)); }
+      catch (e) { if (job !== this.job) throw new Error('stopped'); if (e.message !== 'again' || i > 3) { this.reset(); throw e; } } // still there from before a reload, or a second tab: then it is another player
+      if (i === 2) { this.pid = rand(12); tab.set('pid', this.pid); } else await wait(1.2); if (job !== this.job) throw new Error('stopped');
+    }
   }
   // says hello over a fresh link and waits for the room state
   enter(l) {
@@ -125,7 +134,7 @@ export class Net {
 
   // ---- being the host
   host(p, R) {
-    this.peer = p; const t = sec(); this.links = new Map(); this.away = {}; for (const m of R.members) if (m.pid !== this.pid) { this.away[m.pid] = t; m.away = true; } this.tickT = this.loadT = t; p.on('connection', c => this.accept(c)); this.set(R);
+    this.peer = p; const t = sec(); this.links = new Map(); this.away = {}; for (const m of R.members) if (m.pid !== this.pid) { this.away[m.pid] = t; m.away = true; } this.tickT = this.loadT = this.raceT = t; this.active = {}; p.on('connection', c => this.accept(c)); this.set(R);
   }
   accept(c) {
     if (this.links.size >= MAX + 6 || c.serialization !== 'raw') return c.close();
@@ -137,7 +146,7 @@ export class Net {
         if (!this.isHost) return;
         if (!l.pid) return this.greet(l, x, no);
         if (x.k === 'p') return l.send({ k: 'q', t: x.t, h: this.now() });
-        if (x.k === 'bye') { l.pid = null; this.drop(l.slot); return l.close(); }
+        if (x.k === 'bye' && x.soft) return l.close(); if (x.k === 'bye') { l.pid = null; this.drop(l.slot); return l.close(); }
         const m = this.R.members.find(y => y.pid === l.pid); if (m) this.act(m, x);
       };
       l.onfast = b => { if (!l.pid || !this.isHost || b.byteLength !== REC + 2) return; const v = new DataView(b); if (v.getUint8(0) !== 1 || v.getUint8(1) !== (this.R.race & 255)) return; const r = b.slice(2), w = new DataView(r); w.setUint8(0, l.slot); this.relay(l.slot, r); this.on.snap(l.slot, w); };
@@ -171,16 +180,25 @@ export class Net {
   tell(x) { if (!this.R) return; if (this.isHost) this.act(this.self, x); else this.up?.send(x); }
   check() {
     const R = this.R, on = R.members.filter(m => m.racing);
-    if (R.phase === 'load' && (on.every(m => m.ready || m.away) || sec() - this.loadT > 12)) { R.phase = 'race'; R.t0 = this.now() + 4; R.over = 0; return true; }
-    if (R.phase === 'race' && (on.every(m => R.fins.some(f => f.pid === m.pid)) || (R.over && this.now() > R.over) || this.now() > R.t0 + LIMIT)) { R.phase = 'done'; const w = on.length > 1 && R.members.find(m => m.pid === R.fins[0]?.pid); if (w) w.wins++; for (const m of R.members) m.racing = m.ready = false; return true; }
+    if (R.phase === 'load' && (on.every(m => m.ready || m.away) || sec() - this.loadT > 12)) { R.phase = 'race'; R.t0 = this.now() + 4; R.over = 0; this.raceT = sec() + 4; this.active = {}; return true; }
+    if (R.phase === 'race' && (on.every(m => R.fins.some(f => f.pid === m.pid)) || (R.over && this.now() > R.over) || this.now() > R.t0 + LIMIT)) { R.phase = 'done'; const w = on.length > 1 && R.members.find(m => m.pid === R.fins[0]?.pid); if (w) w.wins++; for (const m of R.members) { m.ran = m.racing; m.racing = m.ready = false; } return true; }
     return false;
+  }
+  end() { if (!this.isHost || this.R.phase !== 'race') return; this.R.over = this.now() - 1; this.check(); this.push(); }
+  // nobody has finished and nobody thrusts any more: the race ends soon, unless somebody flies on
+  idle() {
+    const R = this.R; if (R.phase !== 'race' || R.fins.length) return; const t = sec(), still = R.members.every(m => !m.racing || t - (this.active[m.slot] ?? this.raceT) > IDLE);
+    if (still && !R.over) R.over = this.now() + IDLE; else if (!still && R.over) R.over = 0; else return; this.push();
   }
   start(level) { const R = this.R; if (!this.isHost || R.phase === 'load' || R.phase === 'race') return; Object.assign(R, { phase: 'load', level: cleanLevel(level), race: R.race + 1, t0: 0, over: 0, fins: [] }); for (const m of R.members) { m.racing = !m.away; m.ready = false; } this.latest.clear(); this.loadT = sec(); this.push(); }
   pick(level) { if (this.isHost && (this.R.phase === 'lobby' || this.R.phase === 'done')) { this.R.level = cleanLevel(level); this.push(); } }
 
   // ---- positions. The host bundles what arrived since the last bundle
   snap(buf) { if (!this.R) return; if (this.isHost) this.relay(this.self.slot, buf.slice(2)); else this.up?.fast(buf.slice(0)); }
-  relay(slot, r) { this.latest.set(slot, r); const d = sec() - this.flushT; if (d > 0.024) this.flush(); else if (!this.flushing) this.flushing = setTimeout(() => this.flush(), (0.024 - d) * 1000); }
+  relay(slot, r) {
+    if (r.byteLength === REC && new DataView(r).getUint8(1) & 4) this.active[slot] = sec(); // thrust: somebody is flying it
+    this.latest.set(slot, r); const d = sec() - this.flushT; if (d > 0.024) this.flush(); else if (!this.flushing) this.flushing = setTimeout(() => this.flush(), (0.024 - d) * 1000);
+  }
   flush() {
     clearTimeout(this.flushing); this.flushing = 0; this.flushT = sec(); if (!this.R) return;
     for (const l of this.links.values()) { const a = [...this.latest].filter(([s]) => s !== l.slot); if (!l.pid || !a.length) continue; const b = new Uint8Array(2 + a.length * REC); b[0] = 1; b[1] = this.R.race & 255; a.forEach(([, r], i) => b.set(new Uint8Array(r), 2 + i * REC)); l.fast(b.buffer); } this.latest.clear();
@@ -193,8 +211,8 @@ export class Net {
     if (this.up) { if (t - this.pingT > (this.pings.length < 6 ? 0.2 : 1)) { this.pingT = t; this.up.send({ k: 'p', t }); } if (gap > 3) this.up.last = Math.max(this.up.last, t - 5); if (t - this.up.last > 7) this.up.close(); }
     if (!this.isHost) return; if (gap > 7 && this.R.members.length > 1) return void this.wake();
     for (const l of [...this.links.values()]) if (t - l.last > 7) l.close();
-    for (const p in this.away) if (t - this.away[p] > 10) { delete this.away[p]; const m = this.R.members.find(q => q.pid === p); if (m) this.drop(m.slot); }
-    if (this.check()) this.push();
+    for (const p in this.away) { const m = this.R.members.find(q => q.pid === p); if (t - this.away[p] <= (m?.racing ? 20 : 10)) continue; delete this.away[p]; if (m) this.drop(m.slot); }
+    if (this.check()) this.push(); this.idle();
   }
   // this browser was asleep: somebody else may run the room by now
   async wake() {
@@ -202,7 +220,8 @@ export class Net {
     try { p = await this.open(); const l = await this.seek(p, [[id(R.code, (R.epoch + 1) % EPOCHS)]], 6); moved = true; for (const x of [...this.links.values()]) { x.onclose = null; x.close(); } this.links = new Map(); this.peer.destroy(); this.peer = p; await this.enter(l); this.on.wait(''); }
     catch { if (job !== this.job) return; if (moved) return this.fail('Connection lost. You are out of the room.'); p?.destroy(); this.on.wait(''); }
   }
-  bye() { if (!this.R) return; if (this.isHost) for (const l of this.links.values()) l.send({ k: 'bye' }); else this.up?.send({ k: 'bye' }); }
+  // soft: the page closes, maybe only for a reload, so the place is kept for a few seconds
+  bye(soft) { if (!this.R) return; if (this.isHost) for (const l of this.links.values()) l.send({ k: 'bye' }); else this.up?.send(soft ? { k: 'bye', soft: 1 } : { k: 'bye' }); }
   leave() { this.bye(); const { up, links, peer } = this; if (up) up.onclose = null; for (const x of links.values()) x.onclose = null; this.up = this.peer = null; this.links = new Map(); this.reset(); setTimeout(() => { up?.close(); for (const x of links.values()) x.close(); peer?.destroy(); }, 400 + this.lag * 1500); }
 }
 export const WHY = {
