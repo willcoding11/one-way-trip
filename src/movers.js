@@ -43,6 +43,10 @@ export function moverBoxes(m, t) {
     }
     return out;
   }
+  if (m.type === 'swing') { // pendulum: hangs from c and swings across the way it faces. parts: [{ y: metres below c, x, z, size, mat }]
+    const Y = yawAxes(m.yaw || 0), a = m.amp * Math.sin((t / m.period + (m.phase || 0)) * Math.PI * 2), c = Math.cos(a), s = Math.sin(a), X = [Y[0][0] * c, s, Y[0][2] * c], U = [-Y[0][0] * s, c, -Y[0][2] * s];
+    return m.parts.map(p => ({ c: m.c.map((v, i) => v - U[i] * p.y + X[i] * (p.x || 0) + Y[2][i] * (p.z || 0)), q: [X, U, Y[2]], h: p.size.map(v => v / 2), m: p.mat }));
+  }
   if (m.type === 'train') {
     const dx = m.b[0] - m.a[0], dy = m.b[1] - m.a[1], dz = m.b[2] - m.a[2], L = Math.hypot(dx, dy, dz);
     const f = [dx / L, dy / L, dz / L], yaw = Math.atan2(f[0], f[2]), out = [];

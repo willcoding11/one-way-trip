@@ -1,5 +1,5 @@
 // Level construction kit: signed-distance terrain (surface nets) + hand-placed structures, written to one binary.
-// Materials: 0 terrain, 1 concrete, 2 track bed, 3 steel, 4 lining, 5 water, 6 pale stone, 7 painted hazard, 8 wood, 9 train car, 10 loco, 11 lamp, 12 leaves
+// Materials: 0 terrain, 1 concrete, 2 track bed, 3 steel, 4 lining, 5 water, 6 pale stone, 7 painted hazard, 8 wood, 9 train car, 10 loco, 11 lamp, 12 leaves. 20 to 24 are painted, L.tone = number of the paint: 20 plain, 21 corrugated, 22 masonry, 23 rusty, 24 glass (PAL in gfx.js)
 import fs from 'node:fs'; import zlib from 'node:zlib';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import { noise3, fbm, ridge, clamp, smooth, lerp } from '../src/noise.js';
@@ -125,7 +125,7 @@ export class Level {
   inside(p) { this.near = this.ops; return this.field(p, this.col(p[0], p[2])); }
   heightAt(x, z) { this.near = this.ops; const c = this.col(x, z); for (let y = this.max[1]; y > this.min[1]; y -= 1) if (this.field([x, y, z], c) < 0) return y; return this.min[1]; }
   // ---- structures
-  face(pts, mat, ao = 1, tint = 0) { if (mat > 99) [mat, tint] = paint(mat); const b = this.v.length / 3, n = nrm(cross(sub(pts[1], pts[0]), sub(pts[2], pts[0]))); for (const p of pts) { this.v.push(...p.slice(0, 3)); this.n.push(...n); this.m.push(mat, tint * 255, 0, ao * 255); } for (let i = 1; i < pts.length - 1; i++) this.i.push(b, b + i, b + i + 1); }
+  face(pts, mat, ao = 1, tint = 0) { if (mat > 99) [mat, tint] = paint(mat); const b = this.v.length / 3, n = nrm(cross(sub(pts[1], pts[0]), sub(pts[2], pts[0]))); for (const p of pts) { this.v.push(...p.slice(0, 3)); this.n.push(...n); this.m.push(mat, tint * 255 || this.tone || 0, 0, ao * 255); } for (let i = 1; i < pts.length - 1; i++) this.i.push(b, b + i, b + i + 1); }
   hexa(a, mat, mats = {}) { // a: 8 corners, bottom ring then top ring
     const [b0, b1, b2, b3, t0, t1, t2, t3] = a, g = k => mats[k] ?? mat;
     const F = [['b', [b0, b1, b2, b3], 0.6], ['t', [t0, t3, t2, t1], 1], ['s', [b0, t0, t1, b1], 0.95], ['s', [b1, t1, t2, b2], 0.95], ['s', [b2, t2, t3, b3], 0.95], ['s', [b3, t3, t0, b0], 0.95]];

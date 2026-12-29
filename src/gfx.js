@@ -46,6 +46,7 @@ export class Gfx {
       float h3(vec3 p){ p=fract(p*vec3(.1031,.11369,.13787)); p+=dot(p,p.yzx+19.19); return fract((p.x+p.y)*p.z); }
       float n3(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }
       float ln(float x,float w){ float f=fwidth(x); float d=abs(fract(x-.5)-.5); return (1.-smoothstep(w,w+f*1.1,d))*clamp(1.-f*2.6,0.,1.); }
+      const vec3 PAL[24]=vec3[24](vec3(0.807,0.716,0.527),vec3(0.462,0.036,0.023),vec3(0.694,0.162,0.023),vec3(0.694,0.397,0.025),vec3(0.050,0.205,0.076),vec3(0.014,0.212,0.238),vec3(0.024,0.102,0.332),vec3(0.016,0.030,0.078),vec3(0.791,0.791,0.745),vec3(0.202,0.223,0.246),vec3(0.023,0.025,0.030),vec3(0.195,0.068,0.023),vec3(0.485,0.254,0.098),vec3(0.584,0.188,0.254),vec3(0.815,0.680,0.381),vec3(0.323,0.072,0.040),vec3(0.651,0.323,0.072),vec3(0.254,0.188,0.392),vec3(0.644,0.352,0.042),vec3(0.527,0.117,0.045),vec3(0.159,0.162,0.051),vec3(0.397,0.624,0.745),vec3(0.112,0.014,0.021),vec3(0.014,0.036,0.030)); // paints, by number: the second byte of materials 20 to 24
       vec2 face(vec3 p,vec3 n){ vec3 a=abs(n); return a.y>a.x&&a.y>a.z?p.xz:(a.x>a.z?p.zy:p.xy); }`)
         .replace('#include <color_fragment>', `
       float id=floor(vM.x+.5), ao=vM.w, glow=0.; vec3 gn=normalize(vN); if(!gl_FrontFacing) gn=-gn; vec3 col; vec2 fc=face(vW,gn); float dist=length(vW-cameraPosition);
@@ -84,6 +85,14 @@ export class Gfx {
       else if(id<8.5) col=vec3(.34,.2,.1)*(.7+.6*mid);
       else if(id<10.5){ col=id<9.5?vec3(.40,.09,.07):vec3(.75,.42,.05); float wy=vM.y; }
       else if(id<11.5){ col=vec3(1.,.72,.32); glow=2.2; }
+      else if(id>19.5&&id<24.5){ // 20 plain, 21 corrugated sheet, 22 masonry, 23 rusty plates, 24 leaded glass with light behind it
+        col=PAL[int(clamp(floor(vM.y*255.+.5),0.,23.))]; float near=1.-smoothstep(40.,130.,dist);
+        if(id<20.5) col*=.8+.24*mid+.14*fine;
+        else if(id<21.5){ float k=abs(fract(fc.x*.62)-.5)*2.; col*=(.84+.24*mid)*mix(.86,.68+.36*smoothstep(.25,.75,k),near); col=mix(col,vec3(.16,.07,.035),smoothstep(.66,.8,n3(vec3(fc*vec2(.5,.16),4.)))*.6); }
+        else if(id<22.5){ float r=floor(fc.y*.5); vec2 q=vec2(fc.x*.28+r*.5,fc.y*.5); float t=h3(vec3(floor(q),2.)); col*=.76+.2*mid+.22*t*near; col*=1.-.34*max(ln(q.x,.016),ln(q.y,.03)); }
+        else if(id<23.5){ float t=n3(vec3(fc.x*.24,fc.y*.07,3.))*.65+mid*.35; col=mix(col*(.8+.3*fine),mix(vec3(.23,.085,.035),vec3(.09,.042,.03),fine),smoothstep(.38,.62,t)); col*=1.-.38*max(ln(fc.x*.14,.006),ln(fc.y*.2,.008)); }
+        else { float t=max(ln((fc.x+fc.y)*.3,.05),ln((fc.x-fc.y)*.3,.05)); col*=(.8+.5*n3(vec3(floor(fc*.42),5.)))*(1.-.85*t); glow=1.25; }
+      }
       else if(id>24.5){ // painted, lit, cloth, polished, electric
         col=uPal[int(vM.y*255.+.5)];
         if(id<25.5) col*=.86+.2*mid+.06*fine; else if(id<26.5) glow=1.9; else if(id<27.5) col*=.62+.4*sin(fc.x*2.1+mid*2.5)+.2*mid;
@@ -133,7 +142,7 @@ export class Gfx {
     const w = cam.right - cam.left, h = cam.top - cam.bottom, mx = Math.min(4096, this.r.capabilities.maxTextureSize), px = Math.max(w, h) / mx;
     this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; this.sun.shadow.mapSize.set(Math.max(512, Math.round(w / px)), Math.max(512, Math.round(h / px)));
     this.sun.shadow.bias = -0.0012; this.sun.shadow.normalBias = 0.35; this.r.shadowMap.needsUpdate = true;
-    this.movers = (meta.movers || []).map(m => { const n = m.type === 'train' ? m.cars : m.type === 'arc' ? 4 : m.type === 'roll' ? Math.ceil(m.path.slice(1).reduce((s, p, i) => s + Math.hypot(...p.map((v, k) => v - m.path[i][k])), 0) / m.gap) : m.arms || 1, g = new THREE.Group(), parts = []; for (let i = 0; i < n; i++) { const o = m.type === 'arc' ? this.bolt(m, i) : m.type === 'roll' ? this.boulder(m, i) : m.skin || m.at ? this.skin(m) : m.type === 'train' ? this.car(m, i === 0, i === n - 1) : m.look === 'clock' ? this.clockArm(m) : new THREE.Mesh(this.boxGeo(m.size, m.mat ?? 7, m.mat === 5 ? 200 : 0), this.mat); o.matrixAutoUpdate = false; g.add(o); parts.push(o); } this.scene.add(g); return { m, g, parts }; });
+    this.movers = (meta.movers || []).map(m => { const n = m.type === 'train' ? m.cars : m.type === 'arc' ? 4 : m.type === 'roll' ? Math.ceil(m.path.slice(1).reduce((s, p, i) => s + Math.hypot(...p.map((v, k) => v - m.path[i][k])), 0) / m.gap) : m.parts?.length || m.arms || 1, g = new THREE.Group(), parts = []; for (let i = 0; i < n; i++) { const o = m.type === 'arc' ? this.bolt(m, i) : m.type === 'roll' ? this.boulder(m, i) : m.skin || m.at ? this.skin(m) : m.type === 'train' ? this.car(m, i === 0, i === n - 1) : m.look === 'clock' ? this.clockArm(m) : new THREE.Mesh(this.boxGeo(m.parts?.[i].size || m.size, (m.parts?.[i] || m).mat ?? 7, m.mat === 5 ? 200 : (m.parts?.[i] || m).tone), this.mat); o.matrixAutoUpdate = false; g.add(o); parts.push(o); } this.scene.add(g); return { m, g, parts }; });
     this.lamps = (meta.lamps || []).map(l => ({ p: new THREE.Vector3(...l), r: l[3], c: C(Object.values(PAINT)[l[4]]).multiplyScalar(l[5] || 2), d: 0 }));
     this.updateMovers(0);
     for (const d of this.doors || []) { this.scene.remove(d.g); d.g.geometry.dispose(); }

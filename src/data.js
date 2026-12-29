@@ -1,5 +1,7 @@
-// Level list and the light each one is seen in.
+// Level list and the light each one is seen in. camp: which campaign a level belongs to, 1 if it says nothing
+import { themes3, LEVEL_THEME3 } from './themes3.js';
 import { THEMES4, LEVEL_THEME4, VIEWS4 } from './themes4.js';
+export const CAMPAIGNS = ['Local', 'Express'];
 export const LEVELS = [
   { id: 'green-halt', name: 'Green Halt', via: 'Long straights. Learn to stop', par: 17.5 },
   { id: 'long-barrow', name: 'Long Barrow', via: 'Sideways through the arches', par: 23.4 },
@@ -21,6 +23,11 @@ export const LEVELS = [
   { id: 'slow-freight', name: 'Slow Freight', via: 'Keep up with the train ahead', par: 37 },
   { id: 'clockwork', name: 'Clockwork', via: 'Go round with the arms', par: 30 },
   { id: 'cinder', name: 'Cinder', via: 'Climb it, then dive in', par: 25 },
+  { id: 'boneyard', name: 'Boneyard', via: 'In at the jaws, out at the tail', par: 28, camp: 2 },
+  { id: 'quayside', name: 'Quayside', via: 'Mind the loads. Then into the hold', par: 32, camp: 2 },
+  { id: 'low-water', name: 'Low Water', via: 'In at a stern, out at a bow', par: 27, camp: 2 },
+  { id: 'lost-property', name: 'Lost Property', via: 'Tiny, among the lost luggage', par: 24, camp: 2 },
+  { id: 'low-bridge', name: 'Low Bridge', via: 'Low over the water, under houses', par: 31, camp: 2 },
   { id: 'hairline', name: 'Hairline', via: 'One crack, end to end', par: 26, camp: 2 },
   { id: 'undercroft', name: 'Undercroft', via: 'Go while the water is low', par: 30, camp: 2 },
   { id: 'orrery', name: 'Orrery', via: 'Through the gaps as they come round', par: 30, camp: 2 },
@@ -32,6 +39,7 @@ export const LEVELS = [
   { id: 'ice-run', name: 'Ice Run', via: 'All downhill. Stay fast', par: 28, camp: 2 },
   { id: 'stormhold', name: 'Stormhold', via: 'Everything at once, then the dive', par: 45, camp: 2 }
 ];
+export const campOf = l => l.camp || 1;
 export const medalTimes = l => [l.par * 1.18, l.par * 1.55, l.par * 2.3]; // gold, silver, bronze
 export const medalFor = (l, t) => { const m = medalTimes(l); return t <= m[0] ? 3 : t <= m[1] ? 2 : t <= m[2] ? 1 : 0; };
 
@@ -75,3 +83,4 @@ for (const [k, t] of Object.entries(THEMES4)) THEMES[k] = { ...day, ...t }; // l
 // what a flight pays for its style: a very stylish one is worth more, an endless one is not
 export const styleScrap = style => Math.round(Math.min(style, 3000) / 20 + Math.max(0, style - 3000) / 200);
 export const LEVEL_THEME = { 'green-halt': 'day', 'long-barrow': 'noon', 'weir-street': 'day', 'pier-nineteen': 'fog', 'the-chimney': 'alpine', rootworks: 'cave', switchbacks: 'gold', hydro: 'overcast', 'rush-hour': 'dusk', 'end-of-the-line': 'night', windrow: 'coast', 'open-cast': 'ochre', rollers: 'dunes', 'tall-timber': 'forest', 'thin-ice': 'ice', 'slow-freight': 'chalk', storeys: 'garden', sinkhole: 'cenote', clockwork: 'brass', cinder: 'lava', ...LEVEL_THEME4 };
+Object.assign(THEMES, themes3(day)); Object.assign(LEVEL_THEME, LEVEL_THEME3);
