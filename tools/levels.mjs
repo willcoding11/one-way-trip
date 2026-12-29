@@ -15,7 +15,7 @@ const valley = ({ wall = 40, run = 45, rough = 3, hills = 26, seed = 0, terrace 
 };
 // standing room: levels the ground under a slab. top = y of the slab
 const slab = (L, x, top, z, s = 18, mark = false) => {
-  const r = s / 2 + 2; L.solid(p => sdBox(p, [x, top - 11.4, z], [r, 9, r]) - 2, [[x - r - 12, top - 40, z - r - 12], [x + r + 12, top + 8, z + r + 12]], 5);
+  const r = s / 2 + 2; L.solid(p => sdBox(p, [x, top - 12.5, z], [r, 9, r]) - 2, [[x - r - 12, top - 40, z - r - 12], [x + r + 12, top + 8, z + r + 12]], 5);
   L.carve(p => sdBox(p, [x, top + 9, z], [r - 1, 8.4, r - 1]) - 1, [[x - r - 8, top - 4, z - r - 8], [x + r + 8, top + 26, z + r + 8]], 2, 0);
   (L.slabs ??= []).push([x, top, z, s, mark]);
 };
@@ -31,7 +31,7 @@ export const LEVELS = [];
 const def = (id, o, build) => LEVELS.push({ id, make() {
   const L = new Level({ id, clearR: 9, ceil: 60, range: 110, cell: 4.5, pad: 125, ...o }), a = L.path[0], b = L.path.at(-1); slab(L, a[0], a[1] - 3, a[2]); slab(L, b[0], b[1] - 2.5, b[2]);
   build(L); L.buildTerrain(); (L.after || (() => {}))(L);
-  for (const [x, y, z, s, m] of L.slabs) { L.box([x, y - 0.8, z], [s, 1.6, s], 0, 1, { t: 1 }); L.box([x, y - 0.35, z], [s + 0.8, 0.5, s + 0.8], 0, m ? 7 : 6); }
+  for (const [x, y, z, s, m] of L.slabs) { L.box([x, y - 1.8, z], [s, 3.6, s], 0, 1, { t: 1 }); L.box([x, y - 0.35, z], [s + 0.8, 0.5, s + 0.8], 0, m ? 7 : 6); }
   L.buildWater(); return L;
 } });
 

@@ -262,16 +262,17 @@ function fly(dt) {
   fx.tips(missile.tips(), !s.landed && s.vel.length() > 45); shadowAt(rp); fx.update(dt);
 }
 function shadowAt(p) { const S = t2.copy(gfx.u.uSun.value).negate(), h = level.world.ray(p, S, 70); shadow.visible = !!h; if (!h) return; shadow.position.copy(h.point).addScaledVector(h.normal, 0.06); t1.copy(h.point).add(h.normal); shadow.up.copy(UP); shadow.lookAt(t1); const k = 1 - h.distance / 70; shadow.scale.set(0.65, sim ? 0.9 : 1.3, 1); shadow.material.opacity = 0.42 * k; }
-const S3 = V();
+const S3 = V(), guideP = V(); let guide = 0, guideT = 0;
 function hud(dt) {
   if (screen !== 'fly') return; const s = sim; if (race.on) race.tags(); $('time').textContent = fmt(s.time); if (shownStyle !== s.style) { shownStyle = Math.min(s.style, shownStyle + Math.max(1, Math.ceil((s.style - shownStyle) * Math.min(1, dt * 14)))); $('style').lastChild.textContent = num(shownStyle); }
   $('speed').firstChild.textContent = Math.round(s.vel.length());
   if (splitT > 0 && (splitT -= dt) <= 0) $('split').textContent = ''; if (s.warn > 0.15 && s.state === 'fly') msg(`TURN BACK ${Math.max(0, 3 - s.warn).toFixed(1).replace('.', ',')}`, 0.1, 'warn'); else if (msgT > 0 && (msgT -= dt) <= 0) msg('');
-  // marker: next waypoint, or the tank once it is the last leg
-  const m = $('mark'), cps = level.meta.checkpoints, lastLeg = s.cp >= cps.length - 1; if (!D.set.guide || s.state !== 'fly' || s.landed) { m.style.display = 'none'; return; }
-  const P = lastLeg ? s.target : t1.set(...at(level.meta.route, cps[s.cp + 1]).p), d = P.distanceTo(s.pos); S3.copy(P); gfx.cam.updateMatrixWorld(); S3.applyMatrix4(gfx.cam.matrixWorldInverse); const back = S3.z > 0; S3.applyMatrix4(gfx.cam.projectionMatrix); let x = S3.x, y = S3.y; if (back) { x = -x; y = -y; const l = Math.max(Math.abs(x), Math.abs(y), 1e-3); x /= l; y /= l; } x = clamp(x, -0.9, 0.9); y = clamp(y, input.touch ? -0.15 : -0.78, innerHeight < 480 ? 0.4 : 0.6);
+  // marker: the furthest point of the route it can see from here without a gap in between, then the tank. The number is the way still to go
+  const m = $('mark'), R = level.meta.route, len = R.at(-1).s; if (!D.set.guide || s.state !== 'fly') { m.style.display = 'none'; return; }
+  if ((guideT -= dt) < 0) { guideT = 0.12; let q = Math.min(len, s.progS + 26); for (let k = q, miss = 0; k < Math.min(len, s.progS + 320) && miss < 2; k += 11) { t1.set(...at(R, k).p).sub(s.pos); const l = t1.length(); if (level.world.ray(s.pos, t1.divideScalar(l || 1), l)) miss++; else { miss = 0; q = k; } } guide = q > len - 14 ? len : q; }
+  const lastLeg = guide >= len, P = lastLeg ? s.target : t1.set(...at(R, guide).p); if (guideP.distanceToSquared(P) > 160 * 160) guideP.copy(P); const d = guideP.lerp(P, 1 - Math.exp(-dt * 9)).distanceTo(s.pos); S3.copy(guideP); gfx.cam.updateMatrixWorld(); S3.applyMatrix4(gfx.cam.matrixWorldInverse); const back = S3.z > 0; S3.applyMatrix4(gfx.cam.projectionMatrix); let x = S3.x, y = S3.y; if (back) { x = -x; y = -y; const l = Math.max(Math.abs(x), Math.abs(y), 1e-3); x /= l; y /= l; } x = clamp(x, -0.9, 0.9); y = clamp(y, input.touch ? -0.15 : -0.78, innerHeight < 480 ? 0.4 : 0.6);
   t2.copy(rp).addScaledVector(rn, 1.6).project(gfx.cam); const up = t2.y + 0.16; if (y < up && y > t2.y - 0.9) y += (up - y) * clamp(2 - Math.abs(x - t2.x) / 0.09, 0, 1); // sits above the nose, not on the body
-  m.style.display = d < 24 ? 'none' : 'block'; m.className = lastLeg ? 'tgt' : ''; m.style.transform = `translate(${Math.round((x + 1) / 2 * innerWidth)}px,${Math.round((1 - y) / 2 * innerHeight)}px)`; m.lastChild.textContent = `${Math.round(d)} m`;
+  m.style.display = lastLeg && d < 24 ? 'none' : 'block'; m.className = lastLeg ? 'tgt' : ''; m.style.transform = `translate(${Math.round((x + 1) / 2 * innerWidth)}px,${Math.round((1 - y) / 2 * innerHeight)}px)`; m.lastChild.textContent = `${Math.round(lastLeg ? d : len - s.progS)} m`;
 }
 function loop(now) { requestAnimationFrame(loop); const dt = Math.min(0.1, (now - last) / 1000); last = now; if (manual) return; update(dt); if (level) gfx.render(clock); }
 let manual = false;
