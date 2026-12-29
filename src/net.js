@@ -135,7 +135,7 @@ export class Net {
       catch (e) { if (off()) return; if (e.message === 'full') return this.fail('The room is full.'); await wait(0.4); }
     }
     if (off()) return;
-    try { const p = await this.open(id(old.code, next)); if (off()) return p.destroy(); this.peer?.destroy(); const R = structuredClone(this.R); R.members = R.members.filter(m => m.pid !== old.host); R.host = this.pid; R.epoch = next; this.on.wait(''); return this.host(p, R); }
+    try { const p = await this.open(id(old.code, next)); if (off()) return p.destroy(); this.peer?.destroy(); const R = structuredClone(this.R); R.members = R.members.filter(m => m.pid !== old.host); R.host = this.pid; R.epoch = next; if (R.phase === 'done') R.next = Math.max(R.next, this.now() + 6); /* time for the others to come back */ this.on.wait(''); return this.host(p, R); }
     catch (e) { if (off()) return; if (e.message === 'taken') try { await fresh(); await this.enter(await this.seek(this.peer, [[id(old.code, next)]], 9)); return this.on.wait(''); } catch { if (off()) return; } }
     this.fail('Connection lost. You are out of the room.');
   }
