@@ -12,7 +12,7 @@ export class Gfx {
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false;
     r.toneMapping = THREE.NoToneMapping;
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(70, 1, 0.2, 3200);
-    this.u = { uTime: { value: 0 }, uMoss: { value: 0 }, uFog: { value: 400 }, uHaze: { value: C('#fff') }, uTop: { value: C('#fff') }, uMid: { value: C('#fff') }, uLow: { value: C('#fff') }, uSun: { value: new THREE.Vector3() }, uGrass: { value: C('#fff') }, uGrass2: { value: C('#fff') }, uRock: { value: C('#fff') }, uDrip: { value: C('#fff') }, uDirt: { value: C('#fff') }, uStone: { value: C('#fff') }, uBed: { value: C('#fff') }, uWater: { value: C('#fff') }, uWater2: { value: C('#fff') }, uGrid: { value: 0.2 }, uSnow: { value: 60 }, uGreen: { value: 1 }, uStars: { value: 0 }, uLightC: { value: C('#fff') } };
+    this.u = { uTime: { value: 0 }, uMoss: { value: 0 }, uFog: { value: 400 }, uHaze: { value: C('#fff') }, uTop: { value: C('#fff') }, uMid: { value: C('#fff') }, uLow: { value: C('#fff') }, uSun: { value: new THREE.Vector3() }, uGrass: { value: C('#fff') }, uGrass2: { value: C('#fff') }, uRock: { value: C('#fff') }, uDrip: { value: C('#fff') }, uDirt: { value: C('#fff') }, uStone: { value: C('#fff') }, uBed: { value: C('#fff') }, uWater: { value: C('#fff') }, uWater2: { value: C('#fff') }, uGrid: { value: 0.2 }, uSnow: { value: 60 }, uGreen: { value: 1 }, uStars: { value: 0 }, uLava: { value: 0 }, uCalm: { value: 0 }, uLightC: { value: C('#fff') } };
     this.sun = new THREE.DirectionalLight('#fff', 3); this.sun.castShadow = true; this.scene.add(this.sun, this.sun.target);
     this.hemi = new THREE.HemisphereLight('#fff', '#555', 1); this.scene.add(this.hemi);
     this.flame = new THREE.PointLight('#ff8a30', 0, 26, 1.6); this.scene.add(this.flame);
@@ -38,7 +38,7 @@ export class Gfx {
         .replace('#include <fog_vertex>', `vW=(modelMatrix*vec4(position,1.)).xyz; vN=mat3(modelMatrix)*normal; vM=vec4(aMat.x,aMat.yzw/255.);`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vW; varying vec3 vN; varying vec4 vM; ${this.hazeGLSL()}
-      uniform vec3 uGrass,uGrass2,uRock,uDrip,uDirt,uStone,uBed,uWater,uWater2; uniform float uGrid,uSnow,uGreen,uMoss;
+      uniform vec3 uGrass,uGrass2,uRock,uDrip,uDirt,uStone,uBed,uWater,uWater2; uniform float uGrid,uSnow,uGreen,uMoss,uLava,uCalm;
       float h3(vec3 p){ p=fract(p*vec3(.1031,.11369,.13787)); p+=dot(p,p.yzx+19.19); return fract((p.x+p.y)*p.z); }
       float n3(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }
       float ln(float x,float w){ float f=fwidth(x); float d=abs(fract(x-.5)-.5); return (1.-smoothstep(w,w+f*1.1,d))*clamp(1.-f*2.6,0.,1.); }
@@ -48,14 +48,14 @@ export class Gfx {
       float big=n3(vW*.045), mid=n3(vW*.17+7.), fine=n3(vW*vec3(.9,.55,.9));
       float gl=0.;
       if(id<.5){
-        float up=gn.y+(mid-.5)*.34+(big-.5)*.2;
+        float up=gn.y+((mid-.5)*.34+(big-.5)*.2)*(1.-uCalm*.75);
         vec3 g=mix(uGrass,uGrass2,smoothstep(.35,.8,big*.7+mid*.35))*(.86+.28*fine);
-        vec3 r=uRock*(.72+.4*mid+.16*fine); r*=.9+.16*smoothstep(.45,.55,fract(vW.y*.11+mid*1.4+big));
+        vec3 r=uRock*(.72+.4*mid+.16*fine); r*=.9+.16*smoothstep(.45,.55,fract(vW.y*.11+(mid*1.4+big)*(1.-uCalm*.75)));
         float st=n3(vec3(vW.x*.42,vW.y*.045,vW.z*.42)); r=mix(r,uDrip,smoothstep(.54,.7,st+(vW.y-uSnow)*.012)*smoothstep(-34.,12.,vW.y-uSnow+big*24.)*.6);
         float gk=smoothstep(.60,.70,up)*uGreen*(1.-vM.z)*(1.-smoothstep(uSnow-8.,uSnow+30.,vW.y+mid*20.));
         col=mix(r,g,gk);
-        float streak=smoothstep(.40,.62,up)*(1.-gk); col=mix(col,g,streak*smoothstep(.45,.6,st)*.75*(1.-vM.z));
-        float d=smoothstep(.42,.62,vM.y+(mid-.5)*.5)*(1.-vM.z*.75); col=mix(col,uDirt*(.7+.6*mid),d);
+        float streak=smoothstep(.40,.62,up)*(1.-gk); col=mix(col,g,streak*mix(smoothstep(.45,.6,st)*.75,1.,uCalm)*(1.-vM.z));
+        float d=smoothstep(.42,.62,vM.y+(mid-.5)*.5*(1.-uCalm*.7))*(1.-vM.z*.75); col=mix(col,uDirt*(.7+.6*mid),d);
         col*=mix(1.,.8,vM.z);
         // caves: warm rock upstairs, cold rock downstairs, with patches of glowing moss
         if(uMoss>0.){ float hi=smoothstep(20.,52.,vW.y+(big-.5)*10.), cv=vM.z*uMoss; col*=mix(vec3(1.),mix(vec3(.62,1.02,1.12),vec3(1.42,1.02,.66),hi),cv);
@@ -73,11 +73,13 @@ export class Gfx {
         col=mix(uWater2,uWater,smoothstep(0.,7.,sh+w)); vec3 V=normalize(vW-cameraPosition); float fr=pow(1.-abs(V.y),4.); col=mix(col,skyCol(vec3(V.x,abs(V.y)+.05,V.z)),fr*.55);
         col+=.10*smoothstep(1.02,1.12,w)*vec3(1.);
         float foam=smoothstep(.12,.05,abs(sh-.5-.22*sin(uTime*.9+big*9.)+(mid-.5)*.4))*.5; foam=max(foam,1.-smoothstep(.05,.22,sh)); col=mix(col,mix(uWater,vec3(.86,.9,.88),.8),foam*.8*(1.-.5*uStars)); glow=.35;
+        if(uLava>0.){ float c=n3(vec3(p*.09,uTime*.12))*.65+n3(vec3(p*.33+4.,uTime*.2))*.35; float hot=smoothstep(.62,.34,abs(c-.5)*4.); col=mix(uWater2,uWater,hot)*(.7+.5*w); glow=.5+1.3*hot; }
       } else if(id<6.5) col=uStone*1.42*(.82+.3*mid)*(1.-.18*fine);
       else if(id<7.5){ float s=step(.5,fract((fc.x+fc.y)*.28)); col=mix(vec3(.09),vec3(.92,.52,.06),s)*(.8+.3*mid); glow=.12; }
       else if(id<8.5) col=vec3(.34,.2,.1)*(.7+.6*mid);
       else if(id<10.5){ col=id<9.5?vec3(.40,.09,.07):vec3(.75,.42,.05); float wy=vM.y; }
-      else { col=vec3(1.,.72,.32); glow=2.2; }
+      else if(id<11.5){ col=vec3(1.,.72,.32); glow=2.2; }
+      else { col=mix(uGrass,uGrass2,smoothstep(.3,.7,mid*.6+fine*.4))*(.75+.6*fine); glow=.12; }
       col=mix(col,mix(vec3(.8,.82,.72),uHaze,.3),gl*uGrid*(1.-smoothstep(25.,120.,dist)));
       diffuseColor.rgb=col*mix(.45,1.,ao);`)
         .replace('#include <opaque_fragment>', `outgoingLight+=diffuseColor.rgb*glow; outgoingLight=haze(outgoingLight,vW);
@@ -99,7 +101,7 @@ export class Gfx {
   }
   setTheme(name) {
     const t = THEMES[name] || THEMES.day, u = this.u; this.theme = name;
-    u.uFog.value = t.fog; u.uGrid.value = t.grid; u.uSnow.value = t.snow; u.uGreen.value = t.green; u.uMoss.value = t.moss || 0; u.uStars.value = t.stars || 0;
+    u.uFog.value = t.fog; u.uGrid.value = t.grid; u.uSnow.value = t.snow; u.uGreen.value = t.green; u.uMoss.value = t.moss || 0; u.uStars.value = t.stars || 0; u.uLava.value = t.lava || 0; u.uCalm.value = t.calm || 0;
     for (const [k, v] of [['uHaze', 'haze'], ['uTop', 'top'], ['uMid', 'mid'], ['uLow', 'low'], ['uGrass', 'grass'], ['uGrass2', 'grass2'], ['uRock', 'rock'], ['uDrip', 'drip'], ['uDirt', 'dirt'], ['uStone', 'stone'], ['uBed', 'bed'], ['uWater', 'water'], ['uWater2', 'water2'], ['uLightC', 'light']]) u[k].value.set(t[v]);
     u.uSun.value.set(...t.sun).normalize(); this.sun.color.set(t.light); this.sun.intensity = t.power; this.hemi.color.set(t.amb); this.hemi.groundColor.set(t.ground); this.hemi.intensity = t.ambP;
   }
@@ -117,7 +119,7 @@ export class Gfx {
     const w = cam.right - cam.left, h = cam.top - cam.bottom, mx = Math.min(4096, this.r.capabilities.maxTextureSize), px = Math.max(w, h) / mx;
     this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; this.sun.shadow.mapSize.set(Math.max(512, Math.round(w / px)), Math.max(512, Math.round(h / px)));
     this.sun.shadow.bias = -0.0012; this.sun.shadow.normalBias = 0.35; this.r.shadowMap.needsUpdate = true;
-    this.movers = (meta.movers || []).map(m => { const n = m.type === 'train' ? m.cars : m.arms || 1, g = new THREE.Group(), parts = []; for (let i = 0; i < n; i++) { const o = m.type === 'train' ? this.car(m, i === 0, i === n - 1) : new THREE.Mesh(this.boxGeo(m.size, m.mat ?? 7), this.mat); o.matrixAutoUpdate = false; g.add(o); parts.push(o); } this.scene.add(g); return { m, g, parts }; });
+    this.movers = (meta.movers || []).map(m => { const n = m.type === 'train' ? m.cars : m.arms || 1, g = new THREE.Group(), parts = []; for (let i = 0; i < n; i++) { const o = m.type === 'train' ? this.car(m, i === 0, i === n - 1) : new THREE.Mesh(this.boxGeo(m.size, m.mat ?? 7), this.mat); if (m.trim) for (const k of [-0.4, 0.17]) { const e = new THREE.Mesh(this.boxGeo([m.size[0] + 0.1, m.size[1] + 0.5, 3], m.trim), this.mat); e.position.z = m.size[2] * k; o.add(e); } o.matrixAutoUpdate = false; g.add(o); parts.push(o); } this.scene.add(g); return { m, g, parts }; });
     this.updateMovers(0);
   }
   boxGeo(s, mat, tint = 0) { const g = new THREE.BoxGeometry(...s), n = g.attributes.position.count, a = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { a[i * 4] = mat; a[i * 4 + 1] = tint; a[i * 4 + 3] = 255; } g.setAttribute('aMat', new THREE.BufferAttribute(a, 4)); return g; }
