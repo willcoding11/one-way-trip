@@ -22,10 +22,18 @@ export function makePilot(sim, skill = 1, o = {}) {
     for (let d = 0; d < reach + 34; d += step) { const p = at(R, s + d).p, t = sim.time + d / Math.max(sp, 14); for (const m of sim.meta.movers) for (const dt of [-0.15, 0.1, 0.35]) for (const b of moverBoxes(m, t + dt)) { let g = -9; q.set(p[0] - b.c[0], p[1] - b.c[1], p[2] - b.c[2]); for (let i = 0; i < 3; i++) g = Math.max(g, Math.abs(q.x * b.q[i][0] + q.y * b.q[i][1] + q.z * b.q[i][2]) - b.h[i]); if (g < 2.6) return d; } }
     return false;
   };
+  // a stretch under the high water mark: not into it unless it stays dry all the way through
+  const flood = (s, sp) => {
+    for (const m of sim.meta.movers) if (m.mat === 5) {
+      const top = Math.max(m.a[1], m.b[1]) + m.size[1] / 2 + 2.4, wet = p => p[1] < top && [0, 2].every(k => Math.abs(p[k] - m.a[k]) < m.size[k] / 2); let from = -1;
+      for (let d = 0; d < 60 || from >= 0; d += 4) { if (s + d > end) break; const p = at(R, s + d).p; if (!wet(p)) { if (from >= 0) break; continue; } if (from < 0) { if (d < 6) break; from = d; } if (moverBoxes(m, sim.time + d / Math.max(sp, (o.cruise ?? (skill ? 46 : 28)) * 0.8) + 0.2)[0].c[1] + m.size[1] / 2 > p[1] - 2.6) return from; }
+    }
+    return false;
+  };
   let bt = 0, bl = false;
   return () => {
     if (sim.state === 'ready') sim.launch(); if (sim.state !== 'fly') return { x: 0, y: 0, go: false };
-    const sp = sim.vel.length(), s = sim.progS, far = sim.pos.distanceTo(sim.target), a = at(R, s + 6 + sp * 0.32), c = at(R, s); if (bt-- <= 0) { bt = 6; bl = blocked(s, sp); }
+    const sp = sim.vel.length(), s = sim.progS, far = sim.pos.distanceTo(sim.target), a = at(R, s + 6 + sp * 0.32), c = at(R, s); if (bt-- <= 0) { bt = 6; bl = blocked(s, sp); const f = flood(s, sp); if (f !== false) bl = bl === false ? f : Math.min(bl, f); }
     let lim = v[Math.min(v.length - 1, a.i)]; if (bl !== false) lim = Math.min(lim, Math.sqrt(Math.max(0, bl - 9) * 2 * 22)); // stop short of it
     if (far < 45 && s > end - 90) { want.copy(sim.target).sub(sim.pos).setLength(Math.min(lim, 26)); }
     else { want.set(...a.d).multiplyScalar(lim); q.set(...c.p).sub(sim.pos); u.set(...c.d); q.addScaledVector(u, -q.dot(u)); want.addScaledVector(q, 1.1); if (bl !== false && lim < 4) want.set(...at(R, s).p).sub(sim.pos).multiplyScalar(0.8); }

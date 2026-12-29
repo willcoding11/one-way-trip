@@ -206,7 +206,7 @@ function learn(i) { if (known.go && known.steer) return; if (sim.state === 'fly'
 let msgT = 0; function msg(s, t = 0, c = '') { const m = $('msg'); if (m.textContent !== s) m.textContent = s; m.className = 'px ' + c; msgT = t; }
 
 // ---- events from the simulation
-const WHY = { wall: 'SIGNAL LOST', water: 'SUNK', mover: 'MIND THE GAP', airspace: 'OFF THE MAP', kill: 'SIGNAL LOST' };
+const WHY = { wall: 'SIGNAL LOST', water: 'SUNK', mover: 'MIND THE GAP', arc: 'ZAPPED', airspace: 'OFF THE MAP', kill: 'SIGNAL LOST' };
 const pan = p => t1.copy(p).sub(gfx.cam.position).normalize().dot(right) * 0.7;
 function event(e) {
   switch (e.type) {
