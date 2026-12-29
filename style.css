@@ -51,7 +51,7 @@ h2{font-family:Pixelify;font-size:30px;line-height:1.1;color:var(--white)}
 .scrap{color:var(--yel);font-size:24px}
 #goods{overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#5b564e transparent}
 .good{display:grid;grid-template-columns:34px 1fr auto;gap:12px;align-items:center;width:100%;min-height:46px;padding:5px 18px;border-top:1px solid var(--line);font-size:24px}
-.good canvas{width:26px;height:34px;image-rendering:pixelated;display:block}
+.good canvas{width:26px;height:34px;image-rendering:pixelated;display:block}[data-tab=emotes] .good canvas{width:35px;height:30px}
 .good em{font-style:normal;color:var(--yel)}.good.own em{color:var(--dim)}
 .good:hover{background:#2a2825}.good.sel{background:#3a3731;box-shadow:inset 5px 0 var(--yel)}
 .good:focus-visible{outline-offset:-3px}
@@ -59,6 +59,11 @@ h2{font-family:Pixelify;font-size:30px;line-height:1.1;color:var(--white)}
 #gText p{color:var(--dim);font-size:19px}
 .solid{background:var(--yel);color:#000;padding:10px 20px;font-size:25px;white-space:nowrap}
 .solid:hover{background:#fff}.solid:disabled{background:#38352f;color:var(--dim);cursor:default}
+#slotBox{display:none;position:absolute;right:max(var(--r),4vw);bottom:max(var(--b),6vh);width:300px;text-align:center}[data-tab=emotes] #slotBox{display:block}
+#slotBox .ring{--d:270px;margin:0 auto}#slotBox .rin::before{background:repeating-conic-gradient(from -43.5deg,rgba(22,21,20,.9) 0 87deg,transparent 0 90deg)}#slotTip{margin-top:9px;background:rgba(22,21,20,.9);padding:5px 8px;font-size:19px}
+button.sl{width:33%;height:33%;margin:-16.5%}button.sl canvas{width:66%}#slots .s0{transform:translateY(-105%)}#slots .s1{transform:translateX(105%)}#slots .s2{transform:translateY(105%)}#slots .s3{transform:translateX(-105%)}
+button.sl::before{content:"";position:absolute;inset:6%;border:2px dashed transparent}button.sl:hover::before{border-color:#6d685f}button.sl.mark::before{border-color:var(--yel);animation:bk .5s steps(2) infinite}@keyframes bk{50%{opacity:.35}}
+.good .em{width:35px}.good.in em{color:#8cf06a}
 
 /* settings */
 #settings .panel{overflow:auto;touch-action:pan-y}
@@ -127,8 +132,23 @@ input[type=range]::-moz-range-thumb{width:16px;height:26px;border:0;border-radiu
 #corner{position:fixed;display:none;right:var(--r);top:var(--t);gap:8px}
 .touch[data-screen=fly] #corner{display:flex}
 #corner button{background:rgba(20,19,18,.42);padding:11px 12px;font-size:19px;touch-action:none}
-#wheel{position:fixed;display:none;right:calc(var(--r) + 232px);top:calc(var(--t) + 54px);grid-template-columns:1fr 1fr;background:rgba(22,21,20,.94)}
-#wheel.on{display:grid}#wheel button{padding:12px 20px;font-size:22px;border-top:1px solid var(--line)}
+#cEmote{position:fixed;display:none;place-items:center;right:calc(var(--r) + 156px);bottom:calc(var(--b) + 22px);width:80px;height:80px;border-radius:50%;background:rgba(20,19,18,.5);border:3px solid rgba(255,255,255,.55);font-size:20px;touch-action:none}
+.touch[data-screen=fly] #cEmote{display:grid}#cEmote.on{background:var(--yel);color:#000}
+
+/* the ring of four emotes, in flight and in the shop */
+.ring{--d:min(50vmin,330px);position:relative;width:var(--d);height:var(--d)}
+.rin{position:absolute;inset:0}
+.rin::before,.rin::after{content:"";position:absolute;inset:0;border-radius:50%;-webkit-mask:radial-gradient(closest-side,transparent 42%,#000 42.6%);mask:radial-gradient(closest-side,transparent 42%,#000 42.6%)}
+.rin::before{background:repeating-conic-gradient(from -43.5deg,rgba(20,19,18,.55) 0 87deg,transparent 0 90deg)}
+.rin::after{background:conic-gradient(from calc(var(--p,0)*90deg - 43.5deg),rgba(255,226,26,.88) 0 87deg,transparent 0);opacity:0}.rin.any::after{opacity:1}
+.sl{position:absolute;z-index:1;left:50%;top:50%;width:27%;height:27%;margin:-13.5%;display:grid;place-items:center}
+.sl canvas{width:78%;image-rendering:pixelated;filter:drop-shadow(0 2px 0 rgba(0,0,0,.6))}.sl i{font:400 34px/1 Jersey;opacity:.45}
+.s0{transform:translateY(-131%)}.s1{transform:translateX(131%)}.s2{transform:translateY(131%)}.s3{transform:translateX(-131%)}
+.sl kbd{position:absolute;font:17px/1 Jersey;color:var(--white);opacity:.75}.sl.on kbd{color:#000;opacity:1}
+.s0 kbd,.s2 kbd{left:-16%;top:38%}.s1 kbd,.s3 kbd{top:-14%;left:42%}
+#ring{position:fixed;left:50%;top:50%;margin:calc(var(--d)/-2);display:none;pointer-events:none}[data-screen=fly] #ring.on{display:block}
+#ringName{position:absolute;left:50%;top:100%;transform:translate(-50%,4px);font:400 24px/1 Jersey;white-space:nowrap}
+#ringKnob{display:none;position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;border-radius:50%;background:rgba(255,255,255,.55)}.touch #ringKnob{display:block}
 .touch #speed{right:auto;left:50%;transform:translateX(-50%);font-size:30px}
 .touch #pops{bottom:auto;top:calc(var(--t) + 150px)}
 .touch #hint{bottom:auto;top:23%}
@@ -149,7 +169,8 @@ input[type=range]::-moz-range-thumb{width:16px;height:26px;border:0;border-radiu
   #shop{justify-content:flex-end;padding-left:var(--l)}#shop .panel{width:100%;max-height:56%}
   #corner{top:calc(var(--t) + 2px);flex-direction:column;align-items:stretch}#corner button{text-align:center}
   #hud .top{left:var(--l);right:auto;text-align:left}
-  .touch #wheel{top:calc(var(--t) + 2px);right:calc(var(--r) + 98px);grid-template-columns:1fr}
+  #cEmote{right:calc(var(--r) + 35px);bottom:calc(var(--b) + 210px)}.ring{--d:min(66vmin,330px)}
+  #slotBox{right:var(--r);bottom:auto;top:max(var(--t),3vh);width:190px}#slotBox .ring{--d:180px}#slotTip{font-size:17px}
   .ticket{flex-direction:column}.stub{width:auto;border-left:12px solid #d8362c;border-top:3px dashed #a2967b;flex-direction:row;justify-content:space-between;padding:12px 20px}#rMedal{display:flex;align-items:center;gap:10px}#rMedal i{margin:0;width:38px;height:38px}
   .touch #pops{top:calc(var(--t) + 160px)}
   #tGo{bottom:calc(var(--b) + 56px)}
@@ -161,6 +182,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:26px;border:0;border-radiu
   .row{min-height:37px;font-size:21px;grid-template-columns:34px minmax(140px,1fr) 1.9fr 78px 54px 36px}.row .via{font-size:16px;white-space:normal;line-height:.85}.panel header{padding:7px 18px 5px}h2{font-size:25px}.good{min-height:40px}#shop footer{padding:8px 18px}
   #board,#settings{flex-direction:row;align-items:stretch;gap:8px}#board .back,#settings .back{width:auto;order:-1;align-self:flex-start}.panel{max-height:100%}#board .panel,#settings .panel{flex:1;width:auto}
   #shop{flex-direction:row;justify-content:flex-start;align-items:stretch;gap:8px}#shop .back{order:-1;padding:11px 14px}
+  .ring{--d:min(68vmin,230px)}#ringName{font-size:20px;transform:translate(-50%,-2px)}#slotBox{width:176px;bottom:auto;top:50%;transform:translateY(-50%);right:max(var(--r),10px)}#slotBox .ring{--d:168px}#slotTip{font-size:17px;padding:4px 6px;line-height:1}
   .ticket h2{margin:0;font-size:27px}.tmain,.stub{padding-top:8px;padding-bottom:8px}#rLog{margin-top:2px;font-size:17px}.acts button{padding:8px 20px}#result{gap:8px;padding-bottom:var(--b)}
   .list button{padding:3px 0;font-size:26px}#home{gap:12px}#pause{gap:10px}#pause h2{font-size:38px}
   h1{font-size:clamp(40px,min(17vh,8.4vw),64px);line-height:1}h1 span{display:inline}

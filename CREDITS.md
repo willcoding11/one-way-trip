@@ -30,7 +30,6 @@ recorded them.
 | Exhaling very close and intense | florianreichelt | https://freesound.org/s/434830/ | exhale.mp3 |
 | Big Water Splash | qubodup | https://freesound.org/s/442773/ | splash.mp3 |
 | Sip of coffee, swallow then "ah" | odditonic | https://freesound.org/s/194808/ | sip.mp3 |
-| Male Snore 2.wav | mattyharm | https://freesound.org/s/432996/ | snore.mp3 |
 | Train passing by | Soundkrampf | https://freesound.org/s/237327/ | train.mp3 |
 | Solo Clap | OwlStorm | https://freesound.org/s/151219/ | clap.mp3 |
 | Gravel Impacts and Falls.wav | lolamadeus | https://freesound.org/s/179341/ | land.mp3 |
@@ -38,8 +37,13 @@ recorded them.
 | Soft UI Button Click | Jummit | https://freesound.org/s/528561/ | click.mp3 |
 | quick woosh | florianreichelt | https://freesound.org/s/683101/ | ignite.mp3, boostgo.mp3, whoosh.mp3 |
 | R27-32-Heavy Cloth Fluttering or Torch.wav | craigsmith | https://freesound.org/s/481930/ | toss.mp3, cloth.mp3 |
-| Party Blower Sounds | funisfun8 | https://freesound.org/s/332172/ | party.mp3 |
 | ANI Big Pipe Hit | ani_music | https://freesound.org/s/244983/ | crash.mp3, bump1.mp3, bump2.mp3, bump3.mp3, land.mp3 |
+| "OOOH" group of males sound | jbledger1984 | https://freesound.org/s/613179/ | ohh.mp3 |
+| Crowd Ouch.wav | (deleted user) | https://freesound.org/s/324897/ | ohh.mp3 |
+| Crowd Ooohs and Ahhhs in Excitement | noah0189 | https://freesound.org/s/264499/ | ohh.mp3 |
+| Lasso rope being spun, spinning through air then throw | zapsplat.com | https://freesound.org/s/719638/ | lasso.mp3 |
+| iPhone Camera Capture.wav | pooky1 | https://freesound.org/s/431588/ | shutter.mp3 |
+| Mortar Shell Loading Slide 3 | qubodup | https://freesound.org/s/854481/ | load.mp3 |
 
 ## Fonts
 

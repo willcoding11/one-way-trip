@@ -25,7 +25,8 @@ class Pool {
 const cols = a => a.map(x => new THREE.Color(x));
 export const FLAMES = {
   fire: cols(['#ffe62e', '#ffd42a', '#ffb01c', '#ff8412', '#ff5a12', '#ee2e16']), blue: cols(['#ffffff', '#a8f0ff', '#4cc4ff', '#2f7dff', '#2a3fd0']),
-  gold: cols(['#ffffff', '#fff6b0', '#ffe066', '#ffc21f', '#b8791a']), green: cols(['#f4ff9c', '#c8f03c', '#8bd81f', '#4fae1f', '#2c7a2a'])
+  gold: cols(['#ffffff', '#fff6b0', '#ffe066', '#ffc21f', '#b8791a']), green: cols(['#f4ff9c', '#c8f03c', '#8bd81f', '#4fae1f', '#2c7a2a']),
+  fizz: cols(['#ffffff', '#ffffff', '#fff3da', '#f6d9ff', '#d99be8'])
 };
 const SMOKE = cols(['#f4f4f0', '#dcdcd8', '#b9bab6']), GREY = cols(['#8f8c86', '#77746e', '#5b5853']), SPARK = cols(['#fff7a0', '#ffe23c', '#ffb21a']);
 export class Fx {
@@ -44,6 +45,7 @@ export class Fx {
   exhaust(prev, tail, dir, vel, pal, dt) {
     this.acc += dt * 150; const n = Math.floor(this.acc); this.acc -= n; const c = FLAMES[pal] || FLAMES.fire;
     for (let i = 0; i < n; i++) { const k = (i + Math.random()) / n; this.fire.add({ x: prev.x + (tail.x - prev.x) * k, y: prev.y + (tail.y - prev.y) * k, z: prev.z + (tail.z - prev.z) * k, vx: vel.x * 0.74 - dir.x * 10 + R(1.6), vy: vel.y * 0.74 - dir.y * 10 + R(1.6), vz: vel.z * 0.74 - dir.z * 10 + R(1.6), s0: 0.52 * R(1.15, 0.8), s1: 0.12, k: 1.6, life: R(0.33, 0.2), cols: c, drag: 1.5 }); }
+    if (pal === 'fizz') for (let i = 0; i < n / 5; i++) this.fire.add({ x: tail.x, y: tail.y, z: tail.z, vx: vel.x * 0.8 - dir.x * 13 + R(5), vy: vel.y * 0.8 - dir.y * 13 + R(5), vz: vel.z * 0.8 - dir.z * 13 + R(5), s0: R(0.26, 0.12), s1: 0.1, life: R(0.9, 0.5), cols: c, drag: 0.8, g: 16 }); // drops
   }
   burn(p, dt) { // the wreck keeps burning
     if (Math.random() < dt * 26) this.fire.add({ x: p.x + R(1.3), y: p.y + R(1, 0.3), z: p.z + R(1.6), vy: R(6, 3), vx: R(1), vz: R(1), s0: R(1.5, 0.7), s1: 0.1, life: R(0.7, 0.35), cols: FLAMES.fire });
@@ -63,7 +65,6 @@ export class Fx {
     for (let i = 0; i < 22 * k; i++) this.smoke.add({ x: p.x + R(2), y: p.y + R(2, 0), z: p.z + R(2), vx: R(12), vy: R(13, 1), vz: R(12), t: R(-0.12, -0.42), s0: 0.6, s1: R(4, 1.8) * k, k: 0.45, life: R(2.2, 1), fade: 0.5, cols: SMOKE, drag: 1.9 });
     for (let i = 0; i < (big ? 9 : 4); i++) this.stream.push({ x: p.x, y: p.y, z: p.z, vx: R(30), vy: R(38, 14), vz: R(30), t: 0, life: R(1.1, 0.6), a: 0 });
   }
-  confetti(p) { for (let i = 0; i < 26; i++) this.fire.add({ ...xyz(p), vx: R(3), vy: R(6, 2.5), vz: R(3), s0: 0.09, s1: 0.09, life: R(1.8, 1), cols: cols([['#ff5a4a'], ['#ffd23c'], ['#57c7ff'], ['#7be06a'], ['#ffffff']][i % 5]), g: 5, drag: 1.6 }); }
   cig(p, s = 1) { this.smoke.add({ ...xyz(p), vx: R(0.12), vy: R(0.7, 0.4), vz: R(0.12), s0: 0.05 * s, s1: R(0.3, 0.16) * s, k: 0.6, life: R(1.5, 0.9), fade: 0.4, cols: SMOKE }); }
   tips(pts, on) {
     this.trails.forEach((l, i) => {

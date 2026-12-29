@@ -2,7 +2,9 @@
 import * as THREE from 'three';
 import { Gfx } from './gfx.js';
 import { Fx } from './fx.js';
-import { Missile, SKINS, EMOTES, skinById, emoteById, makeTank } from './missile.js';
+import { Missile, emoteById, groundSpot, makeTank } from './missile.js';
+import { makeShop } from './shop.js';
+import { drawRing } from './icons.js';
 import { Sim, DT, T } from './sim.js';
 import { parseLevel, World } from './world.js';
 import { at } from './route.js';
@@ -23,11 +25,13 @@ let screen = 'load', prevScreen = 'home', sim = null, level = null, lv = null, a
 const pp = V(), pn = V(), rp = V(), rn = V(), right = V(), tail = V(), lastTail = V(), dir = V(), t1 = V(), t2 = V(), t3 = V(), boomAt = V();
 
 const missile = new Missile(gfx.scene, {
-  cue(s, vol, id) { if (screen === 'home' || screen === 'board' || screen === 'settings') return; snd.play(s, vol * (GAIN[s] || 1), 1, 0, 'emote'); },
-  puff(p, s) { fx.cig(p, s); }, confetti(p) { fx.confetti(p); },
+  cue(s, vol, id) { if (quiet()) return; snd.play(s, vol * (GAIN[s] || 1), 1, 0, 'emote'); },
+  puff(p, s) { fx.cig(p, s); }, aim: () => sim ? groundSpot(level.world, rp, sim.vel, t3.set(-Math.sin(sim.view), 0, -Math.cos(sim.view))) : groundSpot(level.world, spot.p, NONE, t3.set(-Math.sin(spot.yaw), 0, -Math.cos(spot.yaw))),
+  bang(p) { fx.boom(p, false, p.y); if (!quiet()) snd.play('crash', 0.42, rnd(0.94, 1.05), sim ? pan(p) : 0); if (sim) shake = Math.max(shake, 0.4); },
   end() { if (screen === 'fly' && sim?.landed && !sim.composed) { sim.composed = true; sim.award('COMPOSED', 50); } }, stop() { snd.cut('emote'); }
 });
-const GAIN = { clap: 3, sip: 2.4, snore: 2.2, lighter: 1.8, guitar: 1.6, thud: 0.7, crash: 0.7, exhale: 1.4 };
+const NONE = V(), quiet = () => ['home', 'board', 'settings', 'room'].includes(screen);
+const GAIN = { clap: 3, sip: 2.4, lighter: 1.8, guitar: 1.6, thud: 0.7, crash: 0.7, exhale: 1.4 };
 const tank = makeTank(); gfx.scene.add(tank);
 const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 8), new THREE.MeshBasicMaterial({ color: '#0a0f08', transparent: true, opacity: 0.4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); gfx.scene.add(shadow);
 
@@ -37,7 +41,7 @@ const input = new Input($('view'), {
     snd.unlock();
     if (screen === 'fly') {
       if (race.key(c)) return;
-      if (c === 'KeyR') restart(); else if (c === 'Escape' || c === 'KeyP') setPause(true); else if (c === 'KeyE') emote(D.emote); else if (/^Digit[1-7]$/.test(c)) { const e = EMOTES.filter(x => D.emotes.includes(x.id))[+c[5] - 1]; if (e) emote(e.id); }
+      if (c === 'KeyR') restart(); else if (c === 'Escape' || c === 'KeyP') setPause(true); else if (c === 'KeyE') ringDown(); else if (/^Digit[1-4]$/.test(c)) emote(D.emotes4[+c[5] - 1]);
       return;
     }
     if (screen === 'pause' && (c === 'Escape' || c === 'KeyP') && performance.now() - pausedAt > 250) return go('resume');
@@ -49,10 +53,10 @@ const input = new Input($('view'), {
       const i = b.indexOf(document.activeElement); b[(i + (/Down|Right/.test(c) ? 1 : -1) + b.length) % b.length].focus();
     }
   },
-  tap() { snd.unlock(); $('wheel').classList.remove('on'); }, device() { document.body.classList.toggle('touch', input.touch); hints(); }
+  up() { ringUp(); }, pick(i) { ringPick(i); }, tap() { snd.unlock(); }, device() { document.body.classList.toggle('touch', input.touch); hints(); }
 });
 let pausedAt = 0, loads = 0; // rooms with friends; stays out of the way until one is opened
-const race = new Race({ gfx, fx, snd, missile, input, save, D, GAIN, fmt, num, msg, show, menu, go, rp, pan: p => pan(p), full, prefetch(id) { fetchLevel(id).catch(() => {}); }, resume() { setPause(false); }, pause() { setPause(true); }, shake(k) { shake = Math.max(shake, k); },
+const race = new Race({ gfx, fx, snd, missile, input, save, D, GAIN, fmt, num, msg, show, menu, go, rp, openShop: b => openShop(b), pan: p => pan(p), full, prefetch(id) { fetchLevel(id).catch(() => {}); }, resume() { setPause(false); }, pause() { setPause(true); }, shake(k) { shake = Math.max(shake, k); },
   async load(id, meta) { await useLevel(id, LEVELS.find(l => l.id === id).name); sim = new Sim(level.world, meta(level)); restart(true); },
   get sim() { return sim; }, get level() { return level; }, get screen() { return screen; }, get acc() { return acc; } });
 document.body.classList.toggle('touch', input.touch);
@@ -96,17 +100,25 @@ function restart(fresh) {
 let hold = true, shownStyle = 0;
 const snap = () => { pp.copy(sim.pos); pn.copy(sim.nose); lastTail.copy(sim.pos).addScaledVector(sim.nose, -1.6); };
 function setPause(on) { if (on === (screen === 'pause')) return; if (on) { pausedAt = performance.now(); input.clear(); $('pName').textContent = lv.name; show('pause'); snd.hush(); } else { input.clear(); show('fly'); } }
-function emote(id) { if (!sim || sim.state === 'ready' || sim.state === 'dead' || sim.state === 'done' || sim.state === 'watch') return; missile.play(id); }
+const canEmote = () => screen === 'fly' && sim?.state === 'fly';
+function emote(id) { if (!canEmote() || !D.emotes.includes(id)) return; if (D.emote !== id) { D.emote = id; save.write(); } missile.play(id); }
+// the emote ring: opens while E (or the button) is held, a quick tap plays the last one. The flight goes on meanwhile
+const RING = { on: false, down: false, t: 0, i: -1 };
+function ringDown() { if (!canEmote()) return; Object.assign(RING, { down: true, t: 0, i: D.emotes4.indexOf(D.emote) }); input.ring = true; }
+function ringShow() { if (!RING.on) { RING.on = input.still = true; $('ring').classList.add('on'); } drawRing($('ringIn'), D.emotes4.map(e => e && emoteById(e)), RING.i, { keys: !input.touch }); $('ringName').textContent = D.emotes4[RING.i] ? emoteById(D.emotes4[RING.i]).name : ''; }
+function ringPick(i) { if (!RING.down || RING.on && RING.i === i) return; if (D.emotes4[i]) RING.i = i; ringShow(); }
+function ringUp(play = true) { if (!RING.down) return; const id = D.emotes4[RING.i] || D.emote; RING.down = RING.on = input.ring = input.still = false; $('ring').classList.remove('on'); $('ringKnob').style.transform = ''; if (play) emote(id); }
+function ringTick(dt) { if (!RING.down) return; if (!input.ring || !canEmote()) return ringUp(false); if ((RING.t += dt) > 0.17 && !RING.on) ringShow(); }
 
 // ---- screens
 for (const b of document.querySelectorAll('.list button')) b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') b.focus({ preventScroll: true }); });
-function show(s) { screen = s; if (input.touch) document.activeElement?.blur(); document.body.dataset.screen = s; input.active = s === 'fly' && !race.watching; if (s !== 'fly') { $('wheel').classList.remove('on'); snd.hush(); } if (s !== 'load' && s !== 'fly' && !input.touch) $(s).querySelector(s === 'shop' ? '.good.sel' : s === 'board' ? '.row.cur' : 'button')?.focus({ preventScroll: false }); }
+function show(s) { if (screen === 'shop' && s !== 'shop') shop.left(); screen = s; if (input.touch) document.activeElement?.blur(); document.body.dataset.screen = s; input.active = s === 'fly' && !race.watching; if (s !== 'fly') { ringUp(false); snd.hush(); } if (s !== 'load' && s !== 'fly' && !input.touch) $(s).querySelector(s === 'shop' ? '.good.sel' : s === 'board' ? '.row.cur' : 'button')?.focus({ preventScroll: false }); }
 const unlocked = i => i < 3 + Math.max(D.open || 0, LEVELS.filter(l => D.best[l.id]).length);
 const nextLevel = () => LEVELS.find((l, i) => unlocked(i) && !D.best[l.id]) || LEVELS.find(l => l.id === D.last) || LEVELS[0];
 async function menu(s) { sim = null; input.clear(); missile.stop(); if (document.body.dataset.menu !== '1' || level?.id !== 'green-halt') { await useLevel('green-halt', 'One Way Trip'); } fx.clear(); missile.setSkin(D.skin); menuT = 0; camSnap = true; nextIdle = rnd(3, 5); show(s); }
 let camSnap = true;
 async function go(to) {
-  if (race.go(to)) return;
+  if (screen === 'shop' && to === 'home' && shop.back) { snd.play('click', 0.28); return shop.back(); } if (race.go(to)) return;
   snd.unlock(); if (to !== 'play' && to !== 'resume' && to !== 'restart' && to !== 'next') snd.play('click', 0.28);
   if (to === 'full') return toggleFull();
   if (to === 'back') to = prevScreen === 'pause' ? 'pause' : 'home';
@@ -114,8 +126,8 @@ async function go(to) {
   if (to === 'play') return play(nextLevel().id); if (to === 'resume') return setPause(false); if (to === 'restart') return restart();
   if (to === 'next') { const i = LEVELS.indexOf(lv); return play(LEVELS[(i + 1) % LEVELS.length].id); }
   if (to === 'pause') return show('pause');
-  if (to === 'board') fillBoard(); if (to === 'shop') { pick = tab === 'skins' ? D.skin : D.emote; fillShop(); } if (to === 'settings') fillSet(); if (to === 'home') fillHome();
-  if (sim && to !== 'settings') return menu(to); if (screen === 'shop') { missile.stop(); missile.setSkin(D.skin); } show(to);
+  if (to === 'board') fillBoard(); if (to === 'shop') shop.open(); if (to === 'settings') fillSet(); if (to === 'home') fillHome();
+  if (sim && to !== 'settings') return menu(to); show(to);
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
 function fillHome() { $('nextName').textContent = nextLevel().name; }
@@ -125,17 +137,8 @@ function fillBoard() {
 }
 // split-flap letters settling, once per visit
 function flap(el, i) { const w = el.textContent, A = 'ABCDEFGHIKLMNOPRSTUW'; let k = -i * 0.8; const f = () => { k += 1.4; if (k >= w.length || !el.isConnected) { el.textContent = w; return; } el.textContent = [...w].map((c, j) => j < k || c === ' ' ? c : A[Math.random() * A.length | 0].toLowerCase()).join(''); setTimeout(f, 28); }; f(); }
-let tab = 'skins', pick = 'standard';
-document.querySelectorAll('.tabs button').forEach(b => { b.onclick = () => { tab = b.dataset.tab; pick = tab === 'skins' ? D.skin : D.emote; missile.stop(); missile.setSkin(D.skin); snd.play('click', 0.28); fillShop(); }; });
-function icon(s) { const c = document.createElement('canvas'), a = document.createElement('canvas'); a.width = 128; a.height = 192; s.paint(a.getContext('2d'), 128, 192); c.width = 13; c.height = 17; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.fillStyle = s.fin; g.fillRect(0, 12, 13, 4); g.drawImage(a, 74, 0, 44, 192, 3, 4, 7, 13); g.fillStyle = s.nose; g.fillRect(3, 2, 7, 3); g.fillRect(4, 1, 5, 1); if (s.noseTip) { g.fillStyle = s.noseTip; } g.fillRect(5, 0, 3, 1); return c; }
-function fillShop() {
-  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab)); document.querySelectorAll('.scrap').forEach(e => { e.textContent = `${num(D.scrap)} scrap`; });
-  const G = $('goods'), list = tab === 'skins' ? SKINS : EMOTES, own = D[tab], eq = tab === 'skins' ? D.skin : D.emote, y = G.scrollTop; G.textContent = '';
-  for (const s of list) { const b = document.createElement('button'), o = own.includes(s.id); b.className = `good${o ? ' own' : ''}${s.id === pick ? ' sel' : ''}`; const n = document.createElement('span'); n.textContent = s.name; const e = document.createElement('em'); e.textContent = s.id === eq ? 'In use' : o ? 'Owned' : num(s.price); if (tab === 'skins') b.append(icon(s), n, e); else { const k = document.createElement('span'); k.textContent = o ? EMOTES.filter(x => D.emotes.includes(x.id)).indexOf(s) + 1 : ''; k.style.color = 'var(--dim)'; b.append(k, n, e); } b.onclick = () => { pick = s.id; fillShop(); G.querySelector('.sel')?.focus({ preventScroll: true }); preview(); }; G.append(b); }
-  G.scrollTop = y; const s = list.find(x => x.id === pick) || list[0], o = own.includes(s.id), B = $('gBuy'); $('gText').firstChild.textContent = s.name; $('gText').lastChild.textContent = s.note; B.disabled = s.id === eq || (!o && D.scrap < s.price); B.textContent = s.id === eq ? 'In use' : o ? 'Use' : D.scrap < s.price ? `${num(s.price - D.scrap)} short` : `Buy, ${num(s.price)}`;
-}
-function preview() { if (tab === 'skins') { missile.stop(); missile.setSkin(pick); fx.puff(t1.copy(spot.p).setY(spot.p.y - 1.4), 7, 3, 0.8, 1); } else missile.play(pick); }
-$('gBuy').onclick = () => { const s = tab === 'skins' ? skinById(pick) : emoteById(pick), own = D[tab]; if (!own.includes(s.id)) { if (D.scrap < s.price) return; D.scrap -= s.price; own.push(s.id); } if (tab === 'skins') D.skin = s.id; else D.emote = s.id; save.write(); snd.play('click', 0.4, 0.8); fillShop(); preview(); };
+const shop = makeShop({ D, save, missile, fx, snd, num, input, look() { race.look?.(); }, puffAt() { fx.puff(t1.copy(spot.p).setY(spot.p.y - 1.4), 7, 3, 0.8, 1); } });
+function openShop(back) { shop.open(back); return sim ? menu('shop') : show('shop'); } // Back and Escape call back()
 // settings
 function apply() { const s = D.set; snd.volume(s.vol / 100); input.plane = s.plane; const n = s.sharp ? 900 : 372; if (gfx.lines !== n) { gfx.lines = n; gfx.resize(); } }
 function fillSet() {
@@ -143,14 +146,16 @@ function fillSet() {
   document.querySelectorAll('.tg').forEach(b => { const k = b.dataset.set, w = () => { b.lastChild.textContent = s[k] ? 'On' : 'Off'; b.lastChild.className = s[k] ? '' : 'off'; }; w(); b.onclick = () => { s[k] = !s[k]; w(); apply(); save.write(); fillKeys(); snd.play('click', 0.28); }; }); fillKeys();
 }
 function fillKeys() {
-  const p = D.set.plane; $('keys').innerHTML = (input.touch ? [['Left thumb', `turns the nose, pull ${p ? 'down' : 'up'} to raise it`], ['Go', 'burns: tap it'], ['Emote', 'hold for the list'], ['Restart', 'at once']] : [['Left, right', 'turn the nose, A and D too'], [p ? 'Down' : 'Up', `nose up, ${p ? 'S' : 'W'} too`], [p ? 'Up' : 'Down', `nose down, ${p ? 'W' : 'S'} too`], ['Space', 'burn: tap it'], ['E, or 1 to 7', 'emote'], ['R', 'restart at once'], ['Esc', 'pause']]).map(a => `<span><b>${a[0]}</b> ${a[1]}</span>`).join('');
+  const p = D.set.plane; $('keys').innerHTML = (input.touch ? [['Left thumb', `turns the nose, pull ${p ? 'down' : 'up'} to raise it`], ['Go', 'burns: tap it'], ['Emote', 'tap: the last one, hold: pick'], ['Restart', 'at once']] : [['Left, right', 'turn the nose, A and D too'], [p ? 'Down' : 'Up', `nose up, ${p ? 'S' : 'W'} too`], [p ? 'Up' : 'Down', `nose down, ${p ? 'W' : 'S'} too`], ['Space', 'burn: tap it'], ['E', 'last emote, hold to pick with WASD'], ['R', 'restart at once'], ['Esc', 'pause']]).map(a => `<span><b>${a[0]}</b> ${a[1]}</span>`).join('');
 }
 // touch corner buttons
-$('cPause').onclick = () => setPause(true); $('cRestart').onclick = () => restart(); let hT = 0, held = false;
-$('cEmote').onpointerdown = () => { held = false; hT = setTimeout(() => { held = true; const w = $('wheel'); w.textContent = ''; for (const e of EMOTES.filter(x => D.emotes.includes(x.id))) { const b = document.createElement('button'); b.textContent = e.name; b.onclick = () => { w.classList.remove('on'); D.emote = e.id; save.write(); emote(e.id); }; w.append(b); } w.classList.add('on'); }, 320); };
-$('cEmote').onclick = () => { clearTimeout(hT); if (!held) { $('wheel').classList.remove('on'); emote(D.emote); } };
+$('cPause').onclick = () => setPause(true); $('cRestart').onclick = () => restart();
+{ const b = $('cEmote'); let id = null, x = 0, y = 0; // hold it and slide the thumb: the dot in the ring follows
+  b.addEventListener('pointerdown', e => { if (id !== null) return; e.preventDefault(); id = e.pointerId; x = e.clientX; y = e.clientY; try { b.setPointerCapture(id); } catch { /* synthetic */ } b.classList.add('on'); ringDown(); });
+  b.addEventListener('pointermove', e => { if (e.pointerId !== id) return; const a = e.clientX - x, c = e.clientY - y, l = Math.hypot(a, c), k = Math.min(1, 30 / (l || 1)); $('ringKnob').style.transform = `translate(${a * k}px,${c * k}px)`; if (l > 18) ringPick(Math.abs(a) > Math.abs(c) ? a > 0 ? 1 : 3 : c > 0 ? 2 : 0); });
+  const up = ok => e => { if (e.pointerId !== id) return; id = null; b.classList.remove('on'); ringUp(ok); }; b.addEventListener('pointerup', up(true)); b.addEventListener('pointercancel', up(false)); b.addEventListener('lostpointercapture', up(false)); }
 function hints() {
-  const pull = D.set.plane ? 'down' : 'up'; $('hint').innerHTML = !hold ? '' : race.on ? race.hint(input.touch) : (input.touch ? `<span><b>Go</b> burns: tap it</span><br><span>Left thumb turns the nose, pull ${pull} to raise it</span><br>` : `<span><b>Space</b> burns: tap it</span><span><b>Arrows</b> turn the nose, <b>${pull}</b> raises it</span><br>`) + '<span>The ring shows where you drift. Point away from it and burn to turn or stop</span><br><span>Hit the tank at the end</span>' + (input.touch ? '' : '<span><b>E</b> emote</span><span><b>R</b> restart</span>');
+  const pull = D.set.plane ? 'down' : 'up'; $('hint').innerHTML = !hold ? '' : race.on ? race.hint(input.touch) : (input.touch ? `<span><b>Go</b> burns: tap it</span><br><span>Left thumb turns the nose, pull ${pull} to raise it</span><br>` : `<span><b>Space</b> burns: tap it</span><span><b>Arrows</b> turn the nose, <b>${pull}</b> raises it</span><br>`) + '<span>The ring shows where you drift. Point away from it and burn to turn or stop</span><br><span>Hit the tank at the end</span>' + (input.touch ? '' : '<span><b>E</b> emote, hold to pick</span><span><b>R</b> restart</span>');
 }
 let msgT = 0; function msg(s, t = 0, c = '') { const m = $('msg'); if (m.textContent !== s) m.textContent = s; m.className = 'px ' + c; msgT = t; }
 
@@ -240,7 +245,7 @@ function flightSound(dt) {
 
 // ---- frame
 function update(dt) {
-  clock += dt;
+  clock += dt; ringTick(dt);
   if (sim && screen !== 'load') {
     const live = (screen === 'fly' || race.on) && !frozen; if (live) {
       const i = race.on && screen !== 'fly' ? {} : pilot ? pilot() : input.read(); if (!pilot && !race.on) { if (!i.go) relaunch = false; else if (relaunch) i.go = false; if (sim.state === 'ready' && i.go) sim.launch(); }

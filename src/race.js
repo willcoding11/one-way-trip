@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { Net, WHY, REC, LIMIT, cleanCode, cleanName, letters, tab } from './net.js';
 import { LEVELS } from './data.js';
-import { Missile, EMOTES } from './missile.js';
+import { Missile, EMOTES, groundSpot } from './missile.js';
 import { lane } from './lanes.js';
 import { foresee } from './foresee.js';
 import { T as FLIGHT } from './sim.js';
@@ -28,7 +28,7 @@ export class Ghost {
   constructor(c, m) {
     this.c = c; this.pid = m.pid; this.slot = m.slot; this.skin = m.skin; this.p = V(); this.v = V(); this.turn = V(); this.nose = V(0, 1, 0); this.ahead = V(0, 1, 0); this.pos = V(); this.prev = V(); this.dir = V(0, 1, 0); this.err = V(); this.push = V(); this.tail = V(); this.lastTail = V();
     this.t = -1e9; this.seen = -1e9; this.state = 0; this.flags = 0; this.em = 0; this.prog = this.rate = 0; this.hitT = this.passT = this.inside = -9; this.shown = false; this.near = 1e9;
-    const far = () => clamp(1 - this.near / 45, 0, 1); this.m = new Missile(c.gfx.scene, { cue: (s, vol) => { const k = far(); if (k > 0.05) c.snd.play(s, vol * (c.GAIN[s] || 1) * k * k, 1, c.pan(this.pos)); }, puff: (p, s) => c.fx.cig(p, s), confetti: p => c.fx.confetti(p) }); this.m.setSkin(m.skin);
+    const far = () => clamp(1 - this.near / 45, 0, 1); this.m = new Missile(c.gfx.scene, { cue: (s, vol) => { const k = far(); if (k > 0.05) c.snd.play(s, vol * (c.GAIN[s] || 1) * k * k, 1, c.pan(this.pos)); }, puff: (p, s) => c.fx.cig(p, s), aim: () => groundSpot(c.level.world, this.pos, this.v, this.v), bang: p => c.far('crash', p, 0.45, () => c.fx.boom(p, false, p.y)) }); this.m.setSkin(m.skin);
     const band = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.2, this.m.skin.sides || 12), new THREE.MeshLambertMaterial({ color: COLORS[m.slot], emissive: COLORS[m.slot], emissiveIntensity: 0.35 })); band.position.y = 0.62; this.m.body.add(band);
     this.tag = el('div', 'tag px', m.name); this.tag.style.color = COLORS[m.slot]; $('tags').append(this.tag);
   }
@@ -62,7 +62,7 @@ export class Ghost {
     const s = this.tag.style; if (!this.shown) { s.display = 'none'; return; } t1.copy(this.pos).applyMatrix4(cam.matrixWorldInverse); const d = -t1.z; t1.y += 1.5; t1.applyMatrix4(cam.projectionMatrix);
     if (d < 1.5 || Math.abs(t1.x) > 1.05 || Math.abs(t1.y) > 1.05) { s.display = 'none'; return; } s.display = 'block'; s.opacity = behind ? 0 : d > 140 ? 0.6 : 1; s.transform = `translate(${Math.round((t1.x + 1) / 2 * w)}px,${Math.round((1 - t1.y) / 2 * h)}px) translate(-50%,-100%)`;
   }
-  gone() { this.tag.remove(); this.c.gfx.scene.remove(this.m.root); this.m.root.traverse(x => { x.geometry?.dispose(); x.material?.map?.dispose(); x.material?.dispose?.(); }); }
+  gone() { this.m.stop(); this.tag.remove(); this.c.gfx.scene.remove(this.m.root); this.m.root.traverse(x => { x.geometry?.dispose(); x.material?.map?.dispose(); x.material?.dispose?.(); }); }
 }
 
 export class Race {
