@@ -56,6 +56,7 @@ recorded them.
 | Manhole Blows / Metallic Boom | bevibeldesign | https://freesound.org/s/366093/ | turret.mp3 |
 | Crackling Flames (loop) | NickTayloe | https://freesound.org/s/813328/ | fire.mp3 |
 | Ambiance_Fire_Bushes_Loop_Stereo.wav | Nox_Sound | https://freesound.org/s/564621/ | fire.mp3 |
+| Party Blower Sounds | funisfun8 | https://freesound.org/s/332172/ | party.mp3 |
 | Thunder | SholeColtis | https://freesound.org/s/683420/ | nuke.mp3 |
 | Metal Knocking | BenjaminNelan | https://freesound.org/s/410362/ | knock.mp3 |
 | Long Metal creaking | AyaDrevis | https://freesound.org/s/878048/ | hole.mp3 |

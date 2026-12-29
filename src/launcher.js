@@ -8,7 +8,7 @@ export class Launcher {
   // color: paint. scale: width of the hull, 1 is 3 m, the barrel always fits the missile
   constructor(scene, { color = '#4f6f86', scale = 1 } = {}) {
     this.scene = scene; this.root = new THREE.Group(); this.hull = new THREE.Group(); this.gun = new THREE.Group(); this.slide = new THREE.Group(); this.wheels = []; this.k = 1; this.kick = 9; this.pitch = 0.46;
-    const c = new THREE.Color(color), a = mat(c), b = mat(c.clone().multiplyScalar(0.72)), k = mat('#23262a'), s = mat('#8d9499'), y = mat('#f2c81e'), dark = mat('#0c0d0f', { side: THREE.BackSide }), h = this.hull;
+    const c = new THREE.Color(color), a = mat(c), b = mat(c.clone().multiplyScalar(0.72)), k = mat('#23262a'), s = mat('#8d9499'), y = mat('#f2c81e'), dark = mat('#0c0d0f', { side: THREE.BackSide }), h = this.hull; this.c1 = a; this.c2 = b;
     const add = (g, geo, m, x = 0, y0 = 0, z = 0, r = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y0, z); o.rotation.x = r; o.castShadow = o.receiveShadow = m !== dark; g.add(o); return o; };
     // -z is forwards, y 0 the ground, the hinge of the barrel is right above the origin
     h.scale.x = scale; add(h, box(2.1, 0.8, 4.7), a, 0, 0.95, 0.35); add(h, box(2.1, 0.5, 1.1), a, 0, 0.92, -2.15, 0.55); add(h, box(2.9, 0.14, 4.9), b, 0, 1.3, 0.35); add(h, box(2.9, 0.1, 0.5), y, 0, 1.33, 2.5);
@@ -24,6 +24,7 @@ export class Launcher {
     add(g, cyl(1.04, 1.04, 0.5, 14, true), k, 0, 3.06, 0); add(g, cyl(0.94, 0.94, 0.22, 14, true), y, 0, 2.3, 0); add(g, cyl(0.98, 0.98, 0.3, 14, true), b, 0, 0.2, 0);
     this.gun.position.y = B.up; this.gun.add(g); this.body = new THREE.Group(); this.body.add(h, this.gun); this.root.add(this.body); scene.add(this.root); this.set();
   }
+  paint(color) { this.c1.color.set(color); this.c2.color.set(color).multiplyScalar(0.72); }
   place(world, start, id) { // on the ground behind the start place, pointing along it, ready to fire
     const f = this.f = new THREE.Vector3(-Math.sin(start.yaw), 0, -Math.cos(start.yaw)), p = this.root.position.set(...start.p), h = world.ray(p.clone().setY(p.y + 1), DOWN, 200); if (h) p.y = h.point.y;
     this.home = p.addScaledVector(f, -B.back).clone(); this.root.rotation.y = start.yaw; this.pitch = launchOf(id).pitch; this.root.visible = true; this.kick = 9; this.aim(1);

@@ -3,14 +3,14 @@ import { fmt, num, dec, NO_TIME } from './format.js';
 import * as THREE from 'three';
 import { Gfx } from './gfx.js';
 import { Fx, FLAMES } from './fx.js';
-import { Missile, emoteById, groundSpot, makeTank } from './missile.js';
-import { makeShop } from './shop.js';
+import { Missile, emoteById, groundSpot, makeTank, skinById } from './missile.js';
+import { makeShop, skinIcon } from './shop.js';
 import { drawRing } from './icons.js';
 import { Sim, DT, T } from './sim.js';
 import { parseLevel, World } from './world.js';
 import { at } from './route.js';
 import { moverBoxes } from './movers.js';
-import { LEVELS, medalFor, medalTimes } from './data.js';
+import { LEVELS, WIDE, medalFor, medalTimes } from './data.js';
 import { Audio } from './audio.js';
 import { Input } from './input.js';
 import { save } from './save.js';
@@ -61,7 +61,7 @@ const input = new Input($('view'), {
   up() { ringUp(); }, pick(i) { ringPick(i); }, tap() { snd.unlock(); skip(); }, device() { document.body.classList.toggle('touch', input.touch); hints(); }
 });
 let pausedAt = 0, loads = 0; // rooms with friends; stays out of the way until one is opened
-const race = new Race({ blast, gfx, fx, snd, missile, input, save, D, GAIN, fmt, num, msg, show, menu, go, rp, openShop: b => openShop(b), pan: p => pan(p), full, prefetch(id) { fetchLevel(id).catch(() => {}); }, resume() { setPause(false); }, pause() { setPause(true); }, shake(k) { shake = Math.max(shake, k); },
+const race = new Race({ launcher, blast, gfx, fx, snd, missile, input, save, D, GAIN, fmt, num, msg, show, menu, go, rp, openShop: b => openShop(b), pan: p => pan(p), full, prefetch(id) { if (id) fetchLevel(id).catch(() => {}); }, resume() { setPause(false); }, pause() { setPause(true); }, shake(k) { shake = Math.max(shake, k); }, icon: id => skinIcon(skinById(id)), fetchLevel: id => fetchLevel(id),
   async load(id, meta) { await useLevel(id, LEVELS.find(l => l.id === id).name); sim = new Sim(level.world, meta(level)); restart(true); },
   get sim() { return sim; }, get level() { return level; }, get screen() { return screen; }, get acc() { return acc; } });
 document.body.classList.toggle('touch', input.touch);
@@ -99,7 +99,7 @@ async function play(id) {
   await useLevel(id, l.name); sim = new Sim(level.world, level.meta); restart(); launcher.aim(0); D.last = id; save.write();
 }
 function restart(fresh) {
-  if (race.on && fresh !== true) return race.reset(); if (!sim) return; sim.reset(); sim.reset(); missile.stop(); fx.clear(); blast.reset(); splits = []; acc = deadT = doneT = 0; shake = 0; slow = 1; relaunch = true; input.clear(); cam.pitch = cam.side = 0; cam.far = 1; cam.snap = true; offT = 9; nearWas = 99; launcher.hull.scale.x = race.on ? 0.75 : 1; launcher.place(level.world, sim.meta.start, sim.meta.id); snap();
+  if (race.on && fresh !== true) return race.reset(); if (!sim) return; sim.reset(); sim.reset(); missile.stop(); fx.clear(); blast.reset(); splits = []; acc = deadT = doneT = 0; shake = 0; slow = 1; relaunch = true; input.clear(); cam.pitch = cam.side = 0; cam.far = 1; cam.snap = true; offT = 9; nearWas = 99; launcher.hull.scale.x = race.on ? 0.75 : 1; launcher.paint(race.on ? race.hull : '#4f6f86'); launcher.place(level.world, sim.meta.start, sim.meta.id); snap();
   shownStyle = 0; $('style').lastChild.textContent = '0'; pops.clear(); $('split').textContent = ''; $('split').className = 'px'; msg(''); show('fly');
 }
 let shownStyle = 0;
@@ -139,7 +139,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-go]'
 function fillHome() { $('nextName').textContent = nextLevel().name; }
 function fillBoard() {
   const n = LEVELS.filter(l => D.best[l.id]).length; $('bCount').textContent = `${n} of ${LEVELS.length} delivered`; const R = $('rows'); R.textContent = ''; const cur = nextLevel();
-  LEVELS.forEach((l, i) => { const b = document.createElement('button'), r = D.best[l.id], ok = unlocked(i); b.className = 'row' + (l === cur ? ' cur' : ''); b.disabled = !ok; b.innerHTML = `<span class="no">${i + 1}</span><span class="nm">${l.name}</span><span class="via">${ok ? l.via : `Opens after ${i - 2} deliveries`.replace(' 1 deliveries', ' 1 delivery')}</span><span class="n best">${r ? fmt(r.t) : ok ? NO_TIME : ''}</span><span class="n sty">${r ? num(r.style) : ''}</span><i class="medal m${r ? medalFor(l, r.t) : 0}"></i>`; b.onclick = () => play(l.id); R.append(b); if (ok) flap(b.querySelector('.nm'), i); });
+  LEVELS.forEach((l, i) => { const b = document.createElement('button'), r = D.best[l.id], ok = unlocked(i); b.className = 'row' + (l === cur ? ' cur' : ''); b.disabled = !ok; b.innerHTML = `<span class="no">${i + 1}</span><img class="shot" src="assets/maps/${l.id}-s.jpg" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><span class="nm">${l.name}</span><span class="via">${ok ? l.via : `Opens after ${i - 2} deliveries`.replace(' 1 deliveries', ' 1 delivery')}</span><span class="n best">${r ? fmt(r.t) : ok ? NO_TIME : ''}</span><span class="n sty">${r ? num(r.style) : ''}</span><i class="medal m${r ? medalFor(l, r.t) : 0}"></i>`; b.onclick = () => play(l.id); R.append(b); if (ok) flap(b.querySelector('.nm'), i); });
 }
 // split-flap letters settling, once per visit
 function flap(el, i) { const w = el.textContent, A = 'ABCDEFGHIKLMNOPRSTUW'; let k = -i * 0.8; const f = () => { k += 1.4; if (k >= w.length || !el.isConnected) { el.textContent = w; return; } el.textContent = [...w].map((c, j) => j < k || c === ' ' ? c : A[Math.random() * A.length | 0].toLowerCase()).join(''); setTimeout(f, 28); }; f(); }
@@ -211,13 +211,13 @@ function flyCam(dt) {
   const c = gfx.cam, v = sim.vel, sp = v.length(), hs = Math.hypot(v.x, v.z), ease = k => 1 - Math.exp(-dt * k), l = input.look; right.set(Math.cos(sim.view), 0, -Math.sin(sim.view));
   // looks up and down along the flight, and a little to the side the nose points to
   const { z: hold, k: held } = sim.steady(), el = clamp(Math.atan2(v.y, Math.max(hs, 9)) * Math.min(1, sp / 18) * 0.6, -0.95, 0.65), far = hold ? held * (1 - hold.follow) : 0; cam.pitch += ((el - 0.1) * (1 - far) + (hold?.pitch || 0) * far - cam.pitch) * ease(3.2); cam.side += (rn.dot(right) * 0.17 * (1 - far) - cam.side) * ease(4);
-  gfx.lift = hold?.light * held || 0;
+  const { z: wide, k: wk } = sim.steady(WIDE[lv.id] || []), W = k => wk ? wide[k] * wk : 0; gfx.lift = hold?.light * held || 0;
   if ((l.idle += dt) > 0.5) { const k = ease(3); l.x -= l.x * k; l.y -= l.y * k; }
   cam.far = sim.state === 'ready' ? 1 : Math.max(0, cam.far - dt / 0.65); const behind = cam.far * cam.far * (3 - 2 * cam.far);
-  const yaw = sim.view - cam.side - l.x + behind * 0.42, p = clamp(cam.pitch + l.y - behind * 0.12, -1.3, 1.1), q = Math.cos(p); dir.set(-Math.sin(yaw) * q, Math.sin(p), -Math.cos(yaw) * q);
-  const tall = innerHeight > innerWidth, up = tall ? 3 : 2.5; t1.copy(rp); if (behind && sim.state === 'fly') t1.addScaledVector(v, (sim.shot - sim.time) * behind * 0.85); t1.y += up; // the shot runs ahead of the picture for a moment
+  const yaw = sim.view - cam.side - l.x + behind * 0.42, p = clamp(cam.pitch + W('pitch') + l.y - behind * 0.12, -1.3, 1.1), q = Math.cos(p); dir.set(-Math.sin(yaw) * q, Math.sin(p), -Math.cos(yaw) * q);
+  const tall = innerHeight > innerWidth, up = (tall ? 3 : 2.5) + W('up'); t1.copy(rp); if (behind && sim.state === 'fly') t1.addScaledVector(v, (sim.shot - sim.time) * behind * 0.85); t1.y += up; // the shot runs ahead of the picture for a moment
    const roof = level.world.ray(rp, UP, up + 0.5); if (roof) t1.y = rp.y + Math.max(0.2, roof.distance - 0.5);
-  let d = (tall ? 11 : 9.5) + Math.min(5, sp * 0.03) + behind * 3.6; const h = level.world.ray(t1, t2.copy(dir).negate(), d + 0.6); if (h) d = Math.max(1.4, h.distance - 0.6); if (cam.snap) { cam.d = d; cam.snap = false; } cam.d += (d - cam.d) * ease(d < cam.d ? 26 : 4);
+  let d = (tall ? 11 : 9.5) + W('back') + Math.min(5, sp * 0.03) + behind * 3.6; const h = level.world.ray(t1, t2.copy(dir).negate(), d + 0.6); if (h) d = Math.max(1.4, h.distance - 0.6); if (cam.snap) { cam.d = d; cam.snap = false; } cam.d += (d - cam.d) * ease(d < cam.d ? 26 : 4);
   c.position.copy(t1).addScaledVector(dir, -cam.d); const w = level.world.closest(c.position, 0.45); if (w) c.position.add(t2.copy(c.position).sub(w.point).normalize().multiplyScalar(0.45 - w.distance));
   c.up.copy(UP); c.lookAt(t1.copy(c.position).add(dir)); c.fov = gfx.baseFov + clamp((sp - 25) / 70, 0, 1) * 11; lens(tall ? 0.12 : 0.04); doShake(dt);
 }
@@ -293,7 +293,7 @@ function fly(dt) {
 function shadowAt(p) { const S = t2.copy(gfx.u.uSun.value).negate(), h = level.world.ray(p, S, 70); shadow.visible = !!h; if (!h) return; shadow.position.copy(h.point).addScaledVector(h.normal, 0.06); t1.copy(h.point).add(h.normal); shadow.up.copy(UP); shadow.lookAt(t1); const k = 1 - h.distance / 70; shadow.scale.set(0.65, sim ? 0.9 : 1.3, 1); shadow.material.opacity = 0.42 * k; }
 const S3 = V(), guideP = V(); let guide = 0, guideT = 0;
 function hud(dt) {
-  if (screen !== 'fly') return; const s = sim; if (race.on) race.tags(); $('time').textContent = fmt(s.time); if (shownStyle !== s.style) { shownStyle = Math.min(s.style, shownStyle + Math.max(1, Math.ceil((s.style - shownStyle) * Math.min(1, dt * 14)))); $('style').lastChild.textContent = num(shownStyle); }
+  if (screen !== 'fly') return; const s = sim; if (race.on) race.tags(); $('time').textContent = fmt(race.on ? race.own(s.time) : s.time); if (shownStyle !== s.style) { shownStyle = Math.min(s.style, shownStyle + Math.max(1, Math.ceil((s.style - shownStyle) * Math.min(1, dt * 14)))); $('style').lastChild.textContent = num(shownStyle); }
   $('speed').firstChild.textContent = Math.round(s.vel.length());
   if (splitT > 0 && (splitT -= dt) <= 0) $('split').textContent = ''; if (s.warn > 0.1 && s.state === 'fly') msg(`TURN BACK ${dec(Math.max(0, T.outside - s.warn), 1)}`, 0.1, 'warn'); else if (msgT > 0 && (msgT -= dt) <= 0) msg('');
   // marker: the furthest point of the route it can see from here without a gap in between, then the tank. The number is the way still to go
@@ -303,7 +303,7 @@ function hud(dt) {
   t2.copy(rp).addScaledVector(rn, 1.6).project(gfx.cam); const up = t2.y + 0.16; if (y < up && y > t2.y - 0.9) y += (up - y) * clamp(2 - Math.abs(x - t2.x) / 0.09, 0, 1); // sits above the nose, not on the body
   m.style.display = lastLeg && d < 24 ? 'none' : 'block'; m.className = lastLeg ? 'tgt' : ''; m.style.transform = `translate(${Math.round((x + 1) / 2 * innerWidth)}px,${Math.round((1 - y) / 2 * innerHeight)}px)`; m.lastChild.textContent = `${Math.round(lastLeg ? d : len - s.progS)} m`;
 }
-function loop(now) { requestAnimationFrame(loop); const dt = Math.min(0.1, (now - last) / 1000); last = now; if (manual) return; update(dt); if (level) gfx.render(clock); }
+function loop(now) { requestAnimationFrame(loop); const dt = Math.min(0.1, (now - last) / 1000); last = now; if (manual) return; update(dt); if (level) gfx.render(clock); race.draw(dt); }
 let manual = false;
 
 // ---- start
@@ -311,4 +311,4 @@ apply(); snd.preload();
 (async () => { const s = await fetchLevel('green-halt'); level = null; await useLevel('green-halt', 'One Way Trip'); setSpot(s.meta); missile.setSkin(D.skin); fillHome(); const code = new URLSearchParams(location.search).get('room'); if (code) race.open(code); else show('home'); })().catch(e => { console.error(e); if (!$('lErr').textContent) $('lErr').textContent = window.DecompressionStream ? 'Something went wrong while loading. Reload the page to try again.' : 'This browser is too old for the game. Please update it.'; });
 requestAnimationFrame(loop);
 // handle for the automated flight test
-window.owt = { race, launcher, get s() { return { sim, screen, level, D }; }, play, go, menu, gfx, missile, fx, blast, spot, setSpot, input, snd, step(dt) { update(dt); gfx.render(clock); }, set manual(v) { manual = v; }, set pilot(f) { pilot = f; }, set frozen(v) { frozen = v; }, view(p, l) { gfx.cam.position.set(...p); gfx.cam.lookAt(...l); gfx.render(clock); } };
+window.owt = { race, launcher, get s() { return { sim, screen, level, D }; }, play, go, menu, gfx, missile, fx, blast, spot, setSpot, input, snd, step(dt) { update(dt); gfx.render(clock); race.draw(dt); }, set manual(v) { manual = v; }, set pilot(f) { pilot = f; }, set frozen(v) { frozen = v; }, view(p, l) { gfx.cam.position.set(...p); gfx.cam.lookAt(...l); gfx.render(clock); } };

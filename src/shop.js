@@ -4,6 +4,7 @@ import { EXPLOSIONS } from './explosions.js';
 import { emoteIcon, blastIcon, skinPix, drawRing, SIDES } from './icons.js';
 
 const $ = id => document.getElementById(id);
+export function skinIcon(s) { const p = skinPix(s.id); if (p) return p; const c = document.createElement('canvas'), a = document.createElement('canvas'); a.width = 128; a.height = 192; s.paint(a.getContext('2d'), 128, 192); c.width = 14; c.height = 17; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.fillStyle = s.fin; g.fillRect(0, 12, 13, 4); g.drawImage(a, 74, 0, 44, 192, 3, 4, 7, 13); g.fillStyle = s.nose; g.fillRect(3, 2, 7, 3); g.fillRect(4, 1, 5, 1); if (s.noseTip) { g.fillStyle = s.noseTip; } g.fillRect(5, 0, 3, 1); return c; }
 export function makeShop({ D, save, missile, fx, snd, num, input, puffAt, look, boom }) {
   const TABS = {
     skins: { list: SKINS, own: () => D.skins, used: () => D.skin, use: id => { D.skin = id; }, icon: skinIcon, show(id) { missile.stop(); missile.setSkin(id); puffAt(); } },
@@ -13,7 +14,6 @@ export function makeShop({ D, save, missile, fx, snd, num, input, puffAt, look, 
   let tab = 'skins', pick = 'standard', slot = -1, arm = null, back = null; // slot: the one waiting for an emote; arm: the emote waiting for a slot
   const R4 = D.emotes4, T = () => TABS[tab], click = () => snd.play('click', 0.28);
 
-  function skinIcon(s) { const p = skinPix(s.id); if (p) return p; const c = document.createElement('canvas'), a = document.createElement('canvas'); a.width = 128; a.height = 192; s.paint(a.getContext('2d'), 128, 192); c.width = 14; c.height = 17; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.fillStyle = s.fin; g.fillRect(0, 12, 13, 4); g.drawImage(a, 74, 0, 44, 192, 3, 4, 7, 13); g.fillStyle = s.nose; g.fillRect(3, 2, 7, 3); g.fillRect(4, 1, 5, 1); if (s.noseTip) { g.fillStyle = s.noseTip; } g.fillRect(5, 0, 3, 1); return c; }
   // the ring is out of the way while an emote plays, and large while it waits for a tap
   const box = $('slotBox'), wait = () => !!arm || slot >= 0; let tip = false;
   function reset() { slot = -1; arm = null; pick = T().used() || (tab === 'emotes' ? D.emote : T().list[0].id); }
