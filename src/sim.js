@@ -6,8 +6,8 @@ import { nearest, at } from './route.js';
 
 export const DT = 1 / 120;
 // Every number of the flight model. thrust, gravity: m/s2. turn: how fast the nose swings, rad/s. drag: per metre, top speed is about sqrt(thrust / drag).
-// crash: m/s straight into a surface. land, slide: the most it can touch down with, down and along the ground. stand: height of its middle on its fins
-export const T = { thrust: 64, gravity: 25, turn: 4.4, drag: 0.0017, crash: 21, land: 15, slide: 16, stand: 1.45, radius: 0.5, len: 0.95 };
+// crash: m/s straight into a surface. land, slide: the most it can touch down with, down and along the ground. stand: height of its middle on its fins. outside: seconds allowed out of the airspace
+export const T = { thrust: 64, gravity: 25, turn: 4.4, drag: 0.0017, crash: 21, land: 15, slide: 16, stand: 1.45, outside: 1.6, radius: 0.5, len: 0.95 };
 const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), UP = V(0, 1, 0), DOWN = V(0, -1, 0);
 const _a = V(), _b = V(), _c = V(), _n = V(), _p = V(), _t = V(), _l = V(), _u = V(), _h = V();
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -22,7 +22,7 @@ export class Sim {
   reset() {
     const s = this.meta.start; this.home(V(...s.p), s.yaw);
     Object.assign(this, {
-      time: 0, tick: 0, state: 'ready', style: 0, crashes: 0, prog: 0, progS: 0, cp: 0, near: 99, contact: 0, topSpeed: 0, burns: 0, shieldT: 0,
+      time: 0, tick: 0, state: 'ready', style: 0, crashes: 0, prog: 0, progS: 0, cp: 0, near: 99, contact: 0, topSpeed: 0, burns: 0, shieldT: 0, spotProg: 0,
       skim: 0, skimT: 0, skimD: 0, skimN: 99, scorch: 0, scorchT: 0, turn: 0, turnT: 0, threadCd: 0, threadIn: 0, fast: 0, fall: 0, lateS: -99, composed: false, lastTurn: -9, ev: [], log: {}
     });
   }
@@ -38,7 +38,7 @@ export class Sim {
   }
   launch() { if (this.state !== 'ready') return; this.state = 'fly'; this.emit('launch'); }
   respawn() { // back to the last pad or checkpoint, the clock keeps running
-    this.home(this.spot.clone(), this.spotYaw); this.state = 'fly'; this.contact = this.fall = 0; this.skim = this.scorch = this.turn = 0; this.emit('respawn');
+    const q = this.spotProg; this.home(this.spot.clone(), this.spotYaw); this.prog = q; this.progS = this.route[q].s; this.state = 'fly'; this.contact = this.fall = 0; this.skim = this.scorch = this.turn = 0; this.emit('respawn');
   }
   crash(reason) {
     if (this.state !== 'fly') return;
@@ -84,7 +84,7 @@ export class Sim {
     this.contact = Math.max(0, this.contact - DT);
     this.move(); this.turnView(); if (this.state !== 'fly') return;
     if (this.tick % 4 === 0) this.score(DT * 4); if (this.state !== 'fly') return;
-    if (this.pos.distanceTo(this.target) < (this.meta.target.r || 5)) this.win();
+    if (this.pos.distanceTo(this.target) < (this.meta.target.r || 5) && this.progS > this.route.at(-1).s - 90) this.win();
   }
   move() {
     const v = this.vel, p = this.pos, d = v.length() * DT;
@@ -142,7 +142,7 @@ export class Sim {
     if (!moving && n.y > 0.7 && mat !== 5 && !this.thrusting && upright && vn < T.land && slide < T.slide) {
       const h = this.world.ray(_a.copy(this.pos).addScaledVector(UP, 0.5), DOWN, 6);
       if (h) {
-        v.set(0, 0, 0); this.landed = true; this.pos.y = h.point.y + T.stand; if (!this.inWay(this.pos)) { this.spot.copy(this.pos); this.spotYaw = this.view; } this.emit('land', { hard: vn, mat });
+        v.set(0, 0, 0); this.landed = true; this.pos.y = h.point.y + T.stand; if (!this.inWay(this.pos)) { this.spot.copy(this.pos); this.spotYaw = this.view; this.spotProg = this.prog; } this.emit('land', { hard: vn, mat });
         if (this.fall > 26 && this.progS > this.lateS + 40) { this.award('LATE BURN', 60 + (this.fall - 26) * 6); this.lateS = this.progS; } this.fall = 0; return;
       }
     }
@@ -155,17 +155,16 @@ export class Sim {
   score(dt) {
     const sp = this.vel.length(), p = this.pos;
     // progress, checkpoints, range
-    const q = nearest(this.route, p.x, p.y, p.z, this.prog, 45); let near = q;
-    if (q.d > 40) near = nearest(this.route, p.x, p.y, p.z);
-    if (near.d < 60) this.prog = near.i;
+    // it only looks a little ahead: whoever leaves the route behind is out of the airspace, not further along
+    const near = nearest(this.route, p.x, p.y, p.z, this.prog, 45); this.prog = near.i;
     this.progS = this.route[this.prog].s;
     const cps = this.meta.checkpoints;
     while (near.d < 45 && this.cp < cps.length - 1 && this.progS > cps[this.cp + 1]) {
       this.cp++; const s = at(this.route, cps[this.cp]), g = this.world.ray(_a.set(...s.p), DOWN, 120);
-      if (g && g.mat !== 5) { this.spot.copy(g.point).y += T.stand; this.spotYaw = Math.atan2(-s.d[0], -s.d[2]); } this.emit('checkpoint', { i: this.cp });
+      if (g && g.mat !== 5) { this.spot.copy(g.point).y += T.stand; this.spotYaw = Math.atan2(-s.d[0], -s.d[2]); this.spotProg = s.i; } this.emit('checkpoint', { i: this.cp });
     }
     const r = this.route[near.i], over = p.y - r[1] > (this.meta.ceil || 60) || Math.hypot(p.x - r[0], p.z - r[2]) > (this.meta.range || 130);
-    if (over && p.distanceTo(this.target) > 90) { this.warn += dt; if (this.warn > 3) this.crash('airspace'); } else this.warn = Math.max(0, this.warn - dt * 3);
+    if (over) { this.warn += dt; if (this.warn > T.outside) this.crash('airspace'); } else this.warn = Math.max(0, this.warn - dt * 0.5);
 
     const c = this.world.closest(p, 9); this.near = c ? c.distance : 99;
     this.nearPoint = c ? c.point : null;

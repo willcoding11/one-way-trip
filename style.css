@@ -132,6 +132,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:26px;border:0;border-radiu
 .touch #speed{right:auto;left:50%;transform:translateX(-50%);font-size:30px}
 .touch #pops{bottom:auto;top:calc(var(--t) + 150px)}
 .touch #hint{bottom:auto;top:23%}
+@media (orientation:portrait){#hint{font-size:19px}#hint span{white-space:normal;margin:0 8px}}
 
 #load{position:fixed;inset:0;background:var(--ink);display:flex;align-items:flex-end;padding:0 0 max(var(--b),9vh) max(var(--l),7vw);opacity:0;pointer-events:none;transition:opacity .18s}
 [data-screen=load] #load{opacity:1;pointer-events:auto;transition:none}
