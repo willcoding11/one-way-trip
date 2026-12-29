@@ -91,6 +91,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:26px;border:0;border-radiu
 .ticket h2{color:#231f1a;font-size:clamp(28px,5vw,38px);margin:0 0 6px}
 .big{display:flex;gap:34px}.big small{display:block;color:#7a6e58;font-size:18px}.big b{font:400 44px/.9 Jersey;font-variant-numeric:tabular-nums}.big em{display:block;font-style:normal;font-size:18px;color:#7a6e58;min-height:20px}
 .big em.new{color:#b3261e}
+#rTrick{margin-top:6px;font-size:19px;color:#a3281f}#rTrick:empty{display:none}
 #rLog{list-style:none;padding:0;margin-top:8px;display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:0 22px;font-size:19px;color:#4c4436}
 #rLog li{display:flex;justify-content:space-between}
 #rMedal i{display:block;width:54px;height:54px;margin:0 auto 5px;clip-path:polygon(25% 0,75% 0,75% 12%,88% 12%,88% 25%,100% 25%,100% 75%,88% 75%,88% 88%,75% 88%,75% 100%,25% 100%,25% 88%,12% 88%,12% 75%,0 75%,0 25%,12% 25%,12% 12%,25% 12%);background:#d3c7a9}
@@ -113,9 +114,10 @@ input[type=range]::-moz-range-thumb{width:16px;height:26px;border:0;border-radiu
 #mark.tgt i{border-color:#ff4a2e}
 #mark span{position:absolute;left:-40px;width:80px;top:12px}
 #pops{position:absolute;left:max(var(--l),4vw);bottom:max(calc(var(--b) + 6vh),9vh);display:flex;flex-direction:column;gap:1px}
-.pp{font:italic 400 clamp(27px,4.6vmin,40px)/1 Jersey;text-shadow:2px 0 #000,-2px 0 #000,0 2px #000,0 -2px #000,2px 2px #000,-2px 2px #000;animation:pp 1.5s forwards}
-.pp small{font:.72em/1 Jersey;margin-left:9px}
-@keyframes pp{0%{transform:translateX(-16px);opacity:0}6%{transform:none;opacity:1}80%{opacity:1}100%{opacity:0}}
+.pp{--k:.72;font:italic 400 calc(clamp(24px,4.4vmin,40px)*var(--k))/1 Jersey;white-space:nowrap;transform-origin:0 50%;text-shadow:2px 0 #000,-2px 0 #000,0 2px #000,0 -2px #000,2px 2px #000,-2px 2px #000;animation:pp .1s;transition:opacity .25s}
+.pp.t2{--k:1}.pp.t3{--k:1.35;color:var(--yel)}.pp.out{opacity:0}.pp.up{animation:up .22s steps(5)}
+.pp small{font:.72em/1 Jersey;margin-left:9px}.pp i{font:.72em/1 Jersey;margin-left:8px;color:var(--yel)}
+@keyframes pp{0%{transform:translateX(-16px);opacity:0}}@keyframes up{40%{transform:scale(1.16)}}
 #msg{position:absolute;left:0;right:0;top:32%;text-align:center;font-size:clamp(26px,5vmin,44px)}#msg.warn{color:#ffcf3c}
 #hint{position:absolute;left:0;right:0;bottom:4vh;text-align:center;font-size:23px;line-height:1.5;text-shadow:0 2px #000,2px 0 #000,-2px 0 #000,0 -2px #000}
 #hint b{font-weight:400;color:var(--yel)}#hint span{margin:0 11px;white-space:nowrap}
@@ -172,7 +174,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:26px;border:0;border-radiu
   #cEmote{right:calc(var(--r) + 35px);bottom:calc(var(--b) + 210px)}.ring{--d:min(66vmin,330px)}
   #slotBox{right:var(--r);bottom:auto;top:max(var(--t),3vh);width:190px}#slotBox .ring{--d:180px}#slotTip{font-size:17px}
   .ticket{flex-direction:column}.stub{width:auto;border-left:12px solid #d8362c;border-top:3px dashed #a2967b;flex-direction:row;justify-content:space-between;padding:12px 20px}#rMedal{display:flex;align-items:center;gap:10px}#rMedal i{margin:0;width:38px;height:38px}
-  .touch #pops{top:calc(var(--t) + 160px)}
+  .touch #pops{top:calc(var(--t) + 160px)}.pp.t3{--k:1.12}#rTrick{font-size:16px;white-space:nowrap}
   #tGo{bottom:calc(var(--b) + 56px)}
   #stick{left:calc(var(--l) + 72px);bottom:calc(var(--b) + 206px)}
   #shop .scrap{font-size:20px;white-space:nowrap}#shop .tabs{gap:13px}#shop .tabs button{font-size:22px}

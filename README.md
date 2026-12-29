@@ -18,6 +18,14 @@ down, holds you up or turns you: tap the burn, and burn against your own drift t
 turn or stop. "Invert up and down" in the settings turns the stick round. The mouse
 only looks around a little and is never needed. Progress is kept in the browser.
 
+## Style
+
+Flips pay by kind, and every further turn in one go pays more than the last: back 60,
+182, 348, front 70, 212, 406, side 80, 243, 464. Corkscrews, reversals, flying backwards
+or sideways, long glides, late saves and close passes count too. Different tricks
+within three seconds of each other multiply, up to x3; a crash ends the combo. The
+same trick pays less each time in one run. `node tools/tricks.mjs` flies each once.
+
 ## Racing friends
 
 Menu, Race friends, Create a room, then send the link or the six-character code. Up
