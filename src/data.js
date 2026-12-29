@@ -24,14 +24,14 @@ export const LEVELS = [
   { id: 'clockwork', name: 'Clockwork', via: 'Go round with the arms', par: 30 },
   { id: 'cinder', name: 'Cinder', via: 'Climb it, then dive in', par: 25 },
   { id: 'boneyard', name: 'Boneyard', via: 'In at the jaws, out at the tail', par: 28, camp: 2 },
-  { id: 'quayside', name: 'Quayside', via: 'Mind the loads. Then into the hold', par: 32, camp: 2 },
+  { id: 'quayside', name: 'Quayside', via: 'Mind the loads. Land on the ship', par: 19, camp: 2 },
   { id: 'low-water', name: 'Low Water', via: 'In at a stern, out at a bow', par: 27, camp: 2 },
-  { id: 'lost-property', name: 'Lost Property', via: 'Tiny, among the lost luggage', par: 24, camp: 2 },
-  { id: 'low-bridge', name: 'Low Bridge', via: 'Low over the water, under houses', par: 31, camp: 2 },
-  { id: 'the-comb', name: 'The Comb', via: 'One open cell in every wall', par: 33, camp: 2 },
-  { id: 'evensong', name: 'Evensong', via: 'Past the bells, off the tower', par: 25, camp: 2 },
+  { id: 'lost-property', name: 'Lost Property', via: 'Tiny, among the lost luggage', par: 17, camp: 2 },
+  { id: 'low-bridge', name: 'Low Bridge', via: 'Low over the water, under the bridges', par: 31, camp: 2 },
+  { id: 'the-comb', name: 'The Comb', via: 'One open cell in every wall', par: 23, camp: 2 },
+  { id: 'evensong', name: 'Evensong', via: 'Past the bells, off the tower', par: 20, camp: 2 },
   { id: 'portcullis', name: 'Portcullis', via: 'Keep pace with the gates', par: 29, camp: 2 },
-  { id: 'pipeworks', name: 'Pipeworks', via: 'The valves keep turning', par: 42, camp: 2 },
+  { id: 'pipeworks', name: 'Pipeworks', via: 'The valves keep turning', par: 24, camp: 2 },
   { id: 'cold-stack', name: 'Cold Stack', via: 'Up one tower, down the next', par: 35, camp: 2 },
   { id: 'hairline', name: 'Hairline', via: 'One crack, end to end', par: 26, camp: 2 },
   { id: 'undercroft', name: 'Undercroft', via: 'Go while the water is low', par: 23, camp: 2 },
@@ -52,7 +52,7 @@ export const ARENAS = [
 ];
 export const isArena = id => ARENAS.some(a => a.id === id), levelOf = id => LEVELS.find(l => l.id === id) || ARENAS.find(a => a.id === id);
 // routes that were laid anew: raise the number and the best times flown on the old route no longer count (the level stays delivered). Not listed: 1
-export const ROUTE = {};
+export const ROUTE = { quayside: 2, 'lost-property': 2, 'the-comb': 2, evensong: 2, pipeworks: 2 };
 export const campOf = l => l.camp || 1;
 export const medalTimes = l => [l.par * 1.18, l.par * 1.55, l.par * 2.3]; // gold, silver, bronze
 export const medalFor = (l, t) => { const m = medalTimes(l); return t <= m[0] ? 3 : t <= m[1] ? 2 : t <= m[2] ? 1 : 0; };
