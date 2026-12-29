@@ -79,7 +79,12 @@ async function useLevel(id, name) {
   }
   fx.clear(); tank.wreck(false); lv = LEVELS.find(l => l.id === id);
 }
-function full() { if (input.touch && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); }
+const isFull = () => !!document.fullscreenElement, canFull = !!(document.fullscreenEnabled && document.documentElement.requestFullscreen); let keepBars = false; // whoever left full screen by the button does not get it back with every launch
+const enterFull = () => document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+function full() { if (input.touch && canFull && !isFull() && !keepBars) enterFull(); }
+function toggleFull() { if (isFull()) { keepBars = true; document.exitFullscreen().catch(() => {}); } else { keepBars = false; enterFull(); } }
+document.body.classList.toggle('nofull', !canFull);
+document.addEventListener('fullscreenchange', () => { document.querySelectorAll('.fs').forEach(b => { b.textContent = isFull() ? 'Exit full screen' : 'Full screen'; }); if (!isFull() && screen === 'fly') setPause(true); }); // Escape leaves full screen without telling the game
 async function play(id) {
   const l = LEVELS.find(x => x.id === id); full();
   await useLevel(id, l.name); sim = new Sim(level.world, level.meta); restart(); D.last = id; save.write();
@@ -103,6 +108,7 @@ let camSnap = true;
 async function go(to) {
   if (race.go(to)) return;
   snd.unlock(); if (to !== 'play' && to !== 'resume' && to !== 'restart' && to !== 'next') snd.play('click', 0.28);
+  if (to === 'full') return toggleFull();
   if (to === 'back') to = prevScreen === 'pause' ? 'pause' : 'home';
   if (to === 'settings') prevScreen = screen;
   if (to === 'play') return play(nextLevel().id); if (to === 'resume') return setPause(false); if (to === 'restart') return restart();

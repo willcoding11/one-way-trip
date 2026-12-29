@@ -162,8 +162,14 @@ input[type=range]::-moz-range-thumb{width:16px;height:26px;border:0;border-radiu
   #board,#settings{flex-direction:row;align-items:stretch;gap:8px}#board .back,#settings .back{width:auto;order:-1;align-self:flex-start}.panel{max-height:100%}#board .panel,#settings .panel{flex:1;width:auto}
   #shop{flex-direction:row;justify-content:flex-start;align-items:stretch;gap:8px}#shop .back{order:-1;padding:11px 14px}
   .ticket h2{margin:0;font-size:27px}.tmain,.stub{padding-top:8px;padding-bottom:8px}#rLog{margin-top:2px;font-size:17px}.acts button{padding:8px 20px}#result{gap:8px;padding-bottom:var(--b)}
-  .list button{padding:3px 0;font-size:26px}h1{font-size:24vh}#home{gap:12px}
+  .list button{padding:3px 0;font-size:26px}#home{gap:12px}#pause{gap:10px}#pause h2{font-size:38px}
+  h1{font-size:clamp(40px,min(17vh,8.4vw),64px);line-height:1}h1 span{display:inline}
+  #pause .list{display:grid;grid-template-columns:max-content max-content;gap:4px 56px}
 }
+@media (max-height:350px) and (orientation:landscape){
+  #home .list{display:grid;grid-template-columns:max-content max-content;gap:4px 48px}.list button{padding:8px 0}
+}
+.nofull .fs{display:none}
 @media (prefers-reduced-motion:reduce){.ticket,.pp,#style.pop{animation-duration:.01s}.pp{animation:none}}
 
 body[data-screen=pause] #hud{opacity:0}

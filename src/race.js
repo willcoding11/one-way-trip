@@ -220,7 +220,7 @@ export class Race {
     try { await navigator.clipboard.writeText(url); say('Link copied'); } catch { prompt('Copy this link', url); }
   }
   // true: handled here
-  go(to) { if (to === 'end') { this.net.end(); return true; } if (to === 'leave') { this.leave(); this.c.go('home'); return true; } if (to === 'home' && (this.net.R || this.busy)) this.leave(); if (to === 'home') { this.err = ''; this.url(''); $('room').classList.remove('asked'); $('oIn').value = ''; } if (to === 'room') this.fill(); return false; }
+  go(to) { if (to === 'end') { this.net.end(); return true; } if (to === 'home' && (this.net.R || this.busy)) this.leave(); if (to === 'home') { this.err = ''; this.url(''); $('room').classList.remove('asked'); $('oIn').value = ''; } if (to === 'room') this.fill(); return false; }
   fill() {
     const R = this.net.R, box = $('room'), host = this.net.isHost, open = !!R; box.dataset.v = open ? 'in' : 'enter'; const news = $('oMsg'); news.textContent = this.busy ? this.busy + '...' : this.err; news.className = this.err && !this.busy ? 'bad' : ''; for (const i of ['oNew', 'oJoin', 'oName', 'oIn']) $(i).disabled = !!this.busy;
     $('oBack').textContent = open ? 'Leave room' : 'Back'; $('oTitle').textContent = !open ? 'Race friends' : R.phase === 'done' ? 'Results' : 'Room'; $('oCount').textContent = open ? `${R.members.length} of 8` : ''; if (!open) return; $('oCode').textContent = R.code;

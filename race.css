@@ -24,7 +24,7 @@
 .race #rank{display:block}#rank div:not(.place){display:flex;align-items:center;gap:8px}#rank b{font-weight:400;width:11px}#rank i{box-shadow:0 0 0 2px #000;width:11px;height:11px}#rank em{font-style:normal;font-variant-numeric:tabular-nums}
 #rank .me{color:var(--yel)}#rank .off{opacity:.5}#rank .left{color:#ffcf3c}
 #rank .place{font-size:64px;line-height:.86;margin-bottom:4px}#rank .place small{font-size:.5em}
-#pNote,[data-go=leave],[data-go=end]{display:none}.race.host #pause [data-go=end]{display:block}.race #pNote,.race [data-go=leave]{display:block}.race #pause [data-go=board],.watch #pause [data-go=restart]{display:none}#pNote{font:400 25px Jersey}
+#pNote,#pause small,[data-go=end]{display:none}.race.host #pause [data-go=end]{display:block}.race #pNote{display:block}.race #pause small{display:inline}.race #pause [data-go=board],.watch #pause [data-go=restart]{display:none}#pNote{font:400 25px Jersey}
 #spec{position:fixed;display:none;left:50%;transform:translateX(-50%);bottom:max(var(--b),4vh);align-items:center;background:rgba(22,21,20,.94);font-size:22px}
 .watch[data-screen=fly] #spec{display:flex}#spec button{padding:12px 18px}#spec button:hover{background:var(--yel);color:#000}#spec span{min-width:170px;text-align:center;white-space:nowrap}
 .watch #touch,.watch #corner,.watch #speed,.watch #mark,.watch #pops,.watch #style,.watch #split{display:none!important}
