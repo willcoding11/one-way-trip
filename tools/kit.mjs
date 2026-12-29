@@ -119,6 +119,7 @@ export class Level {
     for (const o of S) this.i.push(map[o] + base);
     this.F = F; this.N = N;
   }
+  inside(p) { this.near = this.ops; return this.field(p, this.col(p[0], p[2])); }
   heightAt(x, z) { this.near = this.ops; const c = this.col(x, z); for (let y = this.max[1]; y > this.min[1]; y -= 1) if (this.field([x, y, z], c) < 0) return y; return this.min[1]; }
   // ---- structures
   face(pts, mat, ao = 1, tint = 0) { const b = this.v.length / 3, n = nrm(cross(sub(pts[1], pts[0]), sub(pts[2], pts[0]))); for (const p of pts) { this.v.push(...p.slice(0, 3)); this.n.push(...n); this.m.push(mat, tint * 255, 0, ao * 255); } for (let i = 1; i < pts.length - 1; i++) this.i.push(b, b + i, b + i + 1); }

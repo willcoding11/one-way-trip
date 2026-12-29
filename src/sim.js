@@ -85,13 +85,13 @@ export class Sim {
     _a.copy(v).addScaledVector(A, -vf); // drift
     _t.copy(A);
     if (this.thrusting) _t.addScaledVector(_a, -1 / 26);
-    const lean = this.thrusting ? 0.75 : 1.0;
+    const lean = this.thrusting ? 0.95 : 2.2, idle = !this.thrusting && !this.braking && Math.abs(this.sx) + Math.abs(this.sy) < 0.05;
     _t.addScaledVector(_l, this.sx * lean).addScaledVector(_u, this.sy * lean);
     if (this.braking) _t.copy(UP).multiplyScalar(1.5).addScaledVector(v, -0.02);
     _t.normalize();
     const ang = Math.acos(clamp(this.nose.dot(_t), -1, 1));
     if (ang > 1e-4) {
-      const w = Math.min(ang * 12, T.noseRate) * DT / ang;
+      const w = Math.min(ang * (idle ? 4.5 : 12), T.noseRate) * DT / ang;
       if (ang > 3.0) this.nose.addScaledVector(_l, 0.05);
       this.nose.lerp(_t, Math.min(1, w)).normalize();
     }
@@ -178,6 +178,7 @@ export class Sim {
       if (h) this.pos.y = h.point.y + 1.45;
       this.emit('land', { hard: vn, mat }); return;
     }
+    if (mat === 5 && !this.thrusting && sp < T.landSpeed) { this.crash('water'); return; } // it does not float
     if (vn > (mat === 5 ? T.crash + 5 : T.crash)) { this.crash(mat === 5 ? 'water' : moving ? 'mover' : 'wall'); return; }
     v.addScaledVector(n, vn + Math.min(3.5, vn * 0.3));
     v.multiplyScalar(1 - DT * 0.5);

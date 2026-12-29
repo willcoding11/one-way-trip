@@ -72,7 +72,7 @@ def('weir-street', {
   L.water(63.5, [-60, -232, 110, 90]); L.water(48.6, [-90, -472, 130, -232]); L.water(34.6, [-130, -722, 60, -472]); L.water(20.6, [-60, -954, 130, -722]); L.water(6.2, [-90, -1220, 120, -954]);
   L.after = () => {
     for (const [x, y, z, yaw] of [[54.5, 63.2, -232, 0.18], [-24, 48.3, -472, -0.42], [-17, 34.3, -722, 0.5], [49.5, 20.3, -954, -0.3]]) { L.box([x, y - 8, z], [58, 16.4, 3.4], yaw, 1); L.box([x, y + 0.3, z], [58, 0.5, 4.2], yaw, 6); for (const s of [-15, 15]) L.box([x + Math.cos(yaw) * s, y + 2, z - Math.sin(yaw) * s], [2.6, 5, 5], yaw, 1); }
-    const span = (x, y, z, yaw, w = 5, h = 1.4) => { const c = Math.cos(yaw), s = Math.sin(yaw); L.deck([[x - c * 34, y, z + s * 34], [x, y, z], [x + c * 34, y, z - s * 34]], { w, th: h, bed: 1 }); };
+    const span = (x, y, z, yaw, w = 5, h = 1.4) => { const c = Math.cos(yaw), s = Math.sin(yaw); const e = q => { let r = 26; for (; r < 80; r++) { const p = [x + q * c * r, y, z - q * s * r]; if (L.inside(p) < -2.5) break; } if (r > 79) console.log('span end open', x, z, q); return r; }, a = e(-1), b = e(1); L.deck([[x - c * a, y, z + s * a], [x, y, z], [x + c * b, y, z - s * b]], { w, th: h, bed: 1 }); };
     span(18, 82, -118, 0.3); span(57, 71, -285, 0); span(26, 68, -372, -0.5); span(8, 51.6, -408, -0.5, 3, 2); span(-50, 55, -545, -0.2); span(-57, 38, -618, 0, 3, 2); span(22, 41, -790, 0.55); span(56, 40, -872, 0); span(24, 26, -1015, -0.45, 7, 2);
   };
 });
@@ -88,13 +88,14 @@ def('pier-nineteen', {
   L.after = () => {
     const R = rng(19), near = (x, z, m) => L.route.some(q => Math.hypot(q[0] - x, q[2] - z) < m);
     const tracks = [-66, -22, 22, 66], P = [];
-    for (const x of tracks) L.deck([[x, 66, -70], [x, 66, -560], [x, 66, -1010]], { w: 13, th: 2.4, rail: true, step: 12 });
+    for (const x of tracks) L.deck([[x, 66, 190], [x, 66, -560], [x, 66, -1270]], { w: 13, th: 2.4, rail: true, step: 12 });
     let k = 0;
     for (let z = -96; z > -1000; z -= 34) { k++; for (const x0 of [-66, -44, -22, 0, 22, 44, 66]) {
       const x = x0 + (k % 2 ? 0 : 8) + (R() - 0.5) * 7, zz = z + (R() - 0.5) * 8;
       if (Math.abs(x) > 78) continue; if (near(x, zz, 10.5)) continue;
       const w = 4 + R() * 2.4, broken = R() < 0.12; L.pillar(x, zz, w, -14, broken ? 10 + R() * 16 : 64.2, R() < 0.2 ? 0.4 : 0); P.push([x, zz, broken]);
     } }
+    for (const x of tracks) for (const z of [170, 136, 102, 68, 34, 0, -34, -66, -1020, -1054, -1088, -1122, -1156, -1190, -1224, -1258]) if (!near(x, z, 12) && Math.hypot(x, z + 1070) > 20) L.pillar(x, z, 5, -14, 64.2);
     // cross beams: some to pass under, some over
     for (let i = 0; i < P.length - 1; i++) for (let j = i + 1; j < Math.min(P.length, i + 5); j++) {
       const a = P[i], b = P[j], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (a[2] || b[2] || d > 32 || d < 12 || R() > 0.42) continue;
@@ -157,7 +158,7 @@ def('switchbacks', {
   const win = [[68, 20, -8, 60, 20, -93], [-86, 22, -101, -78, 21, -192], [62, 18, -198, 54, 19, -285], [-96, 19, -296, -92, 14, -388]];
   for (const w of win) L.bore([[w[0], w[1], w[2]], [(w[0] + w[3]) / 2, (w[1] + w[4]) / 2 + 1, (w[2] + w[5]) / 2], [w[3], w[4], w[5]]], 8.2, 1.5, 1, 1.5);
   L.after = () => {
-    for (const w of win) { const x = (w[0] * 3 + w[3]) / 4, y = (w[1] * 3 + w[4]) / 4 + 0.5, z = (w[2] * 3 + w[5]) / 4; L.gate([x, y, z], Math.atan2(w[0] - w[3], w[2] - w[5]), { w: 24, h: 24, hole: 7.2, d: 3 }); }
+    for (const w of win) { const x = (w[0] * 3 + w[3]) / 4, y = (w[1] * 3 + w[4]) / 4 + 0.5, z = (w[2] * 3 + w[5]) / 4; L.gate([x, y, z], Math.atan2(w[0] - w[3], w[2] - w[5]), { w: 17, h: 17, hole: 7.2, d: 3 }); }
     for (const [x, y, z] of [[-20, 32, -5], [-20, 33, -97], [0, 30, -195], [-30, 32, -291]]) L.deck([[x, y, z + 32], [x, y, z], [x, y, z - 32]], { w: 7, bed: 2 });
     for (const [x, z] of [[130, -50], [-154, -146], [130, -240], [-158, -346]]) L.pillar(x - Math.sign(x) * 24, z, 5, -5, 30);
   };
