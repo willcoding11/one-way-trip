@@ -9,7 +9,7 @@ export class Gfx {
   constructor(canvas) {
     this.canvas = canvas;
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
-    r.shadowMap.enabled = true; r.shadowMap.type = THREE.BasicShadowMap; r.shadowMap.autoUpdate = false;
+    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false;
     r.toneMapping = THREE.NoToneMapping;
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(70, 1, 0.2, 3200);
     this.u = { uTime: { value: 0 }, uFog: { value: 400 }, uHaze: { value: C('#fff') }, uTop: { value: C('#fff') }, uMid: { value: C('#fff') }, uLow: { value: C('#fff') }, uSun: { value: new THREE.Vector3() }, uGrass: { value: C('#fff') }, uGrass2: { value: C('#fff') }, uRock: { value: C('#fff') }, uDrip: { value: C('#fff') }, uDirt: { value: C('#fff') }, uStone: { value: C('#fff') }, uBed: { value: C('#fff') }, uWater: { value: C('#fff') }, uWater2: { value: C('#fff') }, uGrid: { value: 0.2 }, uSnow: { value: 60 }, uGreen: { value: 1 }, uStars: { value: 0 }, uLightC: { value: C('#fff') } };
