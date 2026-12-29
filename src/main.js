@@ -15,6 +15,7 @@ import { Audio } from './audio.js';
 import { Input } from './input.js';
 import { save } from './save.js';
 import { Race } from './race.js';
+import { makePops, trickLine } from './pops.js';
 import { Blast } from './blast.js';
 
 const $ = id => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), DOWN = V(0, -1, 0);
@@ -97,7 +98,7 @@ async function play(id) {
 }
 function restart(fresh) {
   if (race.on && fresh !== true) return race.reset(); if (!sim) return; sim.reset(); sim.reset(); missile.stop(); fx.clear(); blast.reset(); splits = []; acc = deadT = doneT = 0; shake = 0; slow = 1; relaunch = true; input.clear(); cam.pitch = cam.side = 0; nearWas = 99; snap();
-  shownStyle = 0; $('style').lastChild.textContent = '0'; $('pops').textContent = ''; $('split').textContent = ''; $('split').className = 'px'; msg(''); show('fly');
+  shownStyle = 0; $('style').lastChild.textContent = '0'; pops.clear(); $('split').textContent = ''; $('split').className = 'px'; msg(''); show('fly');
 }
 let shownStyle = 0;
 const snap = () => { pp.copy(sim.pos); pn.copy(sim.nose); lastTail.copy(sim.pos).addScaledVector(sim.nose, -1.6); };
@@ -177,12 +178,12 @@ function event(e) {
     case 'crash': missile.stop(); boomAt.copy(sim.pos); fx.boom(sim.pos, false, sim.pos.y - 6); snd.play(e.reason === 'water' ? 'splash' : 'crash', 0.75, rnd(0.94, 1.05)); shake = 1; deadT = 0; msg(WHY[e.reason] || WHY.wall, 9); break;
     case 'respawn': msg(''); snap(); cam.pitch = sim.steady().k ? cam.pitch : 0; break;
     case 'checkpoint': { splits[e.i] = sim.time; const b = D.best[lv.id]?.splits?.[e.i], s = $('split'); if (b) { const d = sim.time - b; s.textContent = `${d < 0 ? '-' : '+'}${dec(Math.abs(d))}`; s.className = 'px ' + (d < 0 ? 'ahead' : 'late'); splitT = 1.6; } break; }
-    case 'style': pop(e); break;
+    case 'style': pops.add(e); break;
     case 'win': win(); break;
   }
 }
 let splitT = 0;
-function pop(e) { const d = document.createElement('div'); d.className = 'pp'; d.textContent = `+${num(e.pts)}`; const s = document.createElement('small'); s.textContent = e.name; d.append(s); const P = $('pops'); P.append(d); while (P.children.length > 4) P.firstChild.remove(); setTimeout(() => d.remove(), 1500); if (e.pts >= 60) { const q = $('style'); q.classList.remove('pop'); void q.offsetWidth; q.classList.add('pop'); } }
+const pops = makePops({ snd, num });
 let result = null, skipped = false;
 const VIEW = 3.3; // seconds from the hit to the result
 // a key or tap ends the view of the wreck; R and N at once, others not in the first moments, when somebody may still be steering
@@ -190,13 +191,13 @@ function skip(c) { if (sim?.state !== 'done' || screen !== 'fly' || c === 'KeyR'
 function win() {
   blast.hit(sim.pos, sim.vel, true); missile.stop(); snd.hush(); doneT = 0; skipped = false; if (race.on) return race.finish(); const t = Math.floor(sim.time * 100) / 100, old = D.best[lv.id], md = medalFor(lv, t), om = old ? medalFor(lv, old.t) : 0;
   const got = 40 + Math.round(sim.style / 20) + (old ? 0 : 100) + Math.max(0, md - om) * 50; D.scrap += got; D.runs++;
-  result = { t, md, got, old, style: sim.style, log: { ...sim.log } }; const nb = { ...(old || { t: 1e9, style: 0 }) }; if (t < nb.t) { nb.t = t; nb.splits = splits.slice(); } nb.style = Math.max(nb.style, sim.style); D.best[lv.id] = nb; save.write();
+  result = { t, md, got, old, style: sim.style, log: { ...sim.log }, best: sim.tricks.best, combo: sim.tricks.bestCombo }; const nb = { ...(old || { t: 1e9, style: 0 }) }; if (t < nb.t) { nb.t = t; nb.splits = splits.slice(); } nb.style = Math.max(nb.style, sim.style); D.best[lv.id] = nb; save.write();
 }
 function showResult() {
   const r = result, i = LEVELS.indexOf(lv), m = medalTimes(lv); $('rNo').textContent = `No. ${String(i + 1).padStart(2, '0')}`; $('rName').textContent = lv.name; $('rTime').textContent = fmt(r.t); $('rStyle').textContent = num(r.style);
   const set = (el, a, b, better) => { el.textContent = !r.old ? 'First delivery' : better ? `Best yet, was ${b}` : `Best ${b}`; el.className = better && r.old ? 'new' : ''; }; set($('rBest'), r.t, r.old && fmt(r.old.t), r.old && r.t < r.old.t); set($('rBestS'), r.style, r.old && num(r.old.style), r.old && r.style > r.old.style); if (!r.old) $('rBestS').textContent = '';
   $('rLog').innerHTML = Object.entries(r.log).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `<li><span>${k[0] + k.slice(1).toLowerCase()}</span><span>${num(v)}</span></li>`).join('');
-  $('rMedal').firstChild.className = 'm' + r.md; $('rMedal').lastChild.textContent = ['No medal', 'Bronze', 'Silver', 'Gold'][r.md]; $('rNext').textContent = r.md < 3 ? `${['Bronze', 'Silver', 'Gold'][r.md]} at ${fmt(m[2 - r.md])}` : ''; $('rScrap').textContent = `+${r.got} scrap`;
+  $('rTrick').textContent = trickLine(r.best, r.combo, num); $('rMedal').firstChild.className = 'm' + r.md; $('rMedal').lastChild.textContent = ['No medal', 'Bronze', 'Silver', 'Gold'][r.md]; $('rNext').textContent = r.md < 3 ? `${['Bronze', 'Silver', 'Gold'][r.md]} at ${fmt(m[2 - r.md])}` : ''; $('rScrap').textContent = `+${r.got} scrap`;
   $('aNext').textContent = i < LEVELS.length - 1 ? 'Next' : 'First route'; input.clear(); show('result');
 }
 

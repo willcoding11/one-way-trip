@@ -6,7 +6,7 @@ import { Missile, emoteById } from './missile.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), RIGHT = V(1, 0, 0), t1 = V(), rnd = (a, b) => a + Math.random() * (b - a), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const mat = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o }), box = (w, h, d) => new THREE.BoxGeometry(w, h, d), mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); return o; };
 const st = (a, b, t) => { t = clamp((t - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, hump = (t, len, d = 0.35) => Math.min(st(0, d, t), 1 - st(len - d, len, t));
-const GAP = 1.55, STAND = 1.56, SEAT = 0.62, BENCH = -0.95, EDGE = 1.25, FALL = 26, HOOK = 0.42, TOP = 6.35;
+const STAND = 1.56, SEAT = 0.62, BENCH = -0.95, EDGE = 1.25, FALL = 26, HOOK = 0.42, TOP = 6.35;
 const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const tex = c => { const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; return t; };
 
@@ -17,8 +17,8 @@ const BORED = {
   peek: [3, 0, (p, t, k) => { const a = p.side > 0 ? p.m.L : p.m.R; p.z -= p.side * 0.2 * k; p.x += 0.16 * k; a.fist(0); a.pose([p.side * -0.3, 0.85, 0.5], [0, 0, p.side * -1.2], 0.3, k); }],
   // sinks onto the neighbour, who puts up with it for a while
   nap: [9, 1, (p, t, k, all) => {
-    const a = st(0.4, 4.4, t), n = all.find(q => q !== p && q.on === 'bench' && Math.abs(q.at.x - p.at.x - p.side * GAP) < 0.2);
-    if (t < 8.1) { p.z -= p.side * (a * (n ? 0.27 : 0.5) + Math.sin(t * 2) * 0.02 * a); p.x += 0.05 * a; if (t > 2 && p.every(1)) p.o.snore(t1.set(p.at.x + p.side * a * 0.8, p.at.y + 1.9, p.at.z + 0.4)); }
+    const a = st(0.4, 4.4, t), n = all.find(q => q !== p && q.on === 'bench' && Math.abs(q.at.x - p.at.x - p.side * p.o.gap) < 0.2);
+    if (t < 8.1) { p.z -= p.side * (a * (n ? 0.17 * p.o.gap : 0.5) + Math.sin(t * 2) * 0.02 * a); p.x += 0.05 * a; if (t > 2 && p.every(1)) p.o.snore(t1.set(p.at.x + p.side * a * 0.8, p.at.y + 1.35, p.at.z + 0.4)); }
     if (t > 7.75 && n && !p.shoved) { p.shoved = true; n.push(p.side * 0.5); n.arm = 0.6; n.armS = -p.side; }
     if (t >= 8.1 && p.lt < 8.1) { p.push(-p.side * 1.5); p.vy = 3.4; p.air = true; p.sound('bump1', 0.25); }
   }],
@@ -38,13 +38,12 @@ class Passenger {
   sound(s, v) { this.o.sound(s, v, this.at.x); }
   every(d) { if (this.o.clock - this.tm < d) return false; this.tm = this.o.clock; return true; }
   push(v) { this.vz += v * 3; }
-  set(m, i, n, R, me) {
-    const x = (i - (n - 1) / 2) * GAP; if (this.tx !== undefined && Math.abs(x - this.tx) > 0.1) this.idle = null; this.tx = x;
+  set(m, i, R, me) {
     if (this.skin !== m.skin) { if (this.skin) { this.sv = 5; for (let k = 0; k < 8; k++) this.o.puff(t1.set(this.at.x + rnd(-0.5, 0.5), this.at.y + rnd(-1, 1), this.at.z + 0.5), 0.2); } this.skin = m.skin; this.m.setSkin(m.skin); }
     const host = this.host = m.pid === R.host, on = host || m.up ? 'edge' : 'bench'; if (!this.on) this.on = on;
     if (on !== this.on) { this.on = on; this.idle = null; if (!this.air) { this.vy = on === 'edge' ? 5 : 6.5; this.air = true; } if (on === 'edge') { this.hi = 1.7; this.sound('cloth', 0.35); } }
     this.cap.position.y = this.m.skin.flat ? 1.16 : this.m.skin.noseTip ? 1.5 : 1.52;
-    const g = this.tag, a = document.createElement('span'), s = m.away ? 'reconnecting' : m.wins ? `${m.wins} won` : ''; g.className = 'pt' + (m.pid === me ? ' me' : '') + (m.away ? ' off' : '') + (i % 2 && n > 4 ? ' low' : ''); g.textContent = ''; a.textContent = m.name; a.style.color = this.color; g.append(a);
+    const g = this.tag, a = document.createElement('span'), s = m.away ? 'away' : m.wins ? `${m.wins} won` : ''; g.className = 'pt' + (m.pid === me ? ' me' : '') + (m.away ? ' off' : '') + (i % 2 ? ' low' : ''); g.textContent = ''; a.textContent = m.name; a.style.color = this.color; g.append(a);
     if (s) { const b = document.createElement('small'); b.textContent = s; g.append(b); }
   }
   // the hook from above: down, a tug, and away
@@ -80,7 +79,7 @@ class Passenger {
     if (held && c.position.y < 4) { c.position.y += (Y - c.position.y) * q; c.v = 0; } else { c.v -= FALL * dt; c.position.y += c.v * dt; if (c.position.y < Y) { if (c.v < -9) this.sound('bump2', 0.25); c.position.y = Y; c.v = c.v < -5 ? -c.v * 0.3 : 0; } } return true;
   }
   bored() {
-    const l = this.o.list, side = [-1, 1].filter(s => l.some(q => q.on === 'bench' && Math.abs(q.at.x - this.at.x - s * GAP) < 0.2)), can = this.on === 'bench' && !l.some(q => q.idle?.id === 'nap'), id = can && Math.random() < 0.45 ? 'nap' : ['watch', 'tap', 'peek'][Math.random() * 3 | 0];
+    const l = this.o.list, side = [-1, 1].filter(s => l.some(q => q.on === 'bench' && Math.abs(q.at.x - this.at.x - s * this.o.gap) < 0.2)), can = this.on === 'bench' && !l.some(q => q.idle?.id === 'nap'), id = can && Math.random() < 0.45 ? 'nap' : ['watch', 'tap', 'peek'][Math.random() * 3 | 0];
     this.next = rnd(1.2, 5); this.shoved = false; this.side = id === 'nap' && side.length ? side[Math.random() * side.length | 0] : Math.random() < 0.5 ? -1 : 1; this.idle = { id, t: 0, len: BORED[id][0], f: BORED[id][2] };
   }
   lift(dt) {
@@ -92,7 +91,7 @@ class Passenger {
 
 export class Platform {
   // box: the element it is seen through, it also holds the names
-  constructor({ gfx, snd, GAIN, colors, box }) { Object.assign(this, { gfx, snd, GAIN, colors, box }); this.list = []; this.out = []; this.clock = 0; this.told = ''; this.lines = []; this.half = 4; this.flap = 9; }
+  constructor({ gfx, snd, GAIN, colors, box }) { Object.assign(this, { gfx, snd, GAIN, colors, box }); this.list = []; this.out = []; this.clock = 0; this.told = ''; this.lines = []; this.half = 4; this.gap = 1.6; this.asp = 2; this.flap = 9; }
   build() {
     const S = this.scene = new THREE.Scene(); S.background = new THREE.Color('#1d3a38'); this.cam = new THREE.PerspectiveCamera(24, 2, 1, 120); S.add(new THREE.HemisphereLight('#fff4dc', '#6a5a48', 2.1)); const sun = new THREE.DirectionalLight('#ffe9bd', 1.9); sun.position.set(-4, 7, 9); S.add(sun);
     const w = canvas(32, 32), g = w.getContext('2d'); g.fillStyle = '#e4d9ba'; g.fillRect(0, 0, 32, 32); g.fillStyle = '#d3c6a4'; for (let y = 0; y < 32; y += 8) { g.fillRect(0, y, 32, 1); for (let x = y / 8 % 2 * 8; x < 32; x += 16) g.fillRect(x, y, 1, 8); } const wall = tex(w); wall.wrapS = wall.wrapT = THREE.RepeatWrapping; wall.repeat.set(30, 5);
@@ -114,8 +113,13 @@ export class Platform {
   sync(R, me, lines) {
     if (!this.scene) this.build(); if (this.code !== R.code) { this.clear(); this.code = R.code; } const first = !this.list.length, M = [...R.members].sort((a, b) => a.n - b.n);
     this.list = this.list.filter(p => { if (M.some(m => m.pid === p.pid)) return true; if (this.seen) { p.yank(); this.out.push(p); } else p.gone(); return false; });
-    M.forEach((m, i) => { let p = this.list.find(q => q.pid === m.pid); if (!p) this.list.push(p = new Passenger(this, m, (i - (M.length - 1) / 2) * GAP, first ? 0.25 + i * 0.22 : 0, true)); p.set(m, i, M.length, R, me); });
-    const w = Math.max(3, M.length) * GAP + 0.3; this.seat.scale.x = w; this.legs.forEach((g, i) => { g.position.x = (i - 1) * (w / 2 - 0.35); }); this.half = Math.max(3.4, M.length * GAP / 2 + 0.4); this.box.classList.toggle('many', M.length > 4); this.box.style.setProperty('--k', M.length > 4 ? Math.ceil(M.length / 2) : Math.max(2, M.length)); if (this.told !== lines.join()) { this.told = lines.join(); this.lines = lines; this.flap = 0; }
+    M.forEach((m, i) => { let p = this.list.find(q => q.pid === m.pid); if (!p) this.list.push(p = new Passenger(this, m, (i - (M.length - 1) / 2) * this.gap, first ? 0.25 + i * 0.22 : 0, true)); p.set(m, i, R, me); });
+    this.spread(); if (this.told !== lines.join()) { this.told = lines.join(); this.lines = lines; this.flap = 0; }
+  }
+  // the wider the window, the more room between them
+  spread() {
+    const n = this.list.length, g = this.gap = clamp((this.asp * 7.4 - 0.8) / Math.max(3, n), 1.5, 2.1), w = Math.max(3, n) * g + 0.2; this.seat.scale.x = w; this.legs.forEach((q, i) => { q.position.x = (i - 1) * (w / 2 - 0.35); }); this.half = Math.max(3.4, n * g / 2 + 0.3);
+    this.list.forEach((p, i) => { const x = (i - (n - 1) / 2) * g; if (p.tx !== undefined && Math.abs(x - p.tx) > 0.1) p.idle = null; p.tx = x; });
   }
   clear() { for (const p of [...this.list, ...this.out]) p.gone(); this.list = []; this.out = []; this.code = ''; }
   emote(pid, id) { const p = this.list.find(q => q.pid === pid); if (!p || !emoteById(id)) return; p.idle = null; p.hi = p.arm = 0; p.m.lean(0, 0); p.m.play(id); }
@@ -125,14 +129,16 @@ export class Platform {
     this.lines.forEach(([a, b], i) => { const y = 17 + i * 29, k = this.flap / 1.1 * (b.length + 3) - 3; g.fillStyle = '#2b2925'; g.fillRect(4, y - 12, 240, 25); g.fillStyle = '#ffe21a'; g.fillText(a, 10, y + 1); g.fillStyle = '#ffffff'; g.fillText([...b].map((c, n) => n < k || c === ' ' ? c : A[Math.random() * 20 | 0]).join(''), 92, y + 1, 148); }); this.face.needsUpdate = true;
   }
   draw(dt) {
-    const b = this.box.getBoundingClientRect(); this.seen = b.width > 40 && b.height > 40; if (!this.seen || !this.scene) return; this.clock += dt; this.letters(dt); this.list.forEach(p => p.update(dt)); this.out = this.out.filter(p => p.update(dt) || p.gone());
+    const b = this.box.getBoundingClientRect(); this.seen = b.width > 40 && b.height > 40; if (!this.seen || !this.scene) return; const a = b.width / b.height; if (this.asp !== a) { this.asp = a; this.far = 0; this.spread(); } this.clock += dt; this.letters(dt); this.list.forEach(p => p.update(dt)); this.out = this.out.filter(p => p.update(dt) || p.gone());
     for (const d of this.dust) if (d.visible) { d.t += dt; if (d.t > 0.7) d.visible = false; else { d.position.addScaledVector(d.v, dt); d.v.multiplyScalar(Math.exp(-dt * 3)); d.scale.setScalar(d.r * (1 + d.t * 1.6) * (1 - d.t / 0.7) + 0.01); } }
-    for (const s of this.zs) if (s.visible) { s.t += dt; if (s.t > 1.6) s.visible = false; else { s.position.y += dt * 0.7; s.position.x += Math.sin(s.t * 5) * dt * 0.5; s.scale.setScalar(0.3 + s.t * 0.22); } }
+    for (const s of this.zs) if (s.visible) { s.t += dt; if (s.t > 1.2) s.visible = false; else { s.position.y += dt * 0.7; s.position.x += Math.sin(s.t * 5) * dt * 0.5; s.scale.setScalar(0.3 + s.t * 0.22); } }
     // everybody and the board fit in, the strip below the edge is for the names
-    const C = this.cam, a = b.width / b.height, T = Math.tan(C.fov * Math.PI / 360), low = Math.min(2.6, (this.list.length > 4 ? 46 : 30) / b.height * 7.6), want = Math.max((TOP + low) / 2 / T, this.half / (a * T)); this.far = this.asp === a && this.far ? this.far + (want - this.far) * (1 - Math.exp(-dt * 4)) : want; this.asp = a;
+    const C = this.cam, T = Math.tan(C.fov * Math.PI / 360), low = Math.min(2.6, (this.two ? 46 : 30) / b.height * 7.6), want = Math.max((TOP + low) / 2 / T, this.half / (a * T)); this.far = this.far ? this.far + (want - this.far) * (1 - Math.exp(-dt * 4)) : want;
     const y = Math.max((TOP - low) / 2, this.far * T - low); C.aspect = a; C.position.set(0, y + 0.9, this.far + 1); C.lookAt(0, y, 0); C.updateProjectionMatrix(); C.updateMatrixWorld();
     const r = this.gfx.r, s = r.getSize(this.size ||= new THREE.Vector2()), kx = s.x / innerWidth, ky = s.y / innerHeight, X = Math.floor(b.left * kx), Y = Math.floor((innerHeight - b.bottom) * ky), W = Math.ceil(b.width * kx) + 1, H = Math.ceil(b.height * ky) + 1;
-    r.setScissorTest(true); r.setScissor(X, Y, W, H); r.setViewport(X, Y, W, H); r.render(this.scene, C); r.setScissorTest(false); r.setViewport(0, 0, s.x, s.y);
+    const v = this.box.closest('.panel').getBoundingClientRect(), lo = Math.max(Y, Math.floor((innerHeight - v.bottom) * ky)), hi = Math.min(Y + H, Math.ceil((innerHeight - v.top) * ky)); if (hi <= lo) return; r.setScissorTest(true); r.setScissor(X, lo, W, hi - lo); r.setViewport(X, Y, W, H); r.render(this.scene, C); r.setScissorTest(false); r.setViewport(0, 0, s.x, s.y);
+    // names in two rows when the places are narrow
+    const px = this.gap * b.width / (2 * a * T * (this.far - 0.6)), two = this.list.length > 2 && px < 150; if (this.two !== two) { this.two = two; this.box.classList.toggle('two', two); } const mw = `${Math.floor(Math.min(b.width * 0.96, px * (two ? 2 : 1) - 8))}px`; if (this.mw !== mw) this.box.style.setProperty('--w', this.mw = mw);
     for (const p of this.list) { t1.set(p.at.x, 0, 1.6).project(C); p.tag.style.left = `${(t1.x + 1) * 50}%`; p.tag.style.opacity = p.wait > 0 ? 0 : ''; }
   }
 }
