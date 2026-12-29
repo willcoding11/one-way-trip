@@ -75,6 +75,7 @@ button.sl::before{content:"";position:absolute;inset:6%;border:2px dashed transp
 .set b,.set output{margin-left:auto;font-weight:400;min-width:44px;text-align:right}.set b{color:var(--yel)}.set b.off{color:var(--dim)}
 .set input{margin-left:auto;width:min(260px,38vw)}.set output{margin-left:0}
 button.set:hover,a.set:hover{background:#2a2825}
+#sMove button{color:var(--yel);padding:4px 0;margin-left:12px}#sMove button:first-of-type{margin-left:auto}
 input[type=range]{appearance:none;-webkit-appearance:none;height:30px;background:linear-gradient(#6d685f,#6d685f) center/100% 6px no-repeat}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:26px;background:var(--yel)}
 input[type=range]::-moz-range-thumb{width:16px;height:26px;border:0;border-radius:0;background:var(--yel)}

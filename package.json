@@ -3,8 +3,8 @@
   "version": "1.0.0",
   "description": "Third-person missile game for the browser",
   "scripts": {
-    "build": "esbuild src/main.js --bundle --minify --format=esm --target=es2022 --outfile=game.js",
-    "levels": "node tools/genlevels.mjs",
+    "build": "esbuild src/main.js --bundle --minify --format=esm --target=es2022 --outfile=game.js && node tools/version.mjs",
+    "levels": "node tools/genlevels.mjs && node tools/version.mjs",
     "test": "node tools/bot.mjs"
   },
   "keywords": [],

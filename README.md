@@ -4,6 +4,8 @@ You are the missile. Two campaigns of routes, one tank at the end of each.
 
 Play: https://willcoding11.github.io/one-way-trip/
 
+Android app: [OneWayTrip.apk](https://github.com/willcoding11/one-way-trip/releases/latest/download/OneWayTrip.apk)
+
 | | Keyboard | Touch | Gamepad |
 |---|---|---|---|
 | Nose left, right | arrow keys, or A and D | left thumb | left stick |
@@ -72,6 +74,24 @@ lobby, or use the list in the pause menu, to mute somebody for yourself.
     npm test         # an autopilot flies every level with the game's physics
 
 The numbers of the flight model are all in `T` at the top of `src/sim.js`.
+
+### The Android app
+
+`android/` is a small app around a web view with the game inside, so it also
+starts offline. It looks at `version.json` on the website, fetches the files that
+changed, checks their hashes and switches over on the menu. `npm run build` writes
+that file, and a workflow does it if it was forgotten: a push to main is all it
+takes to bring a new version to the app. The line of news on its update screen is
+the last commit message about the game, or `NEWS="Two new routes" npm run build`.
+
+The app itself only changes when something in `android/` does:
+
+1. Raise `code` and `name` and write the `note` in `android/release.json`.
+2. `npm run build`, then `node android/build.mjs OneWayTrip.apk --release`, then `npm run build` again.
+3. `gh release create app-v<code> OneWayTrip.apk --latest`, then commit and push.
+
+It needs JDK 17, the Android SDK and always the same signing key, which is not in
+this repo (`KEY`, see `android/build.mjs`). `node tools/art.mjs` draws the icon.
 
 Serve the folder with any static web server. Code is MIT, see `LICENSE`. Sounds,
 fonts and libraries are listed in `CREDITS.md`.
