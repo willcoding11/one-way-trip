@@ -277,7 +277,7 @@ function update(dt) {
 }
 let relaunch = false, pilot = null;
 function fly(dt) {
-  const s = sim, on = s.state === 'fly' || s.state === 'ready', bt = blast.update(dt); missile.root.visible = on; launcher.update(dt); dots.count = 0; ring.visible = false;
+  const s = sim, on = s.state === 'fly' || s.state === 'ready', bt = blast.update(dt); missile.root.visible = on; document.body.classList.toggle('hit', s.state === 'done'); launcher.update(dt); dots.count = 0; ring.visible = false;
   if (s.state === 'watch') { shadow.visible = false; gfx.flame.intensity = 0; race.follow(dt); doShake(dt); blast.lamp(gfx.flame); fx.tips(missile.tips(), false); fx.update(dt); return; }
   if (s.state === 'done') { // the last metres into the tank, then the view of the wreck
     if (blast.held) { missile.root.visible = true; if (blast.state === 'show') blast.pose(missile, dt, clock); else missile.update(dt, blast.mp, blast.mn, right, clock); } blast.camera(dt, s.view, screen === 'result'); if (!blast.still) doShake(dt); gfx.flame.intensity = 0; blast.lamp(gfx.flame); shadow.visible = false; fx.tips(missile.tips(), false); fx.update(bt); return;

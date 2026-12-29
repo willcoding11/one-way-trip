@@ -146,7 +146,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:26px;border:0;border-radiu
 .touch[data-screen=fly] #corner{display:flex}
 #corner button{background:rgba(20,19,18,.42);padding:11px 12px;font-size:19px;touch-action:none}
 #cEmote{position:fixed;display:none;place-items:center;right:calc(var(--r) + 156px);bottom:calc(var(--b) + 22px);width:80px;height:80px;border-radius:50%;background:rgba(20,19,18,.5);border:3px solid rgba(255,255,255,.55);font-size:20px;touch-action:none}
-.touch[data-screen=fly] #cEmote{display:grid}#cEmote.on{background:var(--yel);color:#000}
+.touch[data-screen=fly] #cEmote{display:grid}#touch,#cEmote{transition:opacity .25s}.hit #touch,.hit #cEmote{opacity:0}#cEmote.on{background:var(--yel);color:#000}
 
 /* the ring of four emotes, in flight and in the shop */
 .ring{--d:min(50vmin,330px);position:relative;width:var(--d);height:var(--d)}
