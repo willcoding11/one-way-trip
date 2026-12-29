@@ -19,7 +19,6 @@ const ends = (L, { start = true, end = true } = {}) => {
   for (const [i, q] of z.entries()) {
     if (i ? !end : !start) continue;
     L.solid(p => sdBox(p, [q[0], q[1] - 12.2, q[2]], [11, 10, 11]) - 2, [[q[0] - 24, q[1] - 40, q[2] - 24], [q[0] + 24, q[1] + 12, q[2] + 24]], 5);
-    L.solids = (L.solids || []).concat([[q[0], q[1] - (i ? 2.2 : 2.6), q[2], i ? 15 : 11]]);
   }
 };
 const pads = L => { for (const [x, y, z, s] of L.solids || []) { L.box([x, y - 0.6, z], [s, 1.2, s], 0, 1, { t: 1 }); L.box([x, y - 0.35, z], [s + 0.8, 0.5, s + 0.8], 0, 6); } };
@@ -112,8 +111,8 @@ def('the-chimney', {
 }, L => {
   const base = valley({ wall: 40, run: 50, rough: 3, hills: 34, seed: 21 });
   L.terrain = (p, c) => {
-    const dx = p[0] - 2, dz = p[2] + 318, r = Math.hypot(dx * 0.92, dz) + noise3(p[0] * 0.018, 1, p[2] * 0.018) * 18, y = 206 - smooth(8, 62, r) * 60 - smooth(40, 175, r) * 150 - Math.max(0, r - 170) * 0.5;
-    const m = (p[1] - y) * 0.5 + noise3(p[0] * 0.05, p[1] * 0.055, p[2] * 0.05) * 7 + noise3(p[0] * 0.13, p[1] * 0.16, p[2] * 0.13) * 2.5; return smin(base(p, c), m, 14);
+    const dx = p[0] - 2, dz = p[2] + 318, r = Math.hypot(dx * 0.92, dz) + noise3(p[0] * 0.018, 1, p[2] * 0.018) * 18 * smooth(30, 90, Math.hypot(dx, dz)), y = 210 - smooth(33, 84, r) * 60 - smooth(60, 178, r) * 150 - Math.max(0, r - 170) * 0.5;
+    const m = (p[1] - y) * 0.5 + (noise3(p[0] * 0.05, p[1] * 0.055, p[2] * 0.05) * 7 + noise3(p[0] * 0.13, p[1] * 0.16, p[2] * 0.13) * 2.5) * (0.2 + 0.8 * smooth(34, 80, Math.hypot(dx, p[1] - 214, dz + 24))); return smin(base(p, c), m, 14);
   };
   ends(L);
   L.bore([[-2, 15, -150], [0, 15, -190], [2, 22, -236], [4, 50, -264], [10, 90, -276], [16, 135, -284], [10, 180, -296], [0, 216, -322]], 15.5, 2, 1, 4);

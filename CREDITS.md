@@ -1,0 +1,67 @@
+# Credits
+
+## Sound
+
+Every sound in the game is a recording, cut and layered from the files below.
+All of them were released on Freesound under Creative Commons Zero (CC0 1.0,
+https://creativecommons.org/publicdomain/zero/1.0/). Thank you to the people who
+recorded them.
+
+| Recording | By | Source | Used in |
+|---|---|---|---|
+| Rocket Boost Engine Loop.wav | qubodup | https://freesound.org/s/146770/ | rumble.mp3 |
+| Rocket Launch.flac | qubodup | https://freesound.org/s/182794/ | launch.mp3, boostgo.mp3 |
+| Afterburner (Close, Screamer, Quick Onset) | JSK_Productions | https://freesound.org/s/829068/ | boost.mp3 |
+| Flamethrower | SamsterBirdies | https://freesound.org/s/490166/ | engine.mp3, boost.mp3, ignite.mp3 |
+| Chalumeau.wav | rombart | https://freesound.org/s/197800/ | lighter.mp3 |
+| blowtorch light and run flame good detail on off2.flac | kyles | https://freesound.org/s/453408/ | engine.mp3 |
+| Mortar Shots.flac | qubodup | https://freesound.org/s/184382/ | boostgo.mp3, crash.mp3 |
+| M-327 Mortar Shots.flac | qubodup | https://freesound.org/s/187542/ | launch.mp3 |
+| Muffled Distant Explosion | NenadSimic | https://freesound.org/s/149966/ | launch.mp3, boom.mp3 |
+| Explosion and Rubble/Debris | (deleted user) | https://freesound.org/s/132929/ | boom.mp3 |
+| Explosion_Debris_Short_Stereo.wav | Nox_Sound | https://freesound.org/s/560510/ | crash.mp3 |
+| Explosion with debris - authentic. 4kg TNT | sidohzen | https://freesound.org/s/165808/ | boom.mp3 |
+| Car Strong Wind Noise.mp3 | FunWithSound | https://freesound.org/s/439242/ | wind.mp3 |
+| Ambiance_Wind_Strong_Warehouse_Loop.wav | Nox_Sound | https://freesound.org/s/591664/ | wind.mp3 |
+| Metal Scraping on Concrete | (deleted user) | https://freesound.org/s/383794/ | scrape.mp3 |
+| Heavy Metal Thud on Ground | 7of9Designs | https://freesound.org/s/640204/ | bump1.mp3, bump2.mp3, bump3.mp3, land.mp3, thud.mp3 |
+| Iron Hits.wav | Mrthenoronha | https://freesound.org/s/371353/ | bump1.mp3 |
+| Zippo.aif | tutyfruty0024 | https://freesound.org/s/152547/ | lighter.mp3 |
+| Exhaling very close and intense | florianreichelt | https://freesound.org/s/434830/ | exhale.mp3 |
+| Big Water Splash | qubodup | https://freesound.org/s/442773/ | splash.mp3 |
+| Sip of coffee, swallow then "ah" | odditonic | https://freesound.org/s/194808/ | sip.mp3 |
+| Male Snore 2.wav | mattyharm | https://freesound.org/s/432996/ | snore.mp3 |
+| Train passing by | Soundkrampf | https://freesound.org/s/237327/ | train.mp3 |
+| Solo Clap | OwlStorm | https://freesound.org/s/151219/ | clap.mp3 |
+| Gravel Impacts and Falls.wav | lolamadeus | https://freesound.org/s/179341/ | land.mp3 |
+| Dist_Chr_Gmin_up_pm.wav | SpeedY | https://freesound.org/s/12008/ | guitar.mp3 |
+| Soft UI Button Click | Jummit | https://freesound.org/s/528561/ | click.mp3 |
+| quick woosh | florianreichelt | https://freesound.org/s/683101/ | ignite.mp3, boostgo.mp3, whoosh.mp3 |
+| R27-32-Heavy Cloth Fluttering or Torch.wav | craigsmith | https://freesound.org/s/481930/ | toss.mp3, cloth.mp3 |
+| Party Blower Sounds | funisfun8 | https://freesound.org/s/332172/ | party.mp3 |
+| ANI Big Pipe Hit | ani_music | https://freesound.org/s/244983/ | crash.mp3, bump1.mp3, bump2.mp3, bump3.mp3, land.mp3 |
+
+## Fonts
+
+- Pixelify Sans, Copyright 2021 The Pixelify Sans Project Authors
+  (https://github.com/eifetx/Pixelify-Sans), SIL Open Font License 1.1
+- Jersey 20, Copyright 2023 The Soft Type Project Authors
+  (https://github.com/scfried/soft-type-jersey), SIL Open Font License 1.1
+
+Both are cut down to the characters the game uses. The licence text is in
+`assets/fonts/OFL.txt`.
+
+## Code libraries
+
+- three.js, MIT, Copyright 2010-2025 three.js authors
+- three-mesh-bvh, MIT, Copyright 2018 Garrett Johnson
+- meshoptimizer, MIT, Copyright 2016-2025 Arseny Kapoulkine
+
+The licence texts are in `LICENSES.txt`.
+
+## Everything else
+
+Models, levels, textures and code were made for this game. The idea of being the
+missile, and the look, are a nod to Dumbfire by TitanGameDev, which is on Steam
+and worth your time. This is an unofficial fan-made game: it is not connected to
+Dumbfire or its developer and uses none of its files.

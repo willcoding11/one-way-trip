@@ -29,7 +29,7 @@ export class Sim {
     Object.assign(this, {
       time: 0, tick: 0, state: 'ready', sx: 0, sy: 0, fuel: 1, boosting: false, thrusting: false, braking: false,
       style: 0, crashes: 0, prog: 0, progS: 0, cp: 0, landed: false, warn: 0, near: 99, contact: 0, topSpeed: 0,
-      skim: 0, skimT: 0, scorch: 0, scorchT: 0, turn: 0, turnT: 0, threadCd: 0, emoteT: 0, composed: false, lastTurn: -9, ev: [], log: {}
+      skim: 0, skimT: 0, skimD: 0, skimN: 99, scorch: 0, scorchT: 0, turn: 0, turnT: 0, threadCd: 0, threadIn: 0, fast: 0, emoteT: 0, composed: false, lastTurn: -9, ev: [], log: {}
     });
   }
   setAim() { const c = Math.cos(this.pitch); this.aim.set(-Math.sin(this.yaw) * c, Math.sin(this.pitch), -Math.cos(this.yaw) * c); }
@@ -76,7 +76,7 @@ export class Sim {
     if (this.landed) {
       this.nose.lerp(UP, 1 - Math.exp(-DT * 9)).normalize();
       if (this.thrusting) { this.landed = false; this.emoteT = 0; v.copy(A).multiplyScalar(6); v.y = Math.max(v.y, 0) + 8; this.emit('takeoff'); }
-      else { this.time += 0; return; }
+      else { if (!inp.dpitch && Math.abs(this.sy) < 0.05) { this.pitch *= Math.exp(-DT * 1.6); this.setAim(); } return; } // the view levels itself
     }
     // body axes relative to the camera
     _l.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw)); _u.crossVectors(_l, A);
@@ -110,7 +110,7 @@ export class Sim {
     }
     sp = v.length();
     let drag = T.drag * sp * sp;
-    if (this.braking) { drag = drag * 2.5 + 26; if (v.y < -7) v.y += (-7 - v.y) * Math.min(1, DT * 6); }
+    if (this.braking) { drag = drag * 2.5 + 26 * Math.min(1, sp / 21); if (v.y < -10) v.y += (-10 - v.y) * Math.min(1, DT * 6); }
     if (sp > 0.01) v.multiplyScalar(Math.max(0, 1 - drag * DT / sp));
     sp = v.length(); this.topSpeed = Math.max(this.topSpeed, sp);
 
@@ -196,11 +196,12 @@ export class Sim {
     const r = this.route[near.i], over = p.y - r[1] > (this.meta.ceil || 60) || Math.hypot(p.x - r[0], p.z - r[2]) > (this.meta.range || 130);
     if (over && p.distanceTo(this.target) > 90) { this.warn += dt; if (this.warn > 3) this.crash('airspace'); } else this.warn = Math.max(0, this.warn - dt * 3);
 
-    const c = this.world.closest(p, 6); this.near = c ? c.distance : 99;
+    const c = this.world.closest(p, 9); this.near = c ? c.distance : 99;
     this.nearPoint = c ? c.point : null;
     if (this.landed) return;
-    if (sp > 26 && c && c.distance < 4.2) { this.skim += (1.15 - c.distance / 4.2) * sp * dt * 2.1; this.skimT = 0.28; }
-    if ((this.skimT -= dt) <= 0 && this.skim) { this.award(this.skim > 160 ? 'WALL HUGGER' : 'SKIM', Math.min(this.skim, 450)); this.skim = 0; }
+    if (sp > 26 && c && c.distance < 7.5) { this.skim += Math.pow(1.12 - c.distance / 7.5, 1.4) * sp * dt * 3.2; this.skimT = 0.28; this.skimD += dt; }
+    if (sp > 40 && c) this.skimN = Math.min(this.skimN, c.distance);
+    if ((this.skimT -= dt) <= 0 && this.skim) { if (this.skimD < 0.3 && this.skimN < 7.5) this.award('NEAR MISS', 30 + (7.5 - this.skimN) * 18); else this.award(this.skim > 180 ? 'WALL HUGGER' : 'SKIM', Math.min(this.skim, 450)); this.skim = this.skimD = 0; this.skimN = 99; }
     if (this.thrusting && sp > 15) {
       _b.copy(this.nose).negate(); const h = this.world.ray(p, _b, 7);
       if (h) { this.scorch += dt * (this.boosting ? 420 : 170); this.scorchT = 0.3; }
@@ -208,12 +209,13 @@ export class Sim {
     } else this.burn = null;
     if ((this.scorchT -= dt) <= 0 && this.scorch) { this.award('SCORCH', Math.min(this.scorch, 360)); this.scorch = 0; }
     if ((this.turnT -= dt) <= 0 && this.turn) { if (this.turn > 22) this.award('HARD TURN', Math.min(this.turn * 1.3, 320)); this.turn = 0; }
+    if (sp > 76) { if ((this.fast += dt) > 1.2) { this.award('FLAT OUT', 75); this.fast = -1.2; } } else this.fast = 0;
     this.threadCd -= dt;
     if (sp > 34 && this.threadCd <= 0) {
       _n.copy(this.vel).normalize(); _l.crossVectors(_n, UP).normalize(); _u.crossVectors(_l, _n);
-      const w = x => { const a = this.world.ray(p, x, 8); if (!a) return 0; const b = this.world.ray(p, _b.copy(x).negate(), 8); return b ? a.distance + b.distance : 0; };
+      const w = x => { const a = this.world.ray(p, x, 13); if (!a) return 0; const b = this.world.ray(p, _b.copy(x).negate(), 13); return b ? a.distance + b.distance : 0; };
       const h1 = w(_l), h2 = w(_u), m = Math.min(h1 || 99, h2 || 99);
-      if (m < 12.5) { if ((this.threadIn = (this.threadIn || 0) + dt) > 0.03) { this.award('THREADED', 60 + (12.5 - m) * 26); this.threadCd = 1.6; this.threadIn = 0; } } else this.threadIn = 0;
+      if (m < 21) { if ((this.threadIn = (this.threadIn || 0) + dt) > 0.03) { this.award('THREADED', 40 + (21 - m) * 12); this.threadCd = 1.4; this.threadIn = 0; } } else this.threadIn = 0;
     }
   }
   flush() { // bank whatever style is still building up
