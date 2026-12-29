@@ -45,7 +45,7 @@ function height(x, z) {
 }
 
 arena('open-country', {
-  name: 'Open Country', sky: { ...THEMES.day, fog: 3000, snow: 175, ease: 1, haze: '#a9c0c8', ambP: 1.4, rock: '#77705f', drip: '#a9a392' }, mid: 40,
+  name: 'Open Country', sky: { ...THEMES.day, fog: 3000, snow: 300, ease: 1, haze: '#a9c0c8', ambP: 1.4, rock: '#77705f', drip: '#a9a392' }, mid: 40,
   box: [[-672, -300, -672], [672, 420, 672]], edge: 28, cell: 6, y0: -190, y1: 272,
   terrain(p, c) {
     if (c.h === undefined) { let m = 9; for (const g of WAYS) m = Math.min(m, way(g.p, p[0], p[2])[0] / g.w); c.dirt = 0.85 * smooth(0.62, 0.3, m) * smooth(56, 80, Math.hypot(p[0], p[2])); } // worn tracks in the gullies show the way from one place to the next
@@ -64,7 +64,7 @@ arena('open-country', {
   L.root([[292, 10, -300, 24], [300, 70, -312, 14], [297, 128, -318, 8]], 12, 7, 3); // the needle beside it
   // shaft hill: a knoll with the way in, once round while it goes down, a hall, and straight up through the hill
   const [sx, sz] = SHAFT; L.solid(p => Math.hypot(p[0] + 208, (p[1] - 6) * 1.25, p[2] - 216) - 52 + noise3(p[0] * 0.05, p[1] * 0.06, p[2] * 0.05) * 5, [[-275, -40, 150], [-140, 70, 285]], 12);
-  L.bore([[-128, 20, 142], [-165, 14, 178], [-208, -2, 218], [-232, -26, 290], [-282, -50, 345], [-350, -70, 318], [-356, -90, 252], [-296, -108, 222], [-243, -124, 276], [-292, -136, 345], [sx, -140, sz]], 13.5, 3, 0.4, 2.5);
+  L.bore([[-74, 27, 88], [-98, 24, 112], [-128, 20, 142], [-165, 14, 178], [-208, -2, 218], [-232, -26, 290], [-282, -50, 345], [-350, -70, 318], [-356, -90, 252], [-296, -108, 222], [-243, -124, 276], [-292, -136, 345], [sx, -140, sz]], 13.5, 3, 0.4, 2.5);
   L.carve(p => Math.hypot(p[0] - sx, (p[1] + 136) * 1.3, p[2] - sz) - 44, [[sx - 58, -184, sz - 58], [sx + 58, -90, sz + 58]], 6, 0.4);
   L.carve(p => Math.hypot(p[0] - sx, p[2] - sz) - 23 - Math.max(0, p[1] - 52) * 0.55 - noise3(p[0] * 0.05, p[1] * 0.04, p[2] * 0.05) * 3, [[sx - 52, -140, sz - 52], [sx + 52, 110, sz + 52]], 5, 0.4);
   // round the pad: a gate before the canyon, two pillars and an arch on the way to the spires, a rock with a hole under the mountain
@@ -131,7 +131,7 @@ arena('open-country', {
   { const G = [[0, 30, 262, 13], [-16, 36, 318, 10.5], [10, 32, 372, 8.5], [22, 32, 470, 7], [0, 42, 518, 5.2]]; G.forEach(([x, y, z, r], i) => { const n = G[Math.min(4, i + 1)], o = G[Math.max(0, i - 1)], g = L.heightAt(x, z); ring([x, y, z], [n[0] - o[0], (n[1] - o[1]) * 0.3, n[2] - o[2]], r, i > 2 ? 18 : 17); L.box([x, (y - r - 1.5 + g - 3) / 2, z], [2.2, y - r + 1.5 - g, 2.2], 0, 3); }); }
   stand('Valley', -12, 572, 0.1, 1, 14, 13); cave('Siding', 206, 69, 478, 0.3, 3, 9);
   // what is left of an older line: a viaduct over the creek with its middle gone, and the carriages that were on it
-  L.viaduct([[-122, 36, -84], [-124, 36, -24]], { w: 9, span: 30, pier: 5, base: -8, rail: true }); L.viaduct([[-126, 36, 62], [-124, 36, 124]], { w: 9, span: 31, pier: 5, base: -8, rail: true }); L.box([-125, 4, 20], [8, 26, 5], 0.06, 1); L.box([-125, 17.5, 20], [8.6, 1, 6], 0.06, 6); gap([-125, 24, 0], [1, 0, 0], 13, 'BROKEN BRIDGE'); gap([-125, 24, 42], [1, 0, 0], 13, 'BROKEN BRIDGE');
+  L.viaduct([[-122, 36, -84], [-124, 36, -24]], { w: 9, span: 30, pier: 5, base: -8, rail: true }); L.viaduct([[-126, 36, 62], [-125, 36, 93]], { w: 9, span: 31, pier: 5, base: -8, rail: true }); L.box([-125, 4, 20], [8, 26, 5], 0.06, 1); L.box([-125, 17.5, 20], [8.6, 1, 6], 0.06, 6); gap([-125, 24, 0], [1, 0, 0], 13, 'BROKEN BRIDGE'); gap([-125, 24, 42], [1, 0, 0], 13, 'BROKEN BRIDGE');
   for (const [x, z, yaw, t, m] of [[-122, -6, 1.25, 2, 9], [-141, 36, 0.35, 1.2, 9]]) { const y = L.heightAt(x, z); L.box([x, y + t + 1.4, z], [6.4, 6, 17], yaw, m); L.box([x, y + t + 4.7, z], [5.4, 0.8, 16], yaw, 3); }
   // the old halt on the ridge: walls without a roof, windows wide enough for whoever dares
   { const hx = 112, hz = 236, b = Math.min(...[[-20, -10], [20, -10], [20, 10], [-20, 10]].map(([a, c]) => L.heightAt(hx + a, hz + c))), top = L.heightAt(hx, hz) + 21, W = (x0, x1, y0, y1, z, dz = 2.4) => L.box([hx + (x0 + x1) / 2, (y0 + y1) / 2, hz + z], [x1 - x0, y1 - y0, dz], 0, 1, { t: 6 });
@@ -151,7 +151,7 @@ arena('open-country', {
   for (const [x, z, y, n] of [[-262, -236, 59, [0.65, 0, 0.75]], [-402, -192, 50, [-0.4, 0, 1]]]) ring([x, y + 4, z], n, 12); ring([bx, 78, bz], [0, 1, 0], 20, 18, { t: 2, k: 18 }); // at the two ways out, and one above the middle
 
   // ---- woods on the hills in between
-  const R = rng(17), T = [], free = (x, z) => Math.hypot(x, z) > 72 && WAYS.every(g => way(g.p, x, z)[0] > g.w + 5) && Math.hypot(x - 112, z - 236) > 42 && Math.hypot(x + 125, z - 20) > 60 && far(BOWL, x, z) > 205 && far(SITE, x, z) > 160 && far(LAKE, x, z) > 175 && far(SPIRES, x, z) > 150 && far(SHAFT, x, z) > 95 && far(PEAK, x, z) > 60 && flat(CANYON, x, z) > 34 && flat(BRANCH, x, z) > 32 && flat(VALLEY, x, z) > 46 && L.arena.starts.every(s => Math.hypot(s.p[0] - x, s.p[2] - z) > 40) && L.arena.targets.every(s => Math.hypot(s.p[0] - x, s.p[2] - z) > 26) && Math.hypot(x - 236, z - 22) > 50 && Math.hypot(x + 120, z - 135) > 40;
+  const R = rng(17), T = [], free = (x, z) => Math.hypot(x, z) > 72 && WAYS.every(g => way(g.p, x, z)[0] > g.w + 5) && Math.hypot(x - 112, z - 236) > 42 && Math.hypot(x + 125, z - 20) > 60 && far(BOWL, x, z) > 205 && far(SITE, x, z) > 160 && far(LAKE, x, z) > 175 && far(SPIRES, x, z) > 150 && far(SHAFT, x, z) > 95 && far(PEAK, x, z) > 60 && flat(CANYON, x, z) > 34 && flat(BRANCH, x, z) > 32 && flat(VALLEY, x, z) > 46 && L.arena.starts.every(s => Math.hypot(s.p[0] - x, s.p[2] - z) > 40) && L.arena.targets.every(s => Math.hypot(s.p[0] - x, s.p[2] - z) > 26) && Math.hypot(x - 236, z - 22) > 50 && Math.hypot(x + 120, z - 135) > 40 && far([250, -452], x, z) > 40 && (Math.abs(x - 410) > 30 || z > -160 || z < -300);
   for (let i = 0; i < 5000 && T.length < 260; i++) {
     const x = (R() - 0.5) * (i % 3 ? 1240 : 420), z = (R() - 0.5) * (i % 3 ? 1240 : 420); if (noise3(x * 0.011, 5, z * 0.011) < 0.12 || !free(x, z) || T.some(t => Math.hypot(t[0] - x, t[1] - z) < 13)) continue;
     const y = L.heightAt(x, z); if (y > 120 || Math.abs(L.heightAt(x + 5, z) - y) > 4 || Math.abs(L.heightAt(x, z + 5) - y) > 4) continue; T.push([x, z]); const h = 7 + R() * 7, r = 4.5 + R() * 3;

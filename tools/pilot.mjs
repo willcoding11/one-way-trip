@@ -4,18 +4,18 @@ import { DT, T } from '../src/sim.js';
 import { at } from '../src/route.js';
 import { moverBoxes } from '../src/movers.js';
 // speed limit along the route: what the motor can bend there, and what it can still brake off before the next bend
-function plan(route, cruise, push) {
+function plan(route, cruise, push, min = 0) {
   const A = Math.sqrt(T.thrust ** 2 - T.gravity ** 2) * push, n = route.length, v = new Float64Array(n).fill(cruise), K = 4;
   for (let i = 0; i < n; i++) {
     const a = route[Math.max(0, i - K)], b = route[i], c = route[Math.min(n - 1, i + K)], u = [0, 1, 2].map(k => b[k] - a[k]), w = [0, 1, 2].map(k => c[k] - b[k]), lu = Math.hypot(...u), lw = Math.hypot(...w); if (lu < 1 || lw < 1) continue;
     const ang = Math.acos(Math.max(-1, Math.min(1, (u[0] * w[0] + u[1] * w[1] + u[2] * w[2]) / lu / lw))), k = ang / ((lu + lw) / 2); v[i] = Math.min(cruise, Math.sqrt(A / Math.max(k, 1e-4))); if (w[1] / lw < -0.5) v[i] = Math.min(v[i], cruise * 0.8);
   }
   for (let i = n - 2; i >= 0; i--) { const d = route[i + 1].s - route[i].s, down = Math.max(0, (route[i][1] - route[i + 1][1]) / (d || 1)); v[i] = Math.min(v[i], Math.sqrt(v[i + 1] ** 2 + 2 * d * A * (0.55 - 0.3 * down))); }
-  return v;
+  return min ? v.map(x => Math.max(min, x)) : v;
 }
-// skill 0 is careful, 1 is quick. o: cruise speed and how much of the motor the bends may use
+// skill 0 is careful, 1 is quick. o: cruise speed and how much of the motor the bends may use, min: never slower than this, so it cannot stop for good where the way turns back
 export function makePilot(sim, skill = 1, o = {}) {
-  const R = sim.route, v = plan(R, o.cruise ?? (skill ? 46 : 28), o.push ?? (skill ? 0.5 : 0.35)), want = new Vector3(), u = new Vector3(), q = new Vector3(), dead = T.turn * DT * 0.8, end = R.at(-1).s; let go = false, hold = 0, side = 0;
+  const R = sim.route, v = plan(R, o.cruise ?? (skill ? 46 : 28), o.push ?? (skill ? 0.5 : 0.35), o.min), want = new Vector3(), u = new Vector3(), q = new Vector3(), dead = T.turn * DT * 0.8, end = R.at(-1).s; let go = false, hold = 0, side = 0;
   // something moves through the next stretch at the moment we would be there
   const blocked = (s, sp) => {
     if (!sim.meta.movers.length) return false; const step = 3, reach = Math.min(end - s, Math.max(14, sp * sp / 60 + sp * 0.5 + 8));

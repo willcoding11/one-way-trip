@@ -1,4 +1,4 @@
-// node tools/flyarena.mjs <id> [-v] [--hoop=n]: flies a freestyle map with the game's physics and a player's inputs: from the nearest start to every tank, and through every hoop
+// node tools/flyarena.mjs <id> [-v] [--hoop=n] [--tank=name [--from=x,y,z,yaw] [--via=x,y,z/x,y,z...]]: flies a freestyle map with the game's physics and a player's inputs: from the nearest start to every tank, and through every hoop
 import { Vector3 } from 'three';
 import { load } from './bot.mjs';
 import { makePilot } from './pilot.mjs';
@@ -24,15 +24,17 @@ function way(a, b) {
 function fly(start, legs, done, cruise) {
   const sim = new Sim(world, { ...meta, start }); sim.home(V(start.p), start.yaw); sim.barrel = true; const up = sim.pos.clone().addScaledVector(sim.nose, 34).toArray(); let pts = [start.p, up], at = up;
   for (const l of legs) { if (l.straight) { pts.push(l.p); at = l.p; continue; } const w = way(at, l.p); if (!w) return { no: 'no way' }; pts.push(...w.slice(1)); at = l.p; }
-  sim.route = sampleRoute(pts); sim.target.set(...at); const pilot = makePilot(sim, 1, { cruise, push: 0.4 }), out = { crash: '' };
+  sim.route = sampleRoute(pts); sim.target.set(...at); const pilot = makePilot(sim, 1, { cruise, push: 0.4, min: 6 }), out = { crash: '' };
   while (sim.tick < 100 / DT) { const u = done.move?.(sim); if (u) sim.target.copy(u); sim.step(pilot()); const q = nearest(sim.route, ...sim.pos.toArray(), sim.prog, 12); sim.prog = q.i; sim.progS = sim.route[q.i].s; for (const e of sim.ev.splice(0)) { if (e.type === 'crash') { out.crash = `${e.reason} at ${sim.pos.toArray().map(Math.round)}`; return out; } if (done(e, sim)) return { ok: 1, t: sim.time, top: sim.topSpeed, len: sim.route.length_m }; } }
   out.crash = `time over at ${sim.pos.toArray().map(Math.round)}`; return out;
 }
 let bad = 0; const log = (n, r) => { if (!r.ok) bad++; if (!r.ok || arg.includes('-v')) console.log(r.ok ? 'ok  ' : 'FAIL', n, r.ok ? `${r.t.toFixed(1)} s, ${Math.round(r.len)} m, top ${Math.round(r.top)} m/s` : r.no || r.crash); };
 const best = (p, go) => { let r; for (const s of [...A.starts].sort((a, b) => V(a.p).distanceTo(V(p)) - V(b.p).distanceTo(V(p))).slice(0, 6)) for (const c of [38, 28, 20]) { r = go(s, c); if (r.ok) return r; if (r.no) break; } return r; };
+const text = k => (arg.find(a => a.startsWith(`--${k}=`)) || '').slice(k.length + 3), tank = text('tank'), from = text('from').split(',').map(Number); if (from.length === 4) A.starts = [{ p: from.slice(0, 3), yaw: from[3] }];
+const via = text('via') ? text('via').split('/').map(q => ({ p: q.split(',').map(Number), straight: 1 })) : [];
 const only = +(arg.find(a => /^--hoop=/.test(a)) || '').slice(7) || 0;
-if (!only) A.targets.forEach((t, i) => { const done = e => e.type === 'target' && e.i === i; if (t.mover !== undefined) done.move = s => s.free.place(s.free.targets[i], s.time); log(`tank ${t.name}`, best(t.p, (s, c) => fly(s, [{ p: [t.p[0], t.p[1] + 4, t.p[2]] }], done, c))); });
-A.rings.forEach((r, i) => { if (only && i !== only) return; let off = [0, 0, 0]; const P = k => r.c.map((v, j) => v + r.n[j] * k + off[j]), g = r.n[1] > 0.5 ? -1 : 1, one = g => best(r.c, (s, c) => fly(s, [{ p: P(-14 * g) }, { p: P(14 * g), straight: 1 }], (e, sim) => e.type === 'ring' && sim.pos.distanceTo(V(r.c)) < r.r + 4, c)); let q = one(g); if (!q.ok) q = one(-g);
+if (!only) A.targets.forEach((t, i) => { if (tank && t.name !== tank) return; const done = e => e.type === 'target' && e.i === i; if (t.mover !== undefined) done.move = s => s.free.place(s.free.targets[i], s.time); log(`tank ${t.name}`, best(t.p, (s, c) => fly(s, [...via, { p: [t.p[0], t.p[1] + 4, t.p[2]], straight: via.length }], done, c))); });
+A.rings.forEach((r, i) => { if (tank || only && i !== only) return; let off = [0, 0, 0]; const P = k => r.c.map((v, j) => v + r.n[j] * k + off[j]), g = r.n[1] > 0.5 ? -1 : 1, one = g => best(r.c, (s, c) => fly(s, [...via, { p: P(-14 * g), straight: via.length }, { p: P(14 * g), straight: 1 }], (e, sim) => e.type === 'ring' && sim.pos.distanceTo(V(r.c)) < r.r + 4, c)); let q = one(g); if (!q.ok) q = one(-g);
   // something turns in the middle: pass beside it
   for (const o of [[-r.n[2], 0, r.n[0]], [r.n[2], 0, -r.n[0]], [0, 1, 0], [0, -1, 0]]) if (!q.ok) { off = o.map(v => v * r.r * 0.6); q = one(g); if (!q.ok) q = one(-g); }
   log(`hoop ${i} ${r.c}`, q); });
