@@ -7,7 +7,7 @@ export const PAINT = {
 const inside = { shade: 1, green: 0, calm: 1, snow: 900, grid: 0.08, power: 1.6 };
 export const THEMES4 = {
   slot: { band: 1, calm: 0.4, shade: 0.8, top: '#3f86c8', mid: '#9ccbe0', low: '#ffd9a0', haze: '#e2a47c', fog: 330, sun: [0.35, 1.2, 0.3], light: '#ffe0b0', power: 3.6, amb: '#ffe8d8', ground: '#d08a64', ambP: 2.3, grass: '#d08048', grass2: '#dd9a60', rock: '#b85c3c', drip: '#ffd3a4', dirt: '#b4603c', stone: '#c98a5e', snow: 900, green: 0, grid: 0.05 },
-  cistern: { ...inside, top: '#6fa8b8', mid: '#bcd8c8', low: '#ffe8b8', haze: '#23383a', fog: 260, sun: [0.2, 1.2, 0.35], light: '#fff0cc', power: 3.2, amb: '#a8c0b8', ground: '#5c7a70', ambP: 1.05, grass: '#6a7450', grass2: '#7c8458', rock: '#7c6c58', drip: '#a08c70', dirt: '#5c4a38', stone: '#a08a6c', water: '#0c4a4c', water2: '#2f8f84' },
+  cistern: { ...inside, top: '#6fa8b8', mid: '#bcd8c8', low: '#ffe8b8', haze: '#23383a', fog: 260, sun: [0.2, 1.2, 0.35], light: '#fff0cc', power: 3.2, amb: '#a8c0b8', ground: '#5c7a70', ambP: 1.05, grass: '#6a7450', grass2: '#7c8458', rock: '#7c6c58', drip: '#a08c70', dirt: '#5c4a38', stone: '#b4bcae', water: '#0c4a4c', water2: '#2f8f84' },
   orrery: { ...inside, top: '#070b22', mid: '#1c2658', low: '#54407c', haze: '#1b2146', fog: 420, stars: 1, sun: [0.5, 0.9, 0.5], light: '#a8bcf4', power: 1.8, amb: '#a8a4c8', ground: '#7a5c44', ambP: 1.35, grass: '#2c3a4c', grass2: '#38465a', rock: '#3f4358', drip: '#6a708c', dirt: '#3a3444', stone: '#8d8aa0' },
   opera: { ...inside, top: '#0c0f28', mid: '#2c2550', low: '#a0586a', haze: '#2a1720', fog: 420, stars: 1, sun: [-0.4, 0.9, -0.5], light: '#b8c4f0', power: 1.8, amb: '#f0cfae', ground: '#8a4a3c', ambP: 1.3, grass: '#3a3440', grass2: '#46404c', rock: '#4c4452', drip: '#7c6c78', dirt: '#3c2c34', stone: '#9a8478' },
   collider: { ...inside, top: '#8fb4d0', mid: '#c4d8e4', low: '#eef4f8', haze: '#3a5068', fog: 300, sun: [0.3, 1, 0.3], light: '#ffffff', amb: '#cfe0f0', ground: '#68788c', ambP: 1.7, grass: '#6c7480', grass2: '#78808c', rock: '#5c6470', drip: '#98a4b0', dirt: '#4c5058', stone: '#8c98a4' },
@@ -19,7 +19,6 @@ export const THEMES4 = {
 };
 export const LEVEL_THEME4 = { hairline: 'slot', undercroft: 'cistern', orrery: 'orrery', 'curtain-up': 'opera', collider: 'collider', 'stone-rain': 'temple', 'going-up': 'deco', 'live-wire': 'storm', 'ice-run': 'luge', stormhold: 'fortress' };
 export const VIEWS4 = {
-  undercroft: [{ s: [455, 535], yaw: 0, pitch: 0.55, follow: 0.25, out: 25 }],
-  'going-up': [[90, 200], [240, 405], [450, 555]].map(s => ({ s, yaw: 0, pitch: 0.55, follow: 0.25, out: 25 })),
-  stormhold: [{ s: [862, 1040], yaw: 0, pitch: -1.15, follow: 0.2, out: 40 }]
+  'going-up': [[92, 185], [250, 395]].map(s => ({ s, yaw: 0, pitch: 0.55, follow: 0.25, out: 25 })),
+  stormhold: [{ s: [480, 640], yaw: 0, pitch: -1.15, follow: 0.2, out: 40 }]
 };

@@ -34,15 +34,15 @@ export const LEVELS = [
   { id: 'pipeworks', name: 'Pipeworks', via: 'The valves keep turning', par: 42, camp: 2 },
   { id: 'cold-stack', name: 'Cold Stack', via: 'Up one tower, down the next', par: 35, camp: 2 },
   { id: 'hairline', name: 'Hairline', via: 'One crack, end to end', par: 26, camp: 2 },
-  { id: 'undercroft', name: 'Undercroft', via: 'Go while the water is low', par: 23, camp: 2 },
-  { id: 'orrery', name: 'Orrery', via: 'Through the gaps as they come round', par: 37, camp: 2 },
-  { id: 'curtain-up', name: 'Curtain Up', via: 'Between the painted scenes', par: 20, camp: 2 },
-  { id: 'collider', name: 'Collider', via: 'Round and round the tube', par: 28, camp: 2 },
-  { id: 'stone-rain', name: 'Stone Rain', via: 'Up the stairs, against the stones', par: 24, camp: 2 },
-  { id: 'going-up', name: 'Going Up', via: 'Never share a shaft with a lift', par: 26, camp: 2 },
-  { id: 'live-wire', name: 'Live Wire', via: 'Fly to the beat of the sparks', par: 29, camp: 2 },
+  { id: 'undercroft', name: 'Undercroft', via: 'Go while the water is low', par: 12, camp: 2 },
+  { id: 'orrery', name: 'Orrery', via: 'Once round the sun', par: 17, camp: 2 },
+  { id: 'curtain-up', name: 'Curtain Up', via: 'Through the gap in the scenery', par: 10, camp: 2 },
+  { id: 'collider', name: 'Collider', via: 'Round and round the tube', par: 26, camp: 2 },
+  { id: 'stone-rain', name: 'Stone Rain', via: 'Up the stairs, against the stones', par: 15, camp: 2 },
+  { id: 'going-up', name: 'Going Up', via: 'Never share a shaft with a lift', par: 19, camp: 2 },
+  { id: 'live-wire', name: 'Live Wire', via: 'Fly to the beat of the sparks', par: 17, camp: 2 },
   { id: 'ice-run', name: 'Ice Run', via: 'All downhill. Stay fast', par: 35, camp: 2 },
-  { id: 'stormhold', name: 'Stormhold', via: 'Everything at once, then the dive', par: 37, camp: 2 }
+  { id: 'stormhold', name: 'Stormhold', via: 'Stones, sparks, then the dive', par: 20, camp: 2 }
 ];
 // Freestyle maps: open, no route and no finish. Everything else about one comes from its own file in tools/arenas/. Only what is listed here is offered
 export const ARENAS = [
@@ -52,7 +52,7 @@ export const ARENAS = [
 ];
 export const isArena = id => ARENAS.some(a => a.id === id), levelOf = id => LEVELS.find(l => l.id === id) || ARENAS.find(a => a.id === id);
 // routes that were laid anew: raise the number and the best times flown on the old route no longer count (the level stays delivered). Not listed: 1
-export const ROUTE = {};
+export const ROUTE = { undercroft: 2, orrery: 2, 'curtain-up': 2, collider: 2, 'stone-rain': 2, 'going-up': 2, 'live-wire': 2, stormhold: 2 };
 export const campOf = l => l.camp || 1;
 export const medalTimes = l => [l.par * 1.18, l.par * 1.55, l.par * 2.3]; // gold, silver, bronze
 export const medalFor = (l, t) => { const m = medalTimes(l); return t <= m[0] ? 3 : t <= m[1] ? 2 : t <= m[2] ? 1 : 0; };

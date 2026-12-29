@@ -21,6 +21,6 @@ if (process.argv[1]?.endsWith('skim.mjs')) {
   r = fly(...C, 36, 3); is('36 m/s', r, r.wet > 0.2); r = fly(...C, 30, 3); is('30 m/s sinks', r, r.wet === 0 && r.end.startsWith('water')); r = fly(...C, 22, 3); is('22 m/s sinks', r, r.wet === 0 && r.end.startsWith('water'));
   const S = load('cinder'), lv = [0, 212, -640]; r = fly('cinder', lv, 0, 45, 5); is('lava', r, r.wet === 0 && r.end.startsWith('water') && S.meta.theme === 'lava');
   // rising and falling water, at every moment of its tide
-  const m = load('stormhold').meta.movers.find(q => q.mat === 5); let n = 0, sunk = 0; for (let t = 0; t < 12; t += 0.25) { const b = moverBoxes(m, t)[0], y = b.c[1] + b.h[1]; r = fly('stormhold', [0, y + 1.6, -80], 0, 45, 4, { t, burn: 0.9, secs: 0.9 }); n++; if (r.end.startsWith('water')) { sunk++; console.log('    ', t, JSON.stringify(r)); } } is('stormhold, rising and falling', { starts: n, sunk }, !sunk);
+  const m = load('undercroft').meta.movers.find(q => q.mat === 5); let n = 0, sunk = 0; for (let t = 0; t < 16; t += 0.25) { const b = moverBoxes(m, t)[0], y = b.c[1] + b.h[1]; r = fly('undercroft', [0, y + 1.6, -58], 0, 45, 4, { t, burn: 0.9, secs: 0.9 }); n++; if (r.end.startsWith('water')) { sunk++; console.log('    ', t, JSON.stringify(r)); } } is('undercroft, rising and falling', { starts: n, sunk }, !sunk);
   console.log(bad ? `${bad} BAD` : 'all as it should be', JSON.stringify(WET)); process.exitCode = bad ? 1 : 0;
 }
