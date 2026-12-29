@@ -43,6 +43,10 @@ recorded them.
 | Lasso rope being spun, spinning through air then throw | zapsplat.com | https://freesound.org/s/719638/ | lasso.mp3 |
 | iPhone Camera Capture.wav | pooky1 | https://freesound.org/s/431588/ | shutter.mp3 |
 | Mortar Shell Loading Slide 3 | qubodup | https://freesound.org/s/854481/ | load.mp3 |
+| rubber duck -CsG-.wav | csaszi | https://freesound.org/s/350917/ | squeak.mp3 |
+| Sad Violin.wav (from Holst, St Paul's Suite) | Cunningar0807 | https://freesound.org/s/377258/ | violin.mp3 |
+| rustling paper.wav | keweldog | https://freesound.org/s/181774/ | paper.mp3 |
+| Paper Crumble.wav | tbsounddesigns | https://freesound.org/s/405320/ | crumple.mp3 |
 | ANI Big Pipe Hit | ani_music | https://freesound.org/s/244983/ | crash.mp3, bump1.mp3, bump2.mp3, bump3.mp3, land.mp3, clank2.mp3 |
 | massive explosion | Hugofski | https://freesound.org/s/177556/ | blast.mp3 |
 | Dropping sheet metal | SamsterBirdies | https://freesound.org/s/587442/ | clank1.mp3 |

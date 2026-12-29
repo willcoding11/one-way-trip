@@ -17,6 +17,7 @@ import { save } from './save.js';
 import { Race } from './race.js';
 import { makePops, trickLine } from './pops.js';
 import { Blast } from './blast.js';
+import { Launcher } from './launcher.js';
 
 const $ = id => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), DOWN = V(0, -1, 0);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), rnd = (a, b) => a + Math.random() * (b - a), D = save.d;
@@ -34,6 +35,7 @@ const missile = new Missile(gfx.scene, {
 const NONE = V(), quiet = () => ['home', 'board', 'settings', 'room'].includes(screen);
 const GAIN = { clap: 3, sip: 2.4, lighter: 1.8, guitar: 1.6, thud: 0.7, crash: 0.7, exhale: 1.4 };
 const tank = makeTank(); gfx.scene.add(tank);
+const launcher = new Launcher(gfx.scene); launcher.root.visible = false;
 const blast = new Blast({ gfx, fx, snd, tank, world: () => level.world, pan: p => pan(p), shake(k) { shake = Math.max(shake, k); }, hit(own, p, pw, again) { // the missile touches the tank
   const d = p.distanceTo(gfx.cam.position); snd.play('blast', own ? 1 : 0.85 * clamp(1 - d / 190, 0.06, 1) ** 2, rnd(0.97, 1.03) - (pw - 1) * 0.08, own ? 0 : pan(p), 'blast'); if (own) { shake = 1.1 + pw * 0.45; if (input.touch) navigator.vibrate?.([70, 40, 160]); } else shake = Math.max(shake, clamp(1.1 - d / 70, 0, 1)); } });
 const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 8), new THREE.MeshBasicMaterial({ color: '#0a0f08', transparent: true, opacity: 0.4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); gfx.scene.add(shadow);
@@ -94,10 +96,10 @@ document.body.classList.toggle('nofull', !canFull);
 document.addEventListener('fullscreenchange', () => { document.querySelectorAll('.fs').forEach(b => { b.textContent = isFull() ? 'Exit full screen' : 'Full screen'; }); if (!isFull() && screen === 'fly') setPause(true); }); // Escape leaves full screen without telling the game
 async function play(id) {
   const l = LEVELS.find(x => x.id === id); full();
-  await useLevel(id, l.name); sim = new Sim(level.world, level.meta); restart(); D.last = id; save.write();
+  await useLevel(id, l.name); sim = new Sim(level.world, level.meta); restart(); launcher.aim(0); D.last = id; save.write();
 }
 function restart(fresh) {
-  if (race.on && fresh !== true) return race.reset(); if (!sim) return; sim.reset(); sim.reset(); missile.stop(); fx.clear(); blast.reset(); splits = []; acc = deadT = doneT = 0; shake = 0; slow = 1; relaunch = true; input.clear(); cam.pitch = cam.side = 0; nearWas = 99; snap();
+  if (race.on && fresh !== true) return race.reset(); if (!sim) return; sim.reset(); sim.reset(); missile.stop(); fx.clear(); blast.reset(); splits = []; acc = deadT = doneT = 0; shake = 0; slow = 1; relaunch = true; input.clear(); cam.pitch = cam.side = 0; cam.far = 1; cam.snap = true; offT = 9; nearWas = 99; launcher.hull.scale.x = race.on ? 0.75 : 1; launcher.place(level.world, sim.meta.start, sim.meta.id); snap();
   shownStyle = 0; $('style').lastChild.textContent = '0'; pops.clear(); $('split').textContent = ''; $('split').className = 'px'; msg(''); show('fly');
 }
 let shownStyle = 0;
@@ -141,7 +143,7 @@ function fillBoard() {
 }
 // split-flap letters settling, once per visit
 function flap(el, i) { const w = el.textContent, A = 'ABCDEFGHIKLMNOPRSTUW'; let k = -i * 0.8; const f = () => { k += 1.4; if (k >= w.length || !el.isConnected) { el.textContent = w; return; } el.textContent = [...w].map((c, j) => j < k || c === ' ' ? c : A[Math.random() * A.length | 0].toLowerCase()).join(''); setTimeout(f, 28); }; f(); }
-const shop = makeShop({ D, save, missile, fx, snd, num, input, look() { race.look?.(); }, puffAt() { fx.puff(t1.copy(spot.p).setY(spot.p.y - 1.4), 7, 3, 0.8, 1); } });
+const shop = makeShop({ D, save, missile, fx, snd, num, input, boom(id) { if (id) blast.preview(id, t1.copy(spot.p).setY(spot.p.y - 1.4), spot.yaw + 0.7); else { blast.reset(); fx.clear(); } }, look() { race.look?.(); }, puffAt() { fx.puff(t1.copy(spot.p).setY(spot.p.y - 1.4), 7, 3, 0.8, 1); } });
 function openShop(back) { shop.open(back); return sim ? menu('shop') : show('shop'); } // Back and Escape call back()
 // settings
 function apply() { const s = D.set; snd.volume(s.vol / 100); input.plane = s.plane; const n = s.sharp ? 900 : 372; if (gfx.lines !== n) { gfx.lines = n; gfx.resize(); } }
@@ -163,7 +165,7 @@ const known = { go: false, steer: false };
 function hints() {
   const b = document.body.dataset, h = screen !== 'fly' || race.watching || race.on && sim?.state !== 'fly' || Object.keys(D.best).length || D.open ? '' : !known.go ? 'go' : !known.steer ? 'steer' : ''; if ((b.hint || '') === h) return; if (h) b.hint = h; else delete b.hint;
 }
-function learn(i) { if (known.go && known.steer) return; if (sim.state === 'fly') { if (i.go) known.go = true; if (known.go && Math.abs(i.x) + Math.abs(i.y) > 0.3) known.steer = true; } hints(); }
+function learn(i) { if (known.go && known.steer) return; if (sim.state === 'fly') { if (sim.thrusting) known.go = true; if (known.go && Math.abs(i.x) + Math.abs(i.y) > 0.3) known.steer = true; } hints(); }
 let msgT = 0; function msg(s, t = 0, c = '') { const m = $('msg'); if (m.textContent !== s) m.textContent = s; m.className = 'px ' + c; msgT = t; }
 
 // ---- events from the simulation
@@ -171,8 +173,8 @@ const WHY = { wall: 'SIGNAL LOST', water: 'SUNK', mover: 'MIND THE GAP', airspac
 const pan = p => t1.copy(p).sub(gfx.cam.position).normalize().dot(right) * 0.7;
 function event(e) {
   switch (e.type) {
-    case 'launch': fx.launch(t1.copy(sim.pos).setY(sim.pos.y - 1.2)); snd.play('launch', 0.7); shake = 0.35; break;
-    case 'burn': if (offT > 0.35) snd.play('ignite', 0.4, rnd(0.95, 1.06)); break;
+    case 'launch': launcher.fire(); fx.muzzle(launcher.muzzle(t1), t2.copy(sim.vel).normalize()); fx.puff(t1.copy(launcher.home).setY(launcher.home.y + 0.3), 14, 9, 1.3, 1); snd.play('launch', 0.8); shake = 0.7; cam.far = 1; break;
+    case 'burn': if (offT > 0.35 && sim.time - sim.shot > 0.6) snd.play('ignite', 0.4, rnd(0.95, 1.06)); break;
     case 'takeoff': missile.stop(); if (sim.time > 0.2) fx.puff(t1.copy(sim.pos).setY(sim.pos.y - 1.4), 16, 9, 1.6); break;
     case 'land': fx.puff(t1.copy(sim.pos).setY(sim.pos.y - 1.4), 16, 9, 1.7); snd.play('land', clamp(0.35 + e.hard / 18, 0.35, 1), rnd(0.94, 1.05)); if (e.hard > 2) squeak(); shake = Math.max(shake, e.hard / 40); break;
     case 'bump': if (e.vn > 2) { snd.play('bump' + (1 + Math.random() * 3 | 0), clamp(e.vn / 16, 0.12, 0.85), rnd(0.88, 1.1)); squeak(); fx.bump(t1.copy(sim.pos).addScaledVector(e.n, -0.5), e.n); shake = Math.max(shake, e.vn / 34); } break;
@@ -205,16 +207,18 @@ function showResult() {
 // ---- camera
 const spot = { p: V(), yaw: 0 };
 function setSpot(m) { const s = m.menu || {}; const q = s.p ? s : { p: at(m.route, 300).p, yaw: 0 }; spot.p.set(...q.p); spot.yaw = q.yaw; const h = level.world.ray(t1.copy(spot.p).setY(spot.p.y + 1), t2.set(0, -1, 0), 200); if (h) spot.p.y = h.point.y + T.stand; }
-const cam = { pitch: 0, side: 0, d: 9 };
+const cam = { pitch: 0, side: 0, d: 9, far: 0, snap: false }; // far: 1 behind the launcher, 0 behind the missile
 function flyCam(dt) {
   const c = gfx.cam, v = sim.vel, sp = v.length(), hs = Math.hypot(v.x, v.z), ease = k => 1 - Math.exp(-dt * k), l = input.look; right.set(Math.cos(sim.view), 0, -Math.sin(sim.view));
   // looks up and down along the flight, and a little to the side the nose points to
   const { z: hold, k: held } = sim.steady(), el = clamp(Math.atan2(v.y, Math.max(hs, 9)) * Math.min(1, sp / 18) * 0.6, -0.95, 0.65), far = hold ? held * (1 - hold.follow) : 0; cam.pitch += ((el - 0.1) * (1 - far) + (hold?.pitch || 0) * far - cam.pitch) * ease(3.2); cam.side += (rn.dot(right) * 0.17 * (1 - far) - cam.side) * ease(4);
   const { z: wide, k: wk } = sim.steady(WIDE[lv.id] || []), W = k => wk ? wide[k] * wk : 0; gfx.lift = hold?.light * held || 0;
   if ((l.idle += dt) > 0.5) { const k = ease(3); l.x -= l.x * k; l.y -= l.y * k; }
-  const yaw = sim.view - cam.side - l.x, p = clamp(cam.pitch + W('pitch') + l.y, -1.3, 1.1), q = Math.cos(p); dir.set(-Math.sin(yaw) * q, Math.sin(p), -Math.cos(yaw) * q);
-  const tall = innerHeight > innerWidth, up = (tall ? 3 : 2.5) + W('up'); t1.copy(rp).y += up; const roof = level.world.ray(rp, UP, up + 0.5); if (roof) t1.y = rp.y + Math.max(0.2, roof.distance - 0.5);
-  let d = (tall ? 11 : 9.5) + W('back') + Math.min(5, sp * 0.03); const h = level.world.ray(t1, t2.copy(dir).negate(), d + 0.6); if (h) d = Math.max(1.4, h.distance - 0.6); cam.d += (d - cam.d) * ease(d < cam.d ? 26 : 4);
+  cam.far = sim.state === 'ready' ? 1 : Math.max(0, cam.far - dt / 0.65); const behind = cam.far * cam.far * (3 - 2 * cam.far);
+  const yaw = sim.view - cam.side - l.x + behind * 0.42, p = clamp(cam.pitch + W('pitch') + l.y - behind * 0.12, -1.3, 1.1), q = Math.cos(p); dir.set(-Math.sin(yaw) * q, Math.sin(p), -Math.cos(yaw) * q);
+  const tall = innerHeight > innerWidth, up = (tall ? 3 : 2.5) + W('up'); t1.copy(rp); if (behind && sim.state === 'fly') t1.addScaledVector(v, (sim.shot - sim.time) * behind * 0.85); t1.y += up; // the shot runs ahead of the picture for a moment
+   const roof = level.world.ray(rp, UP, up + 0.5); if (roof) t1.y = rp.y + Math.max(0.2, roof.distance - 0.5);
+  let d = (tall ? 11 : 9.5) + W('back') + Math.min(5, sp * 0.03) + behind * 3.6; const h = level.world.ray(t1, t2.copy(dir).negate(), d + 0.6); if (h) d = Math.max(1.4, h.distance - 0.6); if (cam.snap) { cam.d = d; cam.snap = false; } cam.d += (d - cam.d) * ease(d < cam.d ? 26 : 4);
   c.position.copy(t1).addScaledVector(dir, -cam.d); const w = level.world.closest(c.position, 0.45); if (w) c.position.add(t2.copy(c.position).sub(w.point).normalize().multiplyScalar(0.45 - w.distance));
   c.up.copy(UP); c.lookAt(t1.copy(c.position).add(dir)); c.fov = gfx.baseFov + clamp((sp - 25) / 70, 0, 1) * 11; lens(tall ? 0.12 : 0.04); doShake(dt);
 }
@@ -268,23 +272,24 @@ function update(dt) {
     } else if (screen === 'result') doneT += dt;
     const k = clamp(acc / DT, 0, 1); rp.lerpVectors(pp, sim.pos, k); rn.lerpVectors(pn, sim.nose, k).normalize(); if (race.on) race.frame(dt, clock); if (race.on || screen !== 'pause' && screen !== 'settings' && screen !== 'help') { gfx.updateMovers(sim.time); fly(dt); } hud(dt); if (live) flightSound(dt); if (sim.state === 'done' || sim.state === 'watch') snd.hush(); blast.sound();
   } else if (screen !== 'load') {
-    menuT += dt; right.set(Math.cos(spot.yaw), 0, -Math.sin(spot.yaw)); missile.root.visible = true; dots.count = 0; ring.visible = false; missile.finMat.emissiveIntensity = 0; missile.update(dt, spot.p, UP, right, clock); if (screen === 'shop') shop.busy(!!missile.emote); if (!missile.emote && screen !== 'shop' && menuT > nextIdle) { missile.play(Math.random() < 0.6 ? 'smoke' : D.emotes[Math.random() * D.emotes.length | 0]); nextIdle = menuT + rnd(13, 19); }
-    menuCam(dt); shadowAt(spot.p); const g = missile.glowK; gfx.flame.intensity = g * 6; gfx.flame.position.copy(spot.p).add(t1.set(0, 0.6, 0)).addScaledVector(gfx.cam.getWorldDirection(t2), -1); fx.tips(missile.tips(), false); gfx.updateMovers(clock); fx.update(dt);
+    menuT += dt; launcher.root.visible = false; right.set(Math.cos(spot.yaw), 0, -Math.sin(spot.yaw)); missile.root.visible = true; dots.count = 0; ring.visible = false; missile.finMat.emissiveIntensity = 0; missile.update(dt, spot.p, UP, right, clock); if (screen === 'shop') { shop.busy(!!missile.emote); missile.root.visible = shop.tab !== 'explosions'; } if (!missile.emote && screen !== 'shop' && menuT > nextIdle) { missile.play(Math.random() < 0.6 ? 'smoke' : D.emotes[Math.random() * D.emotes.length | 0]); nextIdle = menuT + rnd(13, 19); }
+    menuCam(dt); shadowAt(spot.p); if (!missile.root.visible) { shadow.visible = false; blast.previewUpdate(dt); gfx.updateMovers(clock); fx.update(dt); return; } const g = missile.glowK; gfx.flame.intensity = g * 6; gfx.flame.position.copy(spot.p).add(t1.set(0, 0.6, 0)).addScaledVector(gfx.cam.getWorldDirection(t2), -1); fx.tips(missile.tips(), false); gfx.updateMovers(clock); fx.update(dt);
   }
 }
 let relaunch = false, pilot = null;
 function fly(dt) {
-  const s = sim, on = s.state === 'fly' || s.state === 'ready', bt = blast.update(dt); missile.root.visible = on; dots.count = 0; ring.visible = false;
+  const s = sim, on = s.state === 'fly' || s.state === 'ready', bt = blast.update(dt); missile.root.visible = on; launcher.update(dt); dots.count = 0; ring.visible = false;
   if (s.state === 'watch') { shadow.visible = false; gfx.flame.intensity = 0; race.follow(dt); doShake(dt); blast.lamp(gfx.flame); fx.tips(missile.tips(), false); fx.update(dt); return; }
   if (s.state === 'done') { // the last metres into the tank, then the view of the wreck
     if (blast.held) { missile.root.visible = true; missile.update(dt, blast.mp, blast.mn, right, clock); } blast.camera(dt, s.view, screen === 'result'); if (!blast.held) doShake(dt); gfx.flame.intensity = 0; blast.lamp(gfx.flame); shadow.visible = false; fx.tips(missile.tips(), false); fx.update(bt); return;
   }
   if (s.state === 'dead') { doShake(dt); shadow.visible = false; gfx.flame.position.copy(boomAt); gfx.flame.intensity = Math.max(0, 400 * (1 - deadT * 3)); fx.tips(missile.tips(), false); fx.update(dt); return; }
+  if (s.state === 'ready' && launcher.k < 1) { launcher.aim(launcher.k + dt / 0.9); launcher.pose(rp, rn); } // rolls up and raises the barrel
   flyCam(dt); path();
   missile.update(dt, rp, rn, right, clock); missile.root.updateMatrixWorld(); missile.tail(tail); const th = s.thrusting;
   if (th) fx.exhaust(lastTail, tail, rn, s.vel, missile.skin.flame || 'fire', dt); lastTail.copy(tail); if (s.burn && th) fx.scorch(s.burn);
   const f = missile.finMat; f.emissiveIntensity += ((th ? 1 : 0) - f.emissiveIntensity) * (1 - Math.exp(-dt * 20)); gfx.flame.position.copy(tail); gfx.flame.intensity = th ? 46 * rnd(0.8, 1.15) : 0; if (missile.glowK && !th) { gfx.flame.intensity = missile.glowK * 6; gfx.flame.position.copy(rp).add(t1.set(0, 0.6, 0)).addScaledVector(dir, -1); }
-  fx.tips(missile.tips(), !s.landed && s.vel.length() > 45); shadowAt(rp); fx.update(dt);
+  fx.tips(missile.tips(), !s.landed && s.vel.length() > 45); if (s.state === 'ready') shadow.visible = false; else shadowAt(rp); fx.update(dt);
 }
 function shadowAt(p) { const S = t2.copy(gfx.u.uSun.value).negate(), h = level.world.ray(p, S, 70); shadow.visible = !!h; if (!h) return; shadow.position.copy(h.point).addScaledVector(h.normal, 0.06); t1.copy(h.point).add(h.normal); shadow.up.copy(UP); shadow.lookAt(t1); const k = 1 - h.distance / 70; shadow.scale.set(0.65, sim ? 0.9 : 1.3, 1); shadow.material.opacity = 0.42 * k; }
 const S3 = V(), guideP = V(); let guide = 0, guideT = 0;
@@ -307,4 +312,4 @@ apply(); snd.preload();
 (async () => { const s = await fetchLevel('green-halt'); level = null; await useLevel('green-halt', 'One Way Trip'); setSpot(s.meta); missile.setSkin(D.skin); fillHome(); const code = new URLSearchParams(location.search).get('room'); if (code) race.open(code); else show('home'); })().catch(e => { console.error(e); if (!$('lErr').textContent) $('lErr').textContent = window.DecompressionStream ? 'Something went wrong while loading. Reload the page to try again.' : 'This browser is too old for the game. Please update it.'; });
 requestAnimationFrame(loop);
 // handle for the automated flight test
-window.owt = { race, get s() { return { sim, screen, level, D }; }, play, go, menu, gfx, missile, fx, blast, spot, setSpot, input, snd, step(dt) { update(dt); gfx.render(clock); }, set manual(v) { manual = v; }, set pilot(f) { pilot = f; }, set frozen(v) { frozen = v; }, view(p, l) { gfx.cam.position.set(...p); gfx.cam.lookAt(...l); gfx.render(clock); } };
+window.owt = { race, launcher, get s() { return { sim, screen, level, D }; }, play, go, menu, gfx, missile, fx, blast, spot, setSpot, input, snd, step(dt) { update(dt); gfx.render(clock); }, set manual(v) { manual = v; }, set pilot(f) { pilot = f; }, set frozen(v) { frozen = v; }, view(p, l) { gfx.cam.position.set(...p); gfx.cam.lookAt(...l); gfx.render(clock); } };

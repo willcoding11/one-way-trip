@@ -96,15 +96,20 @@ def('windrow', {
     }
     // a lighthouse, a wall of field stones, sheds
     L.cyl([-62, -2, -205], [-62, 36, -205], 6, 4, 6, 12); L.cyl([-62, 12, -205], [-62, 20, -205], 5.6, 5.1, 7, 12); L.cyl([-62, 36, -205], [-62, 41, -205], 3, 3, 11, 10); L.cyl([-62, 41, -205], [-62, 45, -205], 5, 0.4, 7, 12);
+    const FIELDS = [[34, -86, 28, 11], [-32, -330, 24, 11], [34, -470, 28, 12], [-33, -600, 24, 10], [32, -215, 24, 10]];
     const R = rng(4); for (let i = 0; i < 26; i++) {
-      const q = L.route[Math.round((i + 0.5) / 26 * (L.route.length - 1))], s = R() < 0.5 ? -1 : 1, x = q[0] + s * (24 + R() * 22), z = q[2] + 10; if (rows.some(r => Math.abs(r[1] - z) < 16)) continue; const g = L.heightAt(x, z);
-      if (R() < 0.45) { L.box([x, g + 2.6, z], [9, 6, 7], 0.3, 8); L.box([x, g + 6.2, z], [10.4, 1.6, 8.4], 0.3, 7); } else L.box([x, g + 0.6, z], [18, 2.4, 1.6], R() * 3, 6);
+      const q = L.route[Math.round((i + 0.5) / 26 * (L.route.length - 1))], s = R() < 0.5 ? -1 : 1, x = q[0] + s * (24 + R() * 22), z = q[2] + 10; if (rows.some(r => Math.abs(r[1] - z) < 16) || FIELDS.some(f => f[0] * s > 0 && z < f[1] + 12 && z > f[1] - f[3] * 3.8 - 12)) continue; const g = L.heightAt(x, z);
+      if (R() < 0.45) { L.box([x, g + 2.6, z], [9, 6, 7], 0.3, 8); L.box([x, g + 6.2, z], [10.4, 1.6, 8.4], 0.3, 7); } else L.box([x, g + 0.6, z], [1.6, 2.4, 14], R() * 0.4 - 0.2, 6);
     }
     // the farm below: fences along the way, round bales, strips of corn across it, a house and a barn. All of it low
     const free = (z, m = 9) => rows.every(r => Math.abs(r[1] - z) > m), at = (z, o) => { const c = L.route.reduce((a, q) => Math.abs(q[2] - z) < Math.abs(a[2] - z) ? q : a); return [c[0] + o, z]; };
     for (const [o, z0, z1] of [[-17, -40, -128], [16, -60, -268], [-18, -162, -384], [-17, -416, -530], [17, -420, -650], [-19, -562, -650]]) { let q = null; for (let z = z0; z >= z1; z -= 7) { const [x] = at(z, o), g = L.heightAt(x, z), n = [x, g, z]; L.box([x, g + 1, z], [0.6, 3.6, 0.6], 0, 8); if (q) for (const h of [1.1, 2.3]) L.beam([q[0], q[1] + h, q[2]], [n[0], n[1] + h, n[2]], 0.3, 0.45, 6); q = n; } }
     for (const [o, z] of [[-9, -58], [8, -74], [-11, -112], [9, -196], [-8, -214], [12, -232], [-10, -322], [7, -344], [-12, -362], [9, -446], [-7, -462], [11, -498], [-10, -586], [8, -604], [-9, -632], [28, -120], [30, -330], [27, -500], [-27, -470], [-26, -240], [26, -622]]) { const [x] = at(z, o), g = L.heightAt(x, z), a = o * 0.7, c = Math.cos(a) * 1.5, s = Math.sin(a) * 1.5; L.cyl([x - c, g + 1.5, z - s], [x + c, g + 1.5, z + s], 1.8, 1.8, 15, 10); }
-    for (const [o, z, w, n] of [[34, -86, 28, 9], [-32, -330, 24, 9], [34, -470, 28, 10], [-33, -600, 24, 8], [32, -215, 24, 8]]) for (let i = 0; i < n; i++) { const Z = z - i * 4.5; if (!free(Z, 5)) continue; const [x] = at(Z, o); for (const k of [-1, 0, 1]) { const X = x + k * w / 3; L.box([X, L.heightAt(X, Z) + 0.4, Z], [w / 3 + 0.2, 1.9, 1.7], 0, 15); } }
+    const ground = (x, z) => { let y = L.heightAt(x, z), h = 0.5; const c = L.col(x, z); for (let i = 0; i < 5; i++, h /= 2) if (L.field([x, y + h, z], c) < 0) y += h; return y; };
+    for (const [o, z, w, n] of FIELDS) for (let i = 0; i < n; i++) { // rows of corn that follow the ground
+      const Z = z - i * 3.8, [x] = at(Z, o); if (!free(Z, 5)) continue; let q = null;
+      for (let k = 0; k <= 8; k++) { const X = x + (k / 8 - 0.5) * w, h = 1.5 + noise3(X * 0.5, i, Z) * 0.6, p = [[1.3, -0.4], [0.6, h], [-0.6, h], [-1.3, -0.4]].map(([d, u]) => [X, ground(X, Z + d) + u, Z + d]); if (q) for (let j = 0; j < 3; j++) L.face([q[j], p[j], p[j + 1], q[j + 1]], 15); q = p; }
+    }
     const house = (o, z, w, d, h, wall, roof, yaw, home) => { const [x] = at(z, o), g = L.heightAt(x, z) - 1, c = Math.cos(yaw), s = Math.sin(yaw), P = (u, y, v) => [x + u * c + v * s, g + y, z - u * s + v * c]; L.box(P(0, h / 2, 0), [w, h, d], yaw, wall); L.hexa([P(-w / 2 - 1, h, -d / 2 - 1), P(w / 2 + 1, h, -d / 2 - 1), P(w / 2 + 1, h, d / 2 + 1), P(-w / 2 - 1, h, d / 2 + 1), P(-w / 2 - 0.4, h + 5, -0.2), P(w / 2 + 0.4, h + 5, -0.2), P(w / 2 + 0.4, h + 5, 0.2), P(-w / 2 - 0.4, h + 5, 0.2)], roof);
       if (home) { L.box(P(w * 0.3, h + 4, 1), [1.8, 5, 1.8], yaw, 1); for (const k of [-1, 1]) { L.box(P(0, 2.4, k * d / 2), [2, 4.4, 0.5], yaw, 8); for (const u of [-0.32, 0.32]) L.box(P(u * w, 4, k * d / 2), [2.4, 2.2, 0.5], yaw, 3); } } else for (const k of [-1, 1]) { L.box(P(0, 3, k * d / 2), [5, 6, 0.5], yaw, 6); L.beam(P(-2.4, 0.4, k * (d / 2 + 0.3)), P(2.4, 5.6, k * (d / 2 + 0.3)), 0.5, 0.5, 8); } };
     house(33, -178, 15, 10, 7, 6, 9, 0.5, true); house(38, -306, 20, 13, 8, 9, 3, -0.25); house(-34, -508, 14, 10, 7, 6, 9, 0.2, true); house(33, -585, 20, 13, 8, 9, 3, 0.15);
@@ -233,8 +238,8 @@ def('slow-freight', {
     boards(L, 74, 26, -470, 0, -1); boards(L, -466, 27, -520, Math.PI / 2, -1, 2); boards(L, -500, 26, -570, Math.PI / 2, -1);
     for (const [x, z] of [[-34, -40], [-36, -90], [8, -150], [-30, -470], [-60, -475], [-120, -480], [-450, -640], [-508, -650], [-452, -700], [-508, -712]]) { L.box([x, 20, z], [1, 26, 1], 0, 3); L.box([x, 33, z], [4, 1.4, 1.4], 0, 11); }
   };
-  const line = (a, b, speed, n, cars, gap) => { const l = Math.hypot(b[0] - a[0], b[2] - a[2]); for (let i = 0; i < n; i++) L.movers.push({ type: 'train', a, b, speed, cars, len: 13, w: 18.6, h: 13.8, tail: true, wait: Math.max(0, n * (cars * 13 + gap) - l - cars * 13), phase: i / n }); };
-  line([46, 9.4, 80], [46, 9.4, -580], 25, 5, 4, 90); line([100, 9.4, -548], [-580, 9.4, -548], 31, 5, 4, 96);
+  const line = (a, b, speed, n, cars, gap, ph = 0) => { const l = Math.hypot(b[0] - a[0], b[2] - a[2]); for (let i = 0; i < n; i++) L.movers.push({ type: 'train', a, b, speed, cars, len: 13, w: 18.6, h: 13.8, tail: true, wait: Math.max(0, n * (cars * 13 + gap) - l - cars * 13), phase: i / n + ph }); };
+  line([46, 9.4, 80], [46, 9.4, -580], 25, 5, 4, 90); line([100, 9.4, -548], [-580, 9.4, -548], 31, 5, 4, 96, 0.06);
 });
 
 // 19 ── revolving doors: step in behind an arm, go round with it, step out at the opening
