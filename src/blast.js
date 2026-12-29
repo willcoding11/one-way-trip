@@ -98,10 +98,14 @@ export class Blast {
   get on() { return this.state !== 'off'; }
   // the missile is still flying its last metres, or everything stands still for a moment
   get held() { return this.own && (this.state === 'reach' || this.stop > 0); }
-  reset() { this.state = 'off'; this.own = false; this.t = this.age = this.stop = 0; this.clouds.k = 0; this.clouds.update(0); this.g.visible = this.ring.visible = this.mark.visible = false; this.c.tank.visible = true; this.fireAt = 0; this.c.gfx.flame.distance = 26; this.c.snd.cut('blast'); this.clouds.ceil = 1e9; }
+  // no sound of this explosion from now on, also none that would still come; the next hit is heard again. Everything an explosion plays has the tag 'blast' or 'show', or is the 'fire' loop
+  quiet() { this.mute = true; this.c.snd.wreck(); }
+  say(n, gain, rate, pan, tag = 'blast') { if (!this.mute) this.c.snd.play(n, gain, rate, pan, tag); }
+  reset() { this.state = 'off'; this.own = false; this.t = this.age = this.stop = 0; this.clouds.k = 0; this.clouds.update(0); this.g.visible = this.ring.visible = this.mark.visible = false; this.c.tank.visible = true; this.fireAt = 0; this.c.gfx.flame.distance = 26; this.quiet(); this.clouds.ceil = 1e9; }
 
   // p, v: where the missile is and how it moves; own: this player's hit, with freeze and camera. A second hit throws the wreck about again
   hit(p, v, own) {
+    this.mute = false;
     const T = this.c.tank, sp = v.length(); this.speed = sp; this.dir.copy(sp > 1 ? v : a.copy(T.position).sub(p)).normalize(); T.updateMatrixWorld();
     // where it touches: along its way if that meets the tank, otherwise the nearest place on it
     const M = m4.copy(T.matrixWorld).invert(), l = a.copy(p).applyMatrix4(M), d = b.copy(this.dir).transformDirection(M), B = new THREE.Box3(V(-2, -1.1, -2.9), V(2, 1.2, 2.9)); if (!new THREE.Ray(l, d).intersectBox(B, this.hp)) B.clampPoint(l, this.hp); this.hp.applyMatrix4(T.matrixWorld);
@@ -173,8 +177,8 @@ export class Blast {
   }
   land(o, hard) { // a piece comes down
     if (this.t - (o.clank || 0) < 0.22 || o.flag) return; o.clank = this.t; const c = this.c, big = o.kind === 'turret', d = o.p.distanceTo(c.gfx.cam.position), k = clamp(1 - d / 130, 0, 1) ** 2;
-    if (big && hard > 5) { c.snd.play('turret', clamp(hard / 15, 0.4, 1) * k, R(1.04, 0.95), c.pan(o.p), 'blast'); if (this.own) c.shake(clamp(hard / 24, 0.2, 0.75)); for (let i = 0; i < 12; i++) { const an = i / 12 * 6.283; this.clouds.add(o.p.x + Math.cos(an), o.p.y - 0.4, o.p.z + Math.sin(an), Math.cos(an) * R(9, 5), R(2.5, 0.5), Math.sin(an) * R(9, 5), 0.5, R(1.7, 1), R(1.2, 0.7), 0, 0, this.dust, { drag: 3, up: 0.5 }); } return; }
-    if (o.kind !== 'hull' && this.t - (this.lastClank || -1) > 0.08 || this.t < this.lastClank) { this.lastClank = this.t; c.snd.play(o.kind === 'track' ? 'clank3' : o.kind === 'wheel' ? 'clank4' : Math.random() < 0.5 ? 'clank1' : 'clank2', clamp(hard / 17, 0.1, 0.75) * k, R(1.18, 0.82), c.pan(o.p), 'blast'); }
+    if (big && hard > 5) { this.say('turret', clamp(hard / 15, 0.4, 1) * k, R(1.04, 0.95), c.pan(o.p)); if (this.own) c.shake(clamp(hard / 24, 0.2, 0.75)); for (let i = 0; i < 12; i++) { const an = i / 12 * 6.283; this.clouds.add(o.p.x + Math.cos(an), o.p.y - 0.4, o.p.z + Math.sin(an), Math.cos(an) * R(9, 5), R(2.5, 0.5), Math.sin(an) * R(9, 5), 0.5, R(1.7, 1), R(1.2, 0.7), 0, 0, this.dust, { drag: 3, up: 0.5 }); } return; }
+    if (o.kind !== 'hull' && this.t - (this.lastClank || -1) > 0.08 || this.t < this.lastClank) { this.lastClank = this.t; this.say(o.kind === 'track' ? 'clank3' : o.kind === 'wheel' ? 'clank4' : Math.random() < 0.5 ? 'clank1' : 'clank2', clamp(hard / 17, 0.1, 0.75) * k, R(1.18, 0.82), c.pan(o.p), 'blast'); }
     if (hard > 6) this.clouds.add(o.p.x, o.p.y, o.p.z, R(2), R(2, 0.5), R(2), 0.35, R(1.1, 0.7), 0.8, 0, 0, this.dust, { drag: 3 });
   }
 
@@ -199,7 +203,7 @@ export class Blast {
   }
   // light of the fire; the game's one lamp, so only for somebody who is not flying himself
   lamp(l) { if (this.state !== 'on') return; const t = this.t; l.distance = 60; l.intensity = this.stop > 0 ? 2600 : Math.max(210 + Math.sin(t * 23) * 34 + Math.sin(t * 37) * 28, 2600 * Math.exp(-t * 3.2)); l.position.copy(this.hull.p); l.position.y += 2.6 + 2 * Math.exp(-t * 3); }
-  sound() { if (this.state !== 'on') return; const d = this.hull.p.distanceTo(this.c.gfx.cam.position); this.c.snd.loop('fire', clamp(this.t - 0.4, 0, 1) * clamp(1 - d / 90, 0, 1) ** 2 * 0.55, 1, 14000, 0.1); }
+  sound() { if (this.state !== 'on' || this.mute) return; const d = this.hull.p.distanceTo(this.c.gfx.cam.position); this.c.snd.loop('fire', clamp(this.t - 0.4, 0, 1) * clamp(1 - d / 90, 0, 1) ** 2 * 0.55, 1, 14000, 0.1); }
 
   // ---- camera: back and to the side of the hit, wherever there is room and a clear view
   camera(dt, view, result) {
