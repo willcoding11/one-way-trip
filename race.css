@@ -18,8 +18,8 @@
 #room footer{display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:12px 18px;border-top:1px solid var(--line);min-height:68px}#room footer p{margin-right:auto;color:var(--dim);font-size:20px}
 #oNext{background:#38352f;padding:10px 18px;font-size:25px;white-space:nowrap}#oNext:hover{background:#fff;color:#000}
 #note{position:fixed;left:0;right:0;top:25%;text-align:center;font:400 25px Jersey;pointer-events:none}[data-screen=room] #note,[data-screen=home] #note{top:var(--t)}
-#tags{position:absolute;inset:0}#hud .tag{position:absolute;left:0;top:0;display:none;font-size:21px;line-height:1;white-space:nowrap}
-#rank{position:absolute;left:max(var(--l),2.2vw);top:calc(var(--t) + 1vh);display:none;font-size:22px;line-height:1.16;text-shadow:2px 0 #000,-2px 0 #000,0 2px #000,0 -2px #000,2px 2px #000,-2px 2px #000}
+#tags{position:absolute;inset:0}#hud .tag{position:absolute;left:0;top:0;display:none;font-size:clamp(21px,1.8vw,27px);line-height:1;white-space:nowrap}
+#rank{position:absolute;left:max(var(--l),2.2vw);top:calc(var(--t) + 1vh);display:none;font-size:clamp(22px,2vw,30px);line-height:1.16;text-shadow:2px 0 #000,-2px 0 #000,0 2px #000,0 -2px #000,2px 2px #000,-2px 2px #000}
 .race #rank{display:block}#rank div:not(.place){display:flex;align-items:center;gap:8px}#rank b{font-weight:400;width:11px}#rank i{box-shadow:0 0 0 2px #000;width:11px;height:11px}#rank em{font-style:normal;font-variant-numeric:tabular-nums}
 #rank .me{color:var(--yel)}#rank .off{opacity:.5}#rank .left{color:#ffcf3c}
 #rank .place{font-size:64px;line-height:.86;margin-bottom:4px}#rank .place small{font-size:.5em}
