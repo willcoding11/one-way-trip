@@ -16,7 +16,7 @@ export function makeMove({ app, D, snd }) {
   copy.onclick = async () => { snd.play('click', 0.28); const c = await pack(D); try { if (app) app.copy(c); else await navigator.clipboard.writeText(c); say(copy, 'Copied', 'Copy code'); } catch { prompt('Copy this code', c); } };
   if (!app) return; const b = document.createElement('button'); b.textContent = 'Paste code'; row.append(b);
   b.onclick = async () => {
-    snd.play('click', 0.28); if (!asked) { const d = await unpack(app.paste(), D); if (!d) return say(b, 'No code copied', 'Paste code'); say(b, `Replace with ${Object.keys(d.best).length} routes?`, 'Paste code'); asked = d; return; }
+    snd.play('click', 0.28); if (!asked) { const d = await unpack(app.paste(), D); if (!d) return say(b, 'No code copied', 'Paste code'); const n = Object.keys(d.best).length; say(b, `Replace with ${n} route${n === 1 ? '' : 's'}?`, 'Paste code'); asked = d; return; }
     localStorage.setItem(KEY + '.before', localStorage.getItem(KEY) || ''); localStorage.setItem(KEY, JSON.stringify(asked)); location.reload();
   };
 }
