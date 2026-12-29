@@ -1,0 +1,77 @@
+// Particles: flat, unlit squares and cubes, like the flames in old arcade games.
+import * as THREE from 'three';
+const R = (a = 1, b = -a) => b + Math.random() * (a - b);
+const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3(), E = new THREE.Euler();
+class Pool {
+  constructor(scene, n, mat) { this.n = n; this.m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, n); this.m.frustumCulled = false; this.m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.m.setColorAt(0, new THREE.Color()); this.p = []; scene.add(this.m); this.c = new THREE.Color(); }
+  add(o) { if (this.p.length >= this.n) this.p.shift(); this.p.push({ t: 0, vx: 0, vy: 0, vz: 0, drag: 0, g: 0, r: [R(3), R(3), R(3)], w: [R(4), R(4), R(4)], s1: 0, k: 1, ...o }); }
+  update(dt) {
+    const a = this.p; let j = 0;
+    for (const p of a) {
+      p.t += dt; if (p.t >= p.life) continue; a[j++] = p;
+      const d = Math.exp(-p.drag * dt); p.vx *= d; p.vy = p.vy * d - p.g * dt; p.vz *= d; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.floor !== undefined && p.y < p.floor) { p.y = p.floor; p.vy *= -0.35; p.vx *= 0.7; p.vz *= 0.7; }
+      for (let i = 0; i < 3; i++) p.r[i] += p.w[i] * dt;
+    }
+    a.length = j;
+    for (let i = 0; i < j; i++) {
+      const p = a[i], u = p.t / p.life; let s = p.s0 + (p.s1 - p.s0) * Math.pow(u, p.k); if (p.pop) s *= Math.min(1, p.t / p.pop); if (p.fade && u > p.fade) s *= 1 - (u - p.fade) / (1 - p.fade);
+      this.m.setMatrixAt(i, M.compose(P.set(p.x, p.y, p.z), Q.setFromEuler(E.set(...p.r)), S.setScalar(Math.max(0.001, s))));
+      const c = p.cols, x = u * (c.length - 1), k = Math.min(c.length - 1, Math.floor(x + 0.35)); this.m.setColorAt(i, c[k]);
+    }
+    this.m.count = j; this.m.instanceMatrix.needsUpdate = true; if (this.m.instanceColor) this.m.instanceColor.needsUpdate = true;
+  }
+}
+const cols = a => a.map(x => new THREE.Color(x));
+export const FLAMES = {
+  fire: cols(['#ffe45c', '#ffc21f', '#ff9a12', '#ff6a14', '#f0361a']), blue: cols(['#ffffff', '#a8f0ff', '#4cc4ff', '#2f7dff', '#2a3fd0']),
+  gold: cols(['#ffffff', '#fff6b0', '#ffe066', '#ffc21f', '#b8791a']), green: cols(['#f4ff9c', '#c8f03c', '#8bd81f', '#4fae1f', '#2c7a2a'])
+};
+const SMOKE = cols(['#f4f4f0', '#dcdcd8', '#b9bab6']), GREY = cols(['#8f8c86', '#77746e', '#5b5853']), SPARK = cols(['#fff7a0', '#ffe23c', '#ffb21a']);
+export class Fx {
+  constructor(scene) {
+    this.fire = new Pool(scene, 420, new THREE.MeshBasicMaterial({ fog: false }));
+    this.smoke = new Pool(scene, 420, new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.78, emissive: '#5a5a58' }));
+    this.solid = new Pool(scene, 160, new THREE.MeshLambertMaterial({ emissive: '#2a2826' })); this.stream = [];
+    // fin tip trails
+    this.trails = [0, 1].map(() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(26 * 3), 3).setUsage(THREE.DynamicDrawUsage)); const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: '#e8eeee', transparent: true, opacity: 0.55 })); l.frustumCulled = false; l.visible = false; scene.add(l); return l; });
+    this.acc = 0;
+  }
+  clear() { this.fire.p.length = this.smoke.p.length = this.solid.p.length = this.stream.length = 0; for (const t of this.trails) t.on = false; }
+  // exhaust between last and current tail position, so fast flight leaves an unbroken tail
+  exhaust(prev, tail, dir, vel, boost, pal, dt) {
+    this.acc += dt * (boost ? 130 : 85); const n = Math.floor(this.acc); this.acc -= n; const c = FLAMES[pal] || FLAMES.fire;
+    for (let i = 0; i < n; i++) { const k = (i + Math.random()) / n, sp = boost ? 26 : 17; this.fire.add({ x: prev.x + (tail.x - prev.x) * k, y: prev.y + (tail.y - prev.y) * k, z: prev.z + (tail.z - prev.z) * k, vx: vel.x * 0.42 - dir.x * sp + R(1.6), vy: vel.y * 0.42 - dir.y * sp + R(1.6), vz: vel.z * 0.42 - dir.z * sp + R(1.6), s0: (boost ? 0.86 : 0.62) * R(1.2, 0.8), s1: 0.18, k: 1.2, life: R(0.34, 0.2) * (boost ? 1.25 : 1), cols: c, drag: 1.5 }); }
+    if (boost) {
+      if (Math.random() < dt * 34) this.smoke.add({ ...xyz(tail), vx: vel.x * 0.2 - dir.x * 9 + R(4), vy: vel.y * 0.2 - dir.y * 9 + R(4), vz: vel.z * 0.2 - dir.z * 9 + R(4), s0: 0.4, s1: R(1.7, 0.9), k: 0.5, life: R(0.9, 0.45), fade: 0.6, cols: SMOKE, drag: 2.4 });
+      if (Math.random() < dt * 26) this.fire.add({ ...xyz(tail), vx: vel.x * 0.5 - dir.x * 18 + R(12), vy: vel.y * 0.5 - dir.y * 18 + R(12), vz: vel.z * 0.5 - dir.z * 18 + R(12), s0: 0.2, s1: 0.06, life: R(0.5, 0.25), cols: SPARK, g: 14 });
+    }
+  }
+  scorch(p, n) { for (let i = 0; i < 2; i++) this.fire.add({ ...xyz(p), vx: R(9), vy: R(9, 1), vz: R(9), s0: 0.22, s1: 0.05, life: R(0.4, 0.2), cols: SPARK, g: 18 }); if (Math.random() < 0.4) this.smoke.add({ ...xyz(p), vx: R(3), vy: R(4, 1), vz: R(3), s0: 0.3, s1: 1.3, life: 0.7, fade: 0.5, cols: SMOKE, drag: 2 }); }
+  puff(p, n = 14, sp = 6, size = 1.4, up = 2) { for (let i = 0; i < n; i++) this.smoke.add({ x: p.x + R(0.6), y: p.y + R(0.4), z: p.z + R(0.6), vx: R(sp), vy: R(up + 1, 0), vz: R(sp), s0: size * 0.4, s1: size * R(1.3, 0.7), k: 0.4, life: R(1.4, 0.7), fade: 0.55, cols: SMOKE, drag: 2.6 }); }
+  launch(p, d) {
+    for (let i = 0; i < 46; i++) this.smoke.add({ x: p.x + R(1.4), y: p.y + R(1), z: p.z + R(1.4), vx: d.x * R(16, 1) + R(9), vy: d.y * R(16, 1) + R(6, -1), vz: d.z * R(16, 1) + R(9), s0: 0.8, s1: R(3.1, 1.5), k: 0.4, life: R(1.5, 0.6), fade: 0.6, cols: SMOKE, drag: 2.2 });
+    for (let i = 0; i < 40; i++) this.fire.add({ ...xyz(p), vx: d.x * R(48, 14) + R(12), vy: d.y * R(48, 14) + R(12), vz: d.z * R(48, 14) + R(12), s0: R(0.34, 0.16), s1: 0.05, life: R(0.7, 0.3), cols: SPARK, g: 16, drag: 1.4 });
+    for (let i = 0; i < 16; i++) this.fire.add({ ...xyz(p), vx: d.x * R(30, 8) + R(5), vy: d.y * R(30, 8) + R(5), vz: d.z * R(30, 8) + R(5), s0: R(1.9, 1), s1: 0.2, life: R(0.28, 0.14), cols: FLAMES.fire });
+  }
+  bump(p, n) { for (let i = 0; i < 9; i++) this.fire.add({ ...xyz(p), vx: n.x * 7 + R(9), vy: n.y * 7 + R(9), vz: n.z * 7 + R(9), s0: 0.2, s1: 0.05, life: R(0.45, 0.2), cols: SPARK, g: 20 }); }
+  boom(p, big, floor) {
+    const k = big ? 1 : 0.55;
+    for (let i = 0; i < 26 * k + 8; i++) this.fire.add({ x: p.x + R(1.6), y: p.y + R(1.6, -0.5), z: p.z + R(1.6), vx: R(22) * k, vy: R(24, -3) * k, vz: R(22) * k, s0: R(5.4, 2) * k, s1: 0.4, k: 1.7, life: R(0.75, 0.3), cols: FLAMES.fire, drag: 3.4, pop: 0.05 });
+    for (let i = 0; i < 34 * k; i++) this.solid.add({ ...xyz(p), vx: R(26), vy: R(30, 6), vz: R(26), s0: R(0.75, 0.2), s1: 0.3, life: R(2.4, 1.1), fade: 0.8, cols: GREY, g: 30, floor });
+    for (let i = 0; i < 30 * k; i++) this.smoke.add({ x: p.x + R(2), y: p.y + R(2, 0), z: p.z + R(2), vx: R(12), vy: R(13, 1), vz: R(12), s0: 1, s1: R(4.4, 2.2) * k, k: 0.45, life: R(2.2, 1), fade: 0.5, cols: SMOKE, drag: 1.9 });
+    for (let i = 0; i < (big ? 9 : 4); i++) this.stream.push({ x: p.x, y: p.y, z: p.z, vx: R(30), vy: R(38, 14), vz: R(30), t: 0, life: R(1.1, 0.6), a: 0 });
+  }
+  confetti(p) { for (let i = 0; i < 26; i++) this.fire.add({ ...xyz(p), vx: R(3), vy: R(6, 2.5), vz: R(3), s0: 0.09, s1: 0.09, life: R(1.8, 1), cols: cols([['#ff5a4a'], ['#ffd23c'], ['#57c7ff'], ['#7be06a'], ['#ffffff']][i % 5]), g: 5, drag: 1.6 }); }
+  cig(p, s = 1) { this.smoke.add({ ...xyz(p), vx: R(0.12), vy: R(0.7, 0.4), vz: R(0.12), s0: 0.05 * s, s1: R(0.3, 0.16) * s, k: 0.6, life: R(1.5, 0.9), fade: 0.4, cols: SMOKE }); }
+  tips(pts, on) {
+    this.trails.forEach((l, i) => {
+      const a = l.geometry.attributes.position, q = a.array, p = pts[i]; if (!on) l.k = (l.k || 0) - 0.06; else l.k = 1; l.visible = l.k > 0; l.material.opacity = 0.55 * Math.max(0, l.k);
+      if (!l.on) for (let j = 0; j < 26; j++) q.set([p.x, p.y, p.z], j * 3); else q.copyWithin(3, 0, 75); q.set([p.x, p.y, p.z], 0); l.on = l.visible; a.needsUpdate = true;
+    });
+  }
+  update(dt) {
+    for (const s of this.stream) { s.t += dt; s.vy -= 26 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; s.a += dt * 45; while (s.a > 1) { s.a--; this.smoke.add({ ...xyz(s), vx: R(0.6), vy: R(0.6), vz: R(0.6), s0: 0.75, s1: 0.2, life: 1.0, cols: SMOKE }); } }
+    this.stream = this.stream.filter(s => s.t < s.life); this.fire.update(dt); this.smoke.update(dt); this.solid.update(dt);
+  }
+}
+const xyz = p => ({ x: p.x, y: p.y, z: p.z });
