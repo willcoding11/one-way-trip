@@ -120,7 +120,7 @@ export class Net {
           this.set(R); ok(R);
         } else if (!inside) return; else if (m.k === 'hit') this.on.hit(m); else if (m.k === 'bye' && this.up === l) { this.up = null; l.onclose = null; l.close(); this.lost(true); }
       };
-      l.onfast = b => { const v = new DataView(b); if (!inside || v.byteLength < 2 || (v.byteLength - 2) % REC || v.getUint8(0) !== 1 || v.getUint8(1) !== (this.R.race & 255)) return; for (let o = 2; o < v.byteLength; o += REC) if (v.getUint8(o) < MAX) this.on.snap(v.getUint8(o), new DataView(b, o, REC)); };
+      l.onfast = b => { const v = new DataView(b); if (!inside || !this.R || v.byteLength < 2 || (v.byteLength - 2) % REC || v.getUint8(0) !== 1 || v.getUint8(1) !== (this.R.race & 255)) return; for (let o = 2; o < v.byteLength; o += REC) if (v.getUint8(o) < MAX) this.on.snap(v.getUint8(o), new DataView(b, o, REC)); };
       l.send({ k: 'hello', v: VERSION, pid: this.pid, ...this.hello });
     });
   }
@@ -160,7 +160,7 @@ export class Net {
         if (x.k === 'bye' && x.soft) return l.close(); if (x.k === 'bye') { l.pid = null; this.drop(l.slot); return l.close(); }
         const m = this.R.members.find(y => y.pid === l.pid); if (m) this.act(m, x);
       };
-      l.onfast = b => { if (!l.pid || !this.isHost || b.byteLength !== REC + 2) return; const v = new DataView(b); if (v.getUint8(0) !== 1 || v.getUint8(1) !== (this.R.race & 255)) return; const r = b.slice(2), w = new DataView(r); w.setUint8(0, l.slot); this.relay(l.slot, r); this.on.snap(l.slot, w); };
+      l.onfast = b => { if (!l.pid || !this.isHost || !this.R || b.byteLength !== REC + 2) return; const v = new DataView(b); if (v.getUint8(0) !== 1 || v.getUint8(1) !== (this.R.race & 255)) return; const r = b.slice(2), w = new DataView(r); w.setUint8(0, l.slot); this.relay(l.slot, r); this.on.snap(l.slot, w); };
     });
   }
   greet(l, x, no) {
