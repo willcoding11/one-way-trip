@@ -8,7 +8,8 @@ from playwright.sync_api import sync_playwright
 ROOT = os.path.abspath(sys.argv[1]); OUT = os.path.join(ROOT, 'assets', 'maps'); os.makedirs(OUT, exist_ok=True); SHEET = '--sheet' in sys.argv; IDS = [a for a in sys.argv[2:] if a != '--sheet']
 PICK = {'green-halt': [0.64, 0.86, 0.18], 'long-barrow': [0.68, 0.23, 0.91], 'weir-street': [0.09, 0.5, 0.68], 'switchbacks': [0.82, 0.45, 0.09], 'the-chimney': [0.09, 0.86, 0.45], 'rootworks': [0.14, 0.91, 0.59], 'hydro': [0.68, 0.45, 0.09], 'rush-hour': [0.5, 0.64, 0.14], 'pier-nineteen': [0.86, 0.18, 0.59], 'end-of-the-line': [0.82, 0.27, 0.64],
   'tall-timber': [0.32, 0.18, 0.73], 'open-cast': [0.55, 0.09, 0.36], 'windrow': [0.59, 0.45, 0.86], 'sinkhole': [0.14, 0.86, 0.5], 'rollers': [0.86, 0.23, 0.18], 'thin-ice': [0.86, 0.18, 0.64], 'storeys': [0.23, 0.45, 0.91], 'slow-freight': [0.59, 0.45, 0.23], 'clockwork': [0.32, 0.09, 0.86], 'cinder': [0.14, 0.91, 0.68],
-  'boneyard': [0.09, 0.45, 0.77], 'quayside': [0.41, 0.64, 0.09], 'low-water': [0.27, 0.09, 0.82], 'lost-property': [0.68, 0.09, 0.59], 'low-bridge': [0.18, 0.59, 0.41]}
+  'boneyard': [0.09, 0.45, 0.77], 'quayside': [0.41, 0.64, 0.09], 'low-water': [0.27, 0.09, 0.82], 'lost-property': [0.68, 0.09, 0.59], 'low-bridge': [0.18, 0.59, 0.41],
+  'the-comb': [0.09, 0.36, 0.82], 'evensong': [0.14, 0.59, 0.86], 'portcullis': [0.18, 0.09, 0.5], 'pipeworks': [0.18, 0.05, 0.73], 'cold-stack': [0.27, 0.45, 0.64]}
 # level id: places along the route (0 to 1) chosen by hand, the best one first
 class H(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
