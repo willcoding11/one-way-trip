@@ -32,7 +32,7 @@ const SMOKE = cols(['#f4f4f0', '#dcdcd8', '#b9bab6']), GREY = cols(['#8f8c86', '
 export class Fx {
   static eye = new THREE.Vector3();
   constructor(scene, cam) {
-    this.cam = cam; this.fire = new Pool(scene, 640, new THREE.MeshBasicMaterial({ fog: false }), cam);
+    this.cam = cam; this.fire = new Pool(scene, 900, new THREE.MeshBasicMaterial({ fog: false }), cam);
     this.smoke = new Pool(scene, 420, new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.78, emissive: '#5a5a58' }));
     this.solid = new Pool(scene, 160, new THREE.MeshLambertMaterial({ emissive: '#2a2826' })); this.stream = [];
     // fin tip trails

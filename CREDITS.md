@@ -17,14 +17,14 @@ recorded them.
 | blowtorch light and run flame good detail on off2.flac | kyles | https://freesound.org/s/453408/ | engine.mp3 |
 | Mortar Shots.flac | qubodup | https://freesound.org/s/184382/ | boostgo.mp3, crash.mp3 |
 | M-327 Mortar Shots.flac | qubodup | https://freesound.org/s/187542/ | launch.mp3 |
-| Muffled Distant Explosion | NenadSimic | https://freesound.org/s/149966/ | launch.mp3, blast.mp3, nuke.mp3 |
+| Muffled Distant Explosion | NenadSimic | https://freesound.org/s/149966/ | launch.mp3, blast.mp3, nuke.mp3, pop.mp3 |
 | Explosion and Rubble/Debris | (deleted user) | https://freesound.org/s/132929/ | blast.mp3 |
 | Explosion_Debris_Short_Stereo.wav | Nox_Sound | https://freesound.org/s/560510/ | crash.mp3 |
 | Explosion with debris - authentic. 4kg TNT | sidohzen | https://freesound.org/s/165808/ | blast.mp3, nuke.mp3 |
 | Car Strong Wind Noise.mp3 | FunWithSound | https://freesound.org/s/439242/ | wind.mp3 |
 | Ambiance_Wind_Strong_Warehouse_Loop.wav | Nox_Sound | https://freesound.org/s/591664/ | wind.mp3 |
 | Metal Scraping on Concrete | (deleted user) | https://freesound.org/s/383794/ | scrape.mp3 |
-| Heavy Metal Thud on Ground | 7of9Designs | https://freesound.org/s/640204/ | bump1.mp3, bump2.mp3, bump3.mp3, land.mp3, thud.mp3, clank1.mp3, turret.mp3, knock.mp3 |
+| Heavy Metal Thud on Ground | 7of9Designs | https://freesound.org/s/640204/ | bump1.mp3, bump2.mp3, bump3.mp3, land.mp3, thud.mp3, clank1.mp3, turret.mp3, knock.mp3, piano.mp3 |
 | Iron Hits.wav | Mrthenoronha | https://freesound.org/s/371353/ | bump1.mp3 |
 | Zippo.aif | tutyfruty0024 | https://freesound.org/s/152547/ | lighter.mp3 |
 | Exhaling very close and intense | florianreichelt | https://freesound.org/s/434830/ | exhale.mp3 |
@@ -48,9 +48,9 @@ recorded them.
 | rustling paper.wav | keweldog | https://freesound.org/s/181774/ | paper.mp3 |
 | Paper Crumble.wav | tbsounddesigns | https://freesound.org/s/405320/ | crumple.mp3 |
 | ANI Big Pipe Hit | ani_music | https://freesound.org/s/244983/ | crash.mp3, bump1.mp3, bump2.mp3, bump3.mp3, land.mp3, clank2.mp3 |
-| massive explosion | Hugofski | https://freesound.org/s/177556/ | blast.mp3, nuke.mp3 |
+| massive explosion | Hugofski | https://freesound.org/s/177556/ | blast.mp3, nuke.mp3, hole.mp3 |
 | Dropping sheet metal | SamsterBirdies | https://freesound.org/s/587442/ | clank1.mp3 |
-| Scrap metal dropping / crashing | SamsterBirdies | https://freesound.org/s/587443/ | clank2.mp3, turret.mp3 |
+| Scrap metal dropping / crashing | SamsterBirdies | https://freesound.org/s/587443/ | clank2.mp3, turret.mp3, piano.mp3 |
 | Hard steel chain plate drop | ani_music | https://freesound.org/s/167917/ | clank3.mp3 |
 | Debris Falling on Tank 1.wav | Richard27 | https://freesound.org/s/530209/ | clank4.mp3 |
 | Manhole Blows / Metallic Boom | bevibeldesign | https://freesound.org/s/366093/ | turret.mp3 |
@@ -58,6 +58,14 @@ recorded them.
 | Ambiance_Fire_Bushes_Loop_Stereo.wav | Nox_Sound | https://freesound.org/s/564621/ | fire.mp3 |
 | Thunder | SholeColtis | https://freesound.org/s/683420/ | nuke.mp3 |
 | Metal Knocking | BenjaminNelan | https://freesound.org/s/410362/ | knock.mp3 |
+| Long Metal creaking | AyaDrevis | https://freesound.org/s/878048/ | hole.mp3 |
+| Cork Popping.wav | jewelconnor | https://freesound.org/s/533740/ | pop.mp3 |
+| Cork pop | dr19 | https://freesound.org/s/575527/ | pop.mp3 |
+| Whistle and Explosion Single_Firework | Rudmer_Rotteveel | https://freesound.org/s/336008/ | rocket.mp3, burst.mp3 |
+| Firework Crackle | LukaCafuka | https://freesound.org/s/750682/ | sparkle.mp3 |
+| Piano falling down stairs.wav | tantaramusic | https://freesound.org/s/112251/ | piano.mp3 |
+| Piano Slam | Dead_Tegan | https://freesound.org/s/190821/ | piano.mp3 |
+| Wood, Hit, Inside Piano, Very Low | VizAion | https://freesound.org/s/795634/ | piano.mp3 |
 
 ## Fonts
 

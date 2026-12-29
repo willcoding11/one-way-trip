@@ -61,6 +61,7 @@ export class Blast {
   // seconds from the hit until the result may come
   get view() { return (this.S1?.show || 0) + (this.S1?.view || 3.3); }
   get left() { return this.on ? Math.max(0, this.view - this.real) : 0; }
+  body(m, pts, kind) { return new Body(m, [0, 0, 0], pts, kind); }
   style(id) { return this.S[id] ||= new (STYLES[id] || STYLES.default)(this); }
   // no sound of this explosion from now on, also none that would still come; the next hit is heard again. Everything an explosion plays has the tag 'blast' or 'show', or is the 'fire' loop
   quiet() { this.mute = true; this.c.snd.wreck(); }
@@ -171,7 +172,7 @@ export class Blast {
   land(o, hard) { // a piece comes down
     if (this.t - (o.clank || 0) < 0.22 || o.flag) return; o.clank = this.t; const c = this.c, big = o.kind === 'turret', d = o.p.distanceTo(c.gfx.cam.position), k = clamp(1 - d / 130, 0, 1) ** 2;
     if (big && hard > 5) { this.say('turret', clamp(hard / 15, 0.4, 1) * k, R(1.04, 0.95), c.pan(o.p)); if (this.own) c.shake(clamp(hard / 24, 0.2, 0.75)); for (let i = 0; i < 12; i++) { const an = i / 12 * 6.283; this.clouds.add(o.p.x + Math.cos(an), o.p.y - 0.4, o.p.z + Math.sin(an), Math.cos(an) * R(9, 5), R(2.5, 0.5), Math.sin(an) * R(9, 5), 0.5, R(1.7, 1), R(1.2, 0.7), 0, 0, this.dust, { drag: 3, up: 0.5 }); } return; }
-    if (o.kind !== 'hull' && this.t - (this.lastClank || -1) > 0.08 || this.t < this.lastClank) { this.lastClank = this.t; this.say(o.kind === 'track' ? 'clank3' : o.kind === 'wheel' ? 'clank4' : Math.random() < 0.5 ? 'clank1' : 'clank2', clamp(hard / 17, 0.1, 0.75) * k, R(1.18, 0.82), c.pan(o.p), 'blast'); }
+    if (o.kind !== 'hull' && o.kind !== 'wood' && this.t - (this.lastClank || -1) > 0.08 || this.t < this.lastClank) { this.lastClank = this.t; this.say(o.kind === 'track' ? 'clank3' : o.kind === 'wheel' ? 'clank4' : Math.random() < 0.5 ? 'clank1' : 'clank2', clamp(hard / 17, 0.1, 0.75) * k, R(1.18, 0.82), c.pan(o.p), 'blast'); }
     if (hard > 6) this.clouds.add(o.p.x, o.p.y, o.p.z, R(2), R(2, 0.5), R(2), 0.35, R(1.1, 0.7), 0.8, 0, 0, this.dust, { drag: 3 });
   }
 
@@ -201,7 +202,7 @@ export class Blast {
   // ---- camera: back and to the side of the hit, wherever there is room and a clear view
   camera(dt, view, result) {
     const C = this.c.gfx.cam, W = this.c.world(), P = this.tank.position, tall = innerHeight > innerWidth, S = this.S1; if (this.state === 'reach' || !this.on) { C.position.copy(this.eye); return; }
-    if (this.state === 'show') { C.up.copy(UP); S.cam(C, dt, this.t, tall); C.updateProjectionMatrix(); this.eye.copy(C.position); this.look.copy(C.position).addScaledVector(C.getWorldDirection(a), C.position.distanceTo(P)); this.fov = C.fov; return; }
+    if (this.state === 'show' && S.cam) { C.up.copy(UP); S.cam(C, dt, this.t, tall); C.updateProjectionMatrix(); this.eye.copy(C.position); this.look.copy(C.position).addScaledVector(C.getWorldDirection(a), C.position.distanceTo(P)); this.fov = C.fov; return; }
     const from = b.copy(P).setY(P.y + 2.2).clone(), D = (tall ? 22 : 15.5) * (S.back || 1);
     if (!this.seat) {
       const back = this.dh.length() > 0.3 ? Math.atan2(-this.dh.x, -this.dh.z) : view; let best = -9; for (const s of [0.65, -0.65, 0.95, -0.95, 0.3, -0.3, 1.4, -1.4, 0, 2, -2, 2.7, -2.7]) for (const e of [0.24, 0.42, 0.7]) { const an = back + s; c0.set(Math.sin(an) * Math.cos(e), Math.sin(e), Math.cos(an) * Math.cos(e)); const h = W.ray(from, c0, D + 1.2), d = h ? Math.max(2.5, h.distance - 1.2) : D; a.copy(from).addScaledVector(c0, d); const w = a.distanceTo(this.eye), way = w > 0.5 && W.ray(this.eye, c0.copy(a).sub(this.eye).divideScalar(w), w) ? 0.5 : 0, k = d / D * 3 - Math.abs(Math.abs(s) - 0.65) * 0.42 - Math.abs(e - 0.24) * 0.8 - way; if (k > best) { best = k; this.seat = { an, e, d, s: Math.sign(s) || 1 }; } }
