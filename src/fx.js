@@ -49,6 +49,13 @@ export class Fx {
   }
   scorch(p, n) { for (let i = 0; i < 2; i++) this.fire.add({ ...xyz(p), vx: R(9), vy: R(9, 1), vz: R(9), s0: 0.22, s1: 0.05, life: R(0.4, 0.2), cols: SPARK, g: 18 }); if (Math.random() < 0.4) this.smoke.add({ ...xyz(p), vx: R(3), vy: R(4, 1), vz: R(3), s0: 0.3, s1: 1.3, life: 0.7, fade: 0.5, cols: SMOKE, drag: 2 }); }
   puff(p, n = 14, sp = 6, size = 1.4, up = 2) { for (let i = 0; i < n; i++) this.smoke.add({ x: p.x + R(0.6), y: p.y + R(0.4), z: p.z + R(0.6), vx: R(sp), vy: R(up + 1, 0), vz: R(sp), s0: size * 0.4, s1: size * R(1.3, 0.7), k: 0.4, life: R(1.4, 0.7), fade: 0.55, cols: SMOKE, drag: 2.6 }); }
+  // the shot out of a barrel that points along d: flash, sparks forwards and a ring of smoke rolling out from the muzzle
+  muzzle(p, d) {
+    for (let i = 0; i < 20; i++) { const v = R(34, 6); this.fire.add({ ...xyz(p), vx: d.x * v + R(5), vy: d.y * v + R(5), vz: d.z * v + R(5), s0: R(2.6, 1.2), s1: 0.2, k: 1.4, life: R(0.3, 0.12), cols: FLAMES.fire, drag: 5, pop: 0.02 }); }
+    for (let i = 0; i < 26; i++) { const v = R(48, 16); this.fire.add({ ...xyz(p), vx: d.x * v + R(13), vy: d.y * v + R(13), vz: d.z * v + R(13), s0: R(0.3, 0.14), s1: 0.05, life: R(0.6, 0.25), cols: SPARK, g: 16, drag: 1.6 }); }
+    const u = V1.set(-d.z, 0, d.x).normalize(), w = V2.crossVectors(u, d);
+    for (let i = 0; i < 22; i++) { const a = i / 22 * Math.PI * 2 + R(0.2), q = R(11, 7), c = Math.cos(a) * q, s = Math.sin(a) * q, v = R(9, 2); this.smoke.add({ ...xyz(p), vx: u.x * c + w.x * s + d.x * v, vy: u.y * c + w.y * s + d.y * v, vz: u.z * c + w.z * s + d.z * v, s0: 0.5, s1: R(1.7, 0.9), k: 0.45, life: R(1.2, 0.6), fade: 0.4, cols: SMOKE, drag: 3 }); }
+  }
   launch(p) { // dust thrown out flat over the pad
     for (let i = 0; i < 26; i++) { const a = R(Math.PI), v = R(17, 7); this.smoke.add({ x: p.x + Math.cos(a), y: p.y + R(0.2), z: p.z + Math.sin(a), vx: Math.cos(a) * v, vy: R(1.6, 0.2), vz: Math.sin(a) * v, s0: 0.4, s1: R(1.3, 0.7), k: 0.4, life: R(1.1, 0.5), fade: 0.5, cols: SMOKE, drag: 2.6 }); }
     for (let i = 0; i < 26; i++) { const a = R(Math.PI), v = R(24, 9); this.fire.add({ ...xyz(p), vx: Math.cos(a) * v, vy: R(7, 1), vz: Math.sin(a) * v, s0: R(0.3, 0.14), s1: 0.05, life: R(0.6, 0.25), cols: SPARK, g: 16, drag: 1.4 }); }
@@ -78,4 +85,4 @@ export class Fx {
     this.stream = this.stream.filter(s => s.t < s.life); this.fire.update(dt); this.smoke.update(dt); this.solid.update(dt);
   }
 }
-const xyz = p => ({ x: p.x, y: p.y, z: p.z });
+const V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), xyz = p => ({ x: p.x, y: p.y, z: p.z });
