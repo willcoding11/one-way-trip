@@ -148,6 +148,6 @@ export class Gfx {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); g.setAttribute('aMat', new THREE.Uint8BufferAttribute(mat, 4));
     const m = new THREE.Mesh(g, this.mat); m.frustumCulled = false; return m;
   }
-  render(t) { this.u.uTime.value = t; this.r.render(this.scene, this.cam); }
+  render(t) { this.u.uTime.value = t; this.r.render(this.stage || this.scene, this.cam); }
 }
 const lerpY = (a, b, t) => a + (b - a) * t;

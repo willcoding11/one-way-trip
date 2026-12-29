@@ -88,7 +88,7 @@ export class Race {
       if (phase === 'race' && !me.racing && !this.watching && this.loaded) this.watch();
     }
     if (this.on && this.race !== R.race) { this.stop(); this.show(); }
-    if (this.on && (phase === 'done' || phase === 'lobby') && !this.closing) { this.closing = true; const race = this.race; setTimeout(() => { if (this.on && this.race === race) { this.stop(); this.show(); } }, this.c.sim?.state === 'done' ? 3500 : 1300); }
+    if (this.on && (phase === 'done' || phase === 'lobby') && !this.closing) { this.closing = true; const race = this.race; setTimeout(() => { if (this.on && this.race === race) { this.stop(); this.show(); } }, this.c.sim?.state === 'done' ? Math.max(1300, this.c.blast.left * 1000 + 200) : 1300); }
     if (this.on) this.cast(); if (phase === 'lobby' || phase === 'done') this.c.prefetch(R.level); this.fill();
   }
   async enter(watch) {
