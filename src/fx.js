@@ -24,14 +24,14 @@ class Pool {
 }
 const cols = a => a.map(x => new THREE.Color(x));
 export const FLAMES = {
-  fire: cols(['#ffd83a', '#ffb01c', '#ff8412', '#ff5a12', '#ee2e16']), blue: cols(['#ffffff', '#a8f0ff', '#4cc4ff', '#2f7dff', '#2a3fd0']),
+  fire: cols(['#ffe62e', '#ffd42a', '#ffb01c', '#ff8412', '#ff5a12', '#ee2e16']), blue: cols(['#ffffff', '#a8f0ff', '#4cc4ff', '#2f7dff', '#2a3fd0']),
   gold: cols(['#ffffff', '#fff6b0', '#ffe066', '#ffc21f', '#b8791a']), green: cols(['#f4ff9c', '#c8f03c', '#8bd81f', '#4fae1f', '#2c7a2a'])
 };
 const SMOKE = cols(['#f4f4f0', '#dcdcd8', '#b9bab6']), GREY = cols(['#8f8c86', '#77746e', '#5b5853']), SPARK = cols(['#fff7a0', '#ffe23c', '#ffb21a']);
 export class Fx {
   static eye = new THREE.Vector3();
   constructor(scene, cam) {
-    this.cam = cam; this.fire = new Pool(scene, 420, new THREE.MeshBasicMaterial({ fog: false }), cam);
+    this.cam = cam; this.fire = new Pool(scene, 640, new THREE.MeshBasicMaterial({ fog: false }), cam);
     this.smoke = new Pool(scene, 420, new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.78, emissive: '#5a5a58' }));
     this.solid = new Pool(scene, 160, new THREE.MeshLambertMaterial({ emissive: '#2a2826' })); this.stream = [];
     // fin tip trails
@@ -40,13 +40,10 @@ export class Fx {
   }
   clear() { this.fire.p.length = this.smoke.p.length = this.solid.p.length = this.stream.length = 0; for (const t of this.trails) t.on = false; }
   // exhaust between last and current tail position, so fast flight leaves an unbroken tail
-  exhaust(prev, tail, dir, vel, boost, pal, dt) {
-    this.acc += dt * (boost ? 120 : 80); const n = Math.floor(this.acc); this.acc -= n; const c = FLAMES[pal] || FLAMES.fire;
-    for (let i = 0; i < n; i++) { const k = (i + Math.random()) / n, sp = boost ? 15 : 10; this.fire.add({ x: prev.x + (tail.x - prev.x) * k, y: prev.y + (tail.y - prev.y) * k, z: prev.z + (tail.z - prev.z) * k, vx: vel.x * 0.74 - dir.x * sp + R(1.6), vy: vel.y * 0.74 - dir.y * sp + R(1.6), vz: vel.z * 0.74 - dir.z * sp + R(1.6), s0: (boost ? 0.62 : 0.46) * R(1.15, 0.8), s1: 0.12, k: 1.6, life: R(0.27, 0.15) * (boost ? 1.25 : 1), cols: c, drag: 1.5 }); }
-    if (boost) {
-      if (Math.random() < dt * 34) this.smoke.add({ ...xyz(tail), vx: vel.x * 0.2 - dir.x * 9 + R(4), vy: vel.y * 0.2 - dir.y * 9 + R(4), vz: vel.z * 0.2 - dir.z * 9 + R(4), s0: 0.4, s1: R(1.7, 0.9), k: 0.5, life: R(0.9, 0.45), fade: 0.6, cols: SMOKE, drag: 2.4 });
-      if (Math.random() < dt * 26) this.fire.add({ ...xyz(tail), vx: vel.x * 0.5 - dir.x * 18 + R(12), vy: vel.y * 0.5 - dir.y * 18 + R(12), vz: vel.z * 0.5 - dir.z * 18 + R(12), s0: 0.2, s1: 0.06, life: R(0.5, 0.25), cols: SPARK, g: 14 });
-    }
+  // braking: the motor coughs instead of pushing
+  exhaust(prev, tail, dir, vel, pal, dt) {
+    this.acc += dt * 150; const n = Math.floor(this.acc); this.acc -= n; const c = FLAMES[pal] || FLAMES.fire;
+    for (let i = 0; i < n; i++) { const k = (i + Math.random()) / n; this.fire.add({ x: prev.x + (tail.x - prev.x) * k, y: prev.y + (tail.y - prev.y) * k, z: prev.z + (tail.z - prev.z) * k, vx: vel.x * 0.74 - dir.x * 10 + R(1.6), vy: vel.y * 0.74 - dir.y * 10 + R(1.6), vz: vel.z * 0.74 - dir.z * 10 + R(1.6), s0: 0.52 * R(1.15, 0.8), s1: 0.12, k: 1.6, life: R(0.33, 0.2), cols: c, drag: 1.5 }); }
   }
   burn(p, dt) { // the wreck keeps burning
     if (Math.random() < dt * 26) this.fire.add({ x: p.x + R(1.3), y: p.y + R(1, 0.3), z: p.z + R(1.6), vy: R(6, 3), vx: R(1), vz: R(1), s0: R(1.5, 0.7), s1: 0.1, life: R(0.7, 0.35), cols: FLAMES.fire });
@@ -54,10 +51,9 @@ export class Fx {
   }
   scorch(p, n) { for (let i = 0; i < 2; i++) this.fire.add({ ...xyz(p), vx: R(9), vy: R(9, 1), vz: R(9), s0: 0.22, s1: 0.05, life: R(0.4, 0.2), cols: SPARK, g: 18 }); if (Math.random() < 0.4) this.smoke.add({ ...xyz(p), vx: R(3), vy: R(4, 1), vz: R(3), s0: 0.3, s1: 1.3, life: 0.7, fade: 0.5, cols: SMOKE, drag: 2 }); }
   puff(p, n = 14, sp = 6, size = 1.4, up = 2) { for (let i = 0; i < n; i++) this.smoke.add({ x: p.x + R(0.6), y: p.y + R(0.4), z: p.z + R(0.6), vx: R(sp), vy: R(up + 1, 0), vz: R(sp), s0: size * 0.4, s1: size * R(1.3, 0.7), k: 0.4, life: R(1.4, 0.7), fade: 0.55, cols: SMOKE, drag: 2.6 }); }
-  launch(p, d) {
-    for (let i = 0; i < 46; i++) this.smoke.add({ x: p.x + R(1.4), y: p.y + R(1), z: p.z + R(1.4), vx: d.x * R(16, 1) + R(9), vy: d.y * R(16, 1) + R(6, -1), vz: d.z * R(16, 1) + R(9), s0: 0.8, s1: R(3.1, 1.5), k: 0.4, life: R(1.5, 0.6), fade: 0.6, cols: SMOKE, drag: 2.2 });
-    for (let i = 0; i < 40; i++) this.fire.add({ ...xyz(p), vx: d.x * R(48, 14) + R(12), vy: d.y * R(48, 14) + R(12), vz: d.z * R(48, 14) + R(12), s0: R(0.34, 0.16), s1: 0.05, life: R(0.7, 0.3), cols: SPARK, g: 16, drag: 1.4 });
-    for (let i = 0; i < 16; i++) this.fire.add({ ...xyz(p), vx: d.x * R(30, 8) + R(5), vy: d.y * R(30, 8) + R(5), vz: d.z * R(30, 8) + R(5), s0: R(1.9, 1), s1: 0.2, life: R(0.28, 0.14), cols: FLAMES.fire });
+  launch(p) { // dust thrown out flat over the pad
+    for (let i = 0; i < 26; i++) { const a = R(Math.PI), v = R(17, 7); this.smoke.add({ x: p.x + Math.cos(a), y: p.y + R(0.2), z: p.z + Math.sin(a), vx: Math.cos(a) * v, vy: R(1.6, 0.2), vz: Math.sin(a) * v, s0: 0.4, s1: R(1.3, 0.7), k: 0.4, life: R(1.1, 0.5), fade: 0.5, cols: SMOKE, drag: 2.6 }); }
+    for (let i = 0; i < 26; i++) { const a = R(Math.PI), v = R(24, 9); this.fire.add({ ...xyz(p), vx: Math.cos(a) * v, vy: R(7, 1), vz: Math.sin(a) * v, s0: R(0.3, 0.14), s1: 0.05, life: R(0.6, 0.25), cols: SPARK, g: 16, drag: 1.4 }); }
   }
   bump(p, n) { for (let i = 0; i < 9; i++) this.fire.add({ ...xyz(p), vx: n.x * 7 + R(9), vy: n.y * 7 + R(9), vz: n.z * 7 + R(9), s0: 0.2, s1: 0.05, life: R(0.45, 0.2), cols: SPARK, g: 20 }); }
   boom(p, big, floor) {

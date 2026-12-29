@@ -1,38 +1,38 @@
-// Autopilot used by the tests: steers through the same inputs a player has.
-import { DT } from '../src/sim.js';
-import { at, nearest } from '../src/route.js';
-import { moverBoxes } from '../src/movers.js';
+// Autopilot used by the tests: flies through the same three inputs a player has, one step of the simulation at a time.
 import { Vector3 } from 'three';
-const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
-// skill: 0 cruises, 1 boosts wherever it safely can
-export function makePilot(sim, skill = 1) {
-  const R = sim.route, end = R.at(-1).s;
-  let off = [0, 0], pick = 0; const V = new Vector3(), OFF = [[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4], [5, 4], [-5, 4], [5, -4], [-5, -4], [0, 9]];
-  const cost = (o, s, sp) => {
-    let c = Math.hypot(...o) * 0.1 + Math.hypot(o[0] - off[0], o[1] - off[1]) * 0.12;
-    for (let t = 0.12; t < 1.5; t += 0.03) {
-      const q = at(R, Math.min(end, s + sp * t)), l = Math.hypot(q.d[0], q.d[2]) || 1, k = Math.min(1, t / 0.45);
-      V.set(q.p[0] - q.d[2] / l * o[0] * k, q.p[1] + o[1] * k, q.p[2] + q.d[0] / l * o[0] * k);
-      for (const m of sim.meta.movers) for (const b of moverBoxes(m, sim.time + t)) { const d = V.toArray().map((x, i) => x - b.c[i]); if (Math.abs(d[0]) + Math.abs(d[2]) > 40) continue; let g = -9; for (let i = 0; i < 3; i++) g = Math.max(g, Math.abs(d[0] * b.q[i][0] + d[1] * b.q[i][1] + d[2] * b.q[i][2]) - b.h[i]); if (g < 2.2) c += (2.2 - g) * 0.6; }
-      if (o[0] || o[1]) { const w = sim.world.closest(V, 2.2); if (w) c += (2.2 - w.distance) * 0.6; }
-    }
-    return c;
+import { DT, T } from '../src/sim.js';
+import { at } from '../src/route.js';
+import { moverBoxes } from '../src/movers.js';
+// speed limit along the route: what the motor can bend there, and what it can still brake off before the next bend
+function plan(route, cruise, push) {
+  const A = Math.sqrt(T.thrust ** 2 - T.gravity ** 2) * push, n = route.length, v = new Float64Array(n).fill(cruise), K = 4;
+  for (let i = 0; i < n; i++) {
+    const a = route[Math.max(0, i - K)], b = route[i], c = route[Math.min(n - 1, i + K)], u = [0, 1, 2].map(k => b[k] - a[k]), w = [0, 1, 2].map(k => c[k] - b[k]), lu = Math.hypot(...u), lw = Math.hypot(...w); if (lu < 1 || lw < 1) continue;
+    const ang = Math.acos(Math.max(-1, Math.min(1, (u[0] * w[0] + u[1] * w[1] + u[2] * w[2]) / lu / lw))), k = ang / ((lu + lw) / 2); v[i] = Math.min(cruise, Math.sqrt(A / Math.max(k, 1e-4))); if (w[1] / lw < -0.5) v[i] = Math.min(v[i], cruise * 0.8);
+  }
+  for (let i = n - 2; i >= 0; i--) { const d = route[i + 1].s - route[i].s, down = Math.max(0, (route[i][1] - route[i + 1][1]) / (d || 1)); v[i] = Math.min(v[i], Math.sqrt(v[i + 1] ** 2 + 2 * d * A * (0.55 - 0.3 * down))); }
+  return v;
+}
+// skill 0 is careful, 1 is quick. o: cruise speed and how much of the motor the bends may use
+export function makePilot(sim, skill = 1, o = {}) {
+  const R = sim.route, v = plan(R, o.cruise ?? (skill ? 46 : 28), o.push ?? (skill ? 0.5 : 0.35)), want = new Vector3(), u = new Vector3(), q = new Vector3(), dead = T.turn * DT * 0.8, end = R.at(-1).s; let go = false, hold = 0, side = 0;
+  // something moves through the next stretch at the moment we would be there
+  const blocked = (s, sp) => {
+    if (!sim.meta.movers.length) return false; const step = 3, reach = Math.min(end - s, Math.max(14, sp * sp / 60 + sp * 0.5 + 8));
+    for (let d = 0; d < reach + 34; d += step) { const p = at(R, s + d).p, t = sim.time + d / Math.max(sp, 14); for (const m of sim.meta.movers) for (const dt of [-0.15, 0.1, 0.35]) for (const b of moverBoxes(m, t + dt)) { let g = -9; q.set(p[0] - b.c[0], p[1] - b.c[1], p[2] - b.c[2]); for (let i = 0; i < 3; i++) g = Math.max(g, Math.abs(q.x * b.q[i][0] + q.y * b.q[i][1] + q.z * b.q[i][2]) - b.h[i]); if (g < 2.6) return d; } }
+    return false;
   };
+  let bt = 0, bl = false;
   return () => {
-    if (sim.state === 'ready') sim.launch();
-    const p = sim.pos, v = sim.vel, sp = v.length(), n = nearest(R, p.x, p.y, p.z, sim.prog, 40), s = R[n.i].s;
-    if (sim.meta.movers.length && pick++ % 8 === 0) off = OFF.map(o => [cost(o, s, sp), o]).sort((a, b) => a[0] - b[0])[0][1]; if (end - s < 70) off = [0, 0];
-    const Q = at(R, Math.min(end, s + 9 + sp * 0.3)), hl = Math.hypot(Q.d[0], Q.d[2]) || 1, q = [Q.p[0] - Q.d[2] / hl * off[0], Q.p[1] + off[1], Q.p[2] + Q.d[0] / hl * off[0]], D = [q[0] - p.x, q[1] - p.y, q[2] - p.z], L = Math.hypot(...D) || 1;
-    // sharpest bend coming up decides the speed
-    let vmax = 200; const w0 = at(R, Math.min(end, s + 2)).d;
-    for (let d = 8; d < 30 + sp * 1.25; d += 8) {
-      const a = at(R, Math.min(end, s + d)).d, b = at(R, Math.min(end, s + d + 16)).d, ang = Math.acos(Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])), k = ang / 16;
-      const vb = Math.sqrt((skill ? 62 : 44) / Math.max(k, 1e-4)); vmax = Math.min(vmax, Math.sqrt(vb * vb + 2 * 24 * d));
-    }
-    vmax = Math.max(26, vmax);
-    const a = D.map((x, i) => x / L + (x / L - [v.x, v.y, v.z][i] / Math.max(sp, 12)) * 0.9); const al = Math.hypot(...a);
-    const yaw = Math.atan2(-a[0], -a[2]), pit = Math.asin(Math.max(-0.98, Math.min(0.98, a[1] / al)));
-    const lim = 5 * DT, dy = Math.max(-lim, Math.min(lim, wrap(yaw - sim.yaw) * 0.12)), dp = Math.max(-lim, Math.min(lim, (pit - sim.pitch) * 0.12));
-    return { sx: 0, sy: 0, dyaw: -dy, dpitch: dp, thrust: sp < vmax || n.d > 6, boost: skill > 0 && sp < vmax * 0.8 && sim.fuel > 0.05 && (sim.boosting || sim.fuel > 0.6), brake: sp > vmax * 1.25 };
+    if (sim.state === 'ready') sim.launch(); if (sim.state !== 'fly') return { x: 0, y: 0, go: false };
+    const sp = sim.vel.length(), s = sim.progS, far = sim.pos.distanceTo(sim.target), a = at(R, s + 6 + sp * 0.32), c = at(R, s); if (bt-- <= 0) { bt = 6; bl = blocked(s, sp); }
+    let lim = v[Math.min(v.length - 1, a.i)]; if (bl !== false) lim = Math.min(lim, Math.sqrt(Math.max(0, bl - 9) * 2 * 22)); // stop short of it
+    if (far < 45) { want.copy(sim.target).sub(sim.pos).setLength(Math.min(lim, 26)); }
+    else { want.set(...a.d).multiplyScalar(lim); q.set(...c.p).sub(sim.pos); u.set(...c.d); q.addScaledVector(u, -q.dot(u)); want.addScaledVector(q, 1.1); if (bl !== false && lim < 4) want.set(...at(R, s).p).sub(sim.pos).multiplyScalar(0.8); }
+    want.sub(sim.vel).multiplyScalar(3); want.y += T.gravity;
+    const need = want.length(); want.divideScalar(need || 1); u.crossVectors(sim.side, sim.nose);
+    const r = want.dot(sim.side), b = want.dot(u), f = want.dot(sim.nose), k = e => f < 0 && Math.abs(e) < dead ? 1 : Math.abs(e) < dead ? 0 : Math.sign(e);
+    if (sim.landed) { go = bl === false; return { x: 0, y: 0, go }; }
+    go = f > 0.8 && need * f > T.thrust * (go ? 0.25 : 0.55); return { x: Math.abs(r) > Math.abs(b) * 0.15 ? k(r) : 0, y: k(b), go };
   };
 }
