@@ -49,7 +49,7 @@ h2{font-family:Pixelify;font-size:30px;line-height:1.1;color:var(--white)}
 #shop .panel{width:min(470px,42vw)}
 .tabs{display:flex;gap:22px}.tabs button{font-family:Pixelify;font-size:28px;color:var(--dim)}.tabs .on{color:var(--white);box-shadow:0 4px var(--yel)}
 .scrap{color:var(--yel);font-size:24px}
-#goods{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:2px 14px 14px;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#5b564e transparent}
+#goods{flex:1;align-content:start;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:2px 14px 14px;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#5b564e transparent}
 .good{display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;gap:3px;min-width:0;padding:10px 4px 6px;background:#211f1c;font-size:20px;line-height:1}
 .good canvas{height:51px;width:auto;image-rendering:pixelated;display:block;margin-bottom:3px}[data-tab=emotes] .good canvas,[data-tab=explosions] .good canvas{height:48px}
 .good em{font-style:normal;color:var(--yel)}.good.own em{color:var(--dim)}

@@ -43,8 +43,8 @@ export function makeShop({ D, save, missile, fx, snd, num, input, puffAt, look }
   document.querySelectorAll('.tabs button').forEach(b => { b.onclick = () => { tab = b.dataset.tab; reset(); missile.stop(); missile.setSkin(D.skin); click(); fill(); }; }); $('gBuy').onclick = buy;
   return {
     // the part of the screen that is free for the preview, in pixels; size: metres to show there, across and up, and the height of the middle
-    frame() { const p = $('goods').parentNode.getBoundingClientRect(), h = innerHeight, tall = h > innerWidth, w = tab === 'emotes' && wait() ? box.offsetLeft : innerWidth; return tall ? { x: 0, y: 8, w, h: Math.max(80, p.top - 16) } : { x: p.right, y: 0, w: Math.max(80, w - p.right - 8), h }; },
-    get size() { return tab === 'emotes' ? wait() ? [2, 4.9, 0.4] : [4.4, 4.9, 0.4] : [3.2, 4.1, 0.1]; },
+    frame() { const p = $('goods').parentNode.getBoundingClientRect(), h = innerHeight, tall = h > innerWidth, w = tab === 'emotes' && wait() ? box.offsetLeft : innerWidth; return tall ? { x: 0, y: 8, w, h: Math.max(80, p.top - 16) } : { x: p.right, y: 0, w: Math.max(80, w - p.right - (tab === 'emotes' ? 48 : 8)), h }; },
+    get size() { return tab === 'emotes' ? wait() ? [2, 4.9, 0.4] : [4.4, 4.9, 0.4] : [3.2, 4.4, 0.05]; },
     busy(on) { box.classList.toggle('busy', on && !wait()); },
     get tab() { return tab; }, get back() { return back; }, open(b = null) { back = b; reset(); fill(); },
     left() { if (tip) { D.ringTip = 1; tip = false; save.write(); } back = null; missile.stop(); missile.setSkin(D.skin); }, // whatever comes next, the preview ends
