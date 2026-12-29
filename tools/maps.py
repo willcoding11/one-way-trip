@@ -13,6 +13,7 @@ PICK = {'green-halt': [0.64, 0.86, 0.18], 'long-barrow': [0.68, 0.23, 0.91], 'we
   'the-comb': [0.09, 0.36, 0.82], 'evensong': [0.14, 0.59, 0.86], 'portcullis': [0.18, 0.09, 0.5], 'pipeworks': [0.18, 0.05, 0.73], 'cold-stack': [0.27, 0.45, 0.64],
   'hairline': [0.41, 0.18, 0.86], 'undercroft': [0.23, 0.45, 0.91], 'orrery': [0.18, 0.55, 0.82], 'curtain-up': [0.09, 0.23, 0.82], 'collider': [0.45, 0.14, 0.68], 'stone-rain': [0.82, 0.14, 0.91], 'going-up': [0.32, 0.18, 0.91], 'live-wire': [0.45, 0.23, 0.68], 'ice-run': [0.27, 0.68, 0.91], 'stormhold': [0.68, 0.36, 0.18]}
 VIEWS = {'open-country': [([-70, 58, 96], [40, 24, -120]), ([-330, 60, -30], [-560, 10, 90]), ([340, 60, 40], [480, 48, -20])],
+         'mine-cavern': [([-150, 90, 60], [60, 20, -60]), ([-370, -80, -20], [-470, -120, 200]), ([300, 60, -250], [420, 40, -370])],
   'sky-islands': [([-560, 420, 640], [-40, 300, 60]), ([-60, 300, -250], [0, 356, -470]), ([-190, 300, 380], [-395, 262, 255])]}  # freestyle map: camera from, to, the best one first
 # level id: places along the route (0 to 1) chosen by hand, the best one first
 class H(http.server.SimpleHTTPRequestHandler):
@@ -37,10 +38,10 @@ with sync_playwright() as pw:
         p.evaluate(f'owt.manual=false; owt.play("{i}")'); p.wait_for_function(f'owt.s.level && owt.s.level.id==="{i}" && owt.s.screen==="fly"', timeout=120000); p.wait_for_timeout(1500); p.evaluate('owt.manual=true'); l = []
         arena = p.evaluate('owt.s.level.meta.arena || null')
         if arena:
-            for a, t in VIEWS[i]: p.evaluate('([a, t]) => { for (let k = 0; k < 2; k++) owt.view(a, t); }', [a, t]); l.append(Image.open(io.BytesIO(p.screenshot(timeout=120000))).convert('RGB').resize((400, 225), Image.LANCZOS))
+            for a, t in VIEWS[i]: p.evaluate('([a, t]) => { for (let k = 0; k < 2; k++) { owt.view(a, t); owt.arena.look?.update(5, owt.gfx.cam); } owt.view(a, t); }', [a, t]); l.append(Image.open(io.BytesIO(p.screenshot(timeout=120000))).convert('RGB').resize((400, 225), Image.LANCZOS))
             s = Image.new('RGB', (1200, 225)); [s.paste(x, (400 * k, 0)) for k, x in enumerate(l)]; s.save(f'{OUT}/{i}.jpg', quality=80, optimize=True); l[0].resize((192, 108), Image.LANCZOS).save(f'{OUT}/{i}-s.jpg', quality=78, optimize=True)
             a, z = arena['box']; w, h = z[0] - a[0], z[2] - a[2]; k = 900 / max(w, h); p.set_viewport_size({'width': round(w * k), 'height': round(h * k)}); p.wait_for_timeout(400)
-            p.evaluate('''([a, z, cut]) => { const c = owt.gfx.cam, w = (z[0] - a[0]) / 2, h = (z[2] - a[2]) / 2, top = Math.min(cut ?? 9999, z[1] + 200), f = top - a[1] + 300; c.up.set(0, 0, -1); c.updateProjectionMatrix = () => {}; c.projectionMatrix.set(1 / w, 0, 0, 0, 0, 1 / h, 0, 0, 0, 0, -2 / f, -1, 0, 0, 0, 1); c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); const m = [(a[0] + z[0]) / 2, top, (a[2] + z[2]) / 2]; for (let k = 0; k < 2; k++) owt.view(m, [m[0], 0, m[2]]); }''', [a, z, arena.get('cut')])
+            p.evaluate('''([a, z, cut]) => { owt.gfx.level.children.forEach(c => { c.visible = true; }); const c = owt.gfx.cam, w = (z[0] - a[0]) / 2, h = (z[2] - a[2]) / 2, top = Math.min(cut ?? 9999, z[1] + 200), f = top - a[1] + 300; c.up.set(0, 0, -1); c.updateProjectionMatrix = () => {}; c.projectionMatrix.set(1 / w, 0, 0, 0, 0, 1 / h, 0, 0, 0, 0, -2 / f, -1, 0, 0, 0, 1); c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); const m = [(a[0] + z[0]) / 2, top, (a[2] + z[2]) / 2]; for (let k = 0; k < 2; k++) owt.view(m, [m[0], 0, m[2]]); }''', [a, z, arena.get('cut')])
             im = Image.open(io.BytesIO(p.screenshot(timeout=120000))).convert('RGB'); im.resize((round(w * k * 0.8), round(h * k * 0.8)), Image.LANCZOS).save(f'{OUT}/{i}-top.jpg', quality=80, optimize=True); print(i, 'freestyle', flush=True)
             p.set_viewport_size({'width': 800, 'height': 450}); p.reload(wait_until='commit'); p.wait_for_function('window.owt && owt.s.screen!=="load"', timeout=120000); p.add_style_tag(content='body>*:not(canvas):not(:has(canvas)),main,#hud{visibility:hidden!important}'); continue
         for f in (not SHEET and PICK.get(i)) or [k / 22 for k in range(2, 21)]:
