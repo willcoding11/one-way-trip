@@ -26,6 +26,30 @@ or sideways, long glides, late saves and close passes count too. Different trick
 within three seconds of each other multiply, up to x3; a crash ends the combo. The
 same trick pays less each time in one run. `node tools/tricks.mjs` flies each once.
 
+## Freestyle
+
+Open maps without a route or a finish. Combos run on for four seconds after each trick,
+multiply up to x6 and count once they end well: on a landing, on a tank or by themselves.
+A crash loses them. Tanks are marked green, yellow and red by difficulty and stand there
+again after eight seconds. R flies the same start again, M (or Map) shows the map: pick
+any place on it to start there. The best combo, trick and shot are kept for each map.
+
+### How to add a map
+
+1. `tools/arenas/<id>.mjs`: `arena(id, options, build)` from `tools/arenakit.mjs` builds the
+   scenery with the level kit and places starts, tanks and hoops. Sky, colours, bounds,
+   the height below which it is over (`kill`), moving parts: all of it is in that file.
+   There does not have to be ground below or a sky above.
+2. `src/data.js`: one line in `ARENAS` (id, name, via). From then on it is offered, alone and in rooms.
+3. Only if it needs something of its own to see (clouds, glow): `src/looks/<id>.js`, and one line in `src/looks/index.js`.
+4. `npm run levels <id>`, then `node tools/checkarena.mjs <id>`: are all starts, tanks and
+   hoops where they should be, and within reach? Then `npm run build`.
+5. Pictures: `python tools/maps.py <folder> <id>` makes `assets/maps/<id>.jpg`, `<id>-s.jpg` and
+   the map from above, `<id>-top.jpg`.
+
+New material numbers go into `src/gfx.js`; the seven files `free`, `arena`, `main`, `race`, `net`,
+`tricks` and `sim` need no change for a map.
+
 ## Racing friends
 
 Menu, Race friends, Create a room, then send the link or the six-character code. Up

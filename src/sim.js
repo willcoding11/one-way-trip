@@ -7,6 +7,7 @@ import { nearest, at } from './route.js';
 import { Tricks } from './tricks.js';
 import { VIEWS } from './data.js';
 import { launchOf, BARREL } from './launch.js';
+import { Free } from './free.js';
 
 export const DT = 1 / 120;
 // Every number of the flight model. thrust, gravity: m/s2. turn: how fast the nose swings, rad/s. drag: per metre, top speed is about sqrt(thrust / drag).
@@ -20,7 +21,7 @@ export class Sim {
   constructor(world, meta) {
     this.world = world; this.meta = meta; this.route = meta.route; this.tune = T; this.views = VIEWS[meta.id] || []; this.doors = new Doors(meta, world);
     this.pos = V(); this.vel = V(); this.nose = V(); this.side = V(); this.spot = V(); this.ev = []; // side: the axis up/down turns about
-    this.target = new Vector3(...meta.target.p); this.tricks = new Tricks(this);
+    this.target = new Vector3(...meta.target.p); this.tricks = new Tricks(this); this.free = meta.arena ? new Free(this) : null; // free: an open map without a route
     this.reset();
   }
   reset() {
@@ -28,7 +29,7 @@ export class Sim {
     Object.assign(this, {
       time: 0, tick: 0, state: 'ready', style: 0, crashes: 0, prog: 0, progS: 0, cp: 0, near: 99, contact: 0, topSpeed: 0, burns: 0, shieldT: 0, spotProg: 0,
       skim: 0, skimT: 0, skimD: 0, skimN: 99, skimV: 0, scorch: 0, scorchT: 0, turn: 0, turnT: 0, threadCd: 0, threadIn: 0, fast: 0, fall: 0, lateS: -99, composed: false, lastTurn: -9, ev: [], log: {}
-    }); this.doors.n = 0; this.tricks.reset(); this.load();
+    }); this.doors.n = 0; this.tricks.reset(); if (this.free) { this.free.prev = null; for (const q of this.free.targets) q.back = 0; } this.load();
   }
   // stand upright on the ground below p
   home(p, yaw) {
@@ -85,11 +86,12 @@ export class Sim {
   }
   // inp: x -1..1 to the right, y -1..1 where + raises the nose, go burns
   step(inp) {
-    this.tick++; if (this.state === 'dead' || this.state === 'done' || this.state === 'watch') { if (this.state === 'dead') this.time += DT; return; }
+    this.tick++; if (this.state === 'dead' || this.state === 'done' || this.state === 'watch') { if (this.state === 'dead' || this.free && this.state === 'done') this.time += DT; return; }
     const x = clamp(inp.x || 0, -1, 1), y = clamp(inp.y || 0, -1, 1), on = !!inp.go && this.time - this.shot >= BARREL.wait, v = this.vel;
     if (this.state === 'ready') return;
     this.time += DT; if (on && !this.thrusting) { this.burns++; this.emit('burn'); } this.thrusting = on;
     if (this.landed) { if (!on) { this.stand(x, y); this.movers(); return; } this.landed = false; this.emit('takeoff'); }
+    if (this.free) this.free.mark();
     this.turnNose(x, y); const old = _c.copy(v).normalize();
     if (on) v.addScaledVector(this.nose, T.thrust * DT);
     v.y -= T.gravity * DT;
@@ -102,6 +104,7 @@ export class Sim {
     this.contact = Math.max(0, this.contact - DT);
     this.move(); this.turnView(); if (this.state !== 'fly') return;
     this.tricks.step(x, y, T.turn * DT, DT); if (this.tick % 4 === 0) this.score(DT * 4); if (this.state !== 'fly') return;
+    if (this.free) return this.free.step(DT);
     if (this.pos.distanceTo(this.target) < (this.meta.target.r || 5) && this.progS > this.route.at(-1).s - 90) this.win();
   }
   move() {
@@ -163,8 +166,8 @@ export class Sim {
     if (!moving && n.y > 0.7 && mat !== 5 && !this.thrusting && upright && vn < T.land && slide < T.slide) {
       const h = this.world.ray(_a.copy(this.pos).addScaledVector(UP, 0.5), DOWN, 6);
       if (h) {
-        v.set(0, 0, 0); this.landed = true; this.pos.y = h.point.y + T.stand; if (!this.inWay(this.pos)) { this.spot.copy(this.pos); this.spotYaw = this.doors.list.length ? this.wayYaw() : this.view; this.spotProg = this.prog; this.barrel = false; } this.emit('land', { hard: vn, mat });
-        if (this.fall > 26 && this.progS > this.lateS + 40) { this.tricks.pay('LATE BURN', 60 + (this.fall - 26) * 6); this.lateS = this.progS; } this.fall = 0; return;
+        v.set(0, 0, 0); this.landed = true; this.pos.y = h.point.y + T.stand; if (!this.inWay(this.pos)) { if (this.free) this.free.landed(this.spot, this.spotYaw, this.barrel); this.spot.copy(this.pos); this.spotYaw = this.doors.list.length ? this.wayYaw() : this.view; this.spotProg = this.prog; this.barrel = false; } this.emit('land', { hard: vn, mat });
+        if (this.fall > 26 && (this.free ? this.time > this.lateS + 2 : this.progS > this.lateS + 40)) { this.tricks.pay('LATE BURN', 60 + (this.fall - 26) * 6); this.lateS = this.free ? this.time : this.progS; } this.fall = 0; if (this.free) this.tricks.bank(); return;
       }
     }
     if (mat === 5) { this.crash('water'); return; } // it does not float
@@ -173,9 +176,9 @@ export class Sim {
     if (slide > 0.1) v.addScaledVector(_h, -Math.min(0.5, 0.25 * vn / slide)); // friction
     if (this.contact <= 0) this.emit('bump', { vn, mat, n: n.clone() }); this.contact = 0.12;
   }
-  score(dt) {
-    const sp = this.vel.length(), p = this.pos;
-    // progress, checkpoints, range
+  // progress, checkpoints, range
+  along(dt) {
+    const p = this.pos;
     // it only looks a little ahead: whoever leaves the route behind is out of the airspace, not further along
     // behind a door that shut the way is done: progress can neither fall back there nor run ahead through a slab
     if (this.doors.step(p)) this.emit('door'); const D = this.doors, near = nearest(this.route, p.x, p.y, p.z, clamp(this.prog, D.lo, D.hi - 1), 45, D.lo, D.hi); this.prog = near.i;
@@ -187,7 +190,9 @@ export class Sim {
     }
     const r = this.route[near.i], over = p.y - r[1] > (this.meta.ceil || 60) || Math.hypot(p.x - r[0], p.z - r[2]) > (this.meta.range || 130);
     if (over && !D.indoors) { this.warn += dt; if (this.warn > T.outside) this.crash('airspace'); } else this.warn = Math.max(0, this.warn - dt * 0.5);
-
+  }
+  score(dt) {
+    if (!this.free) this.along(dt); const sp = this.vel.length(), p = this.pos;
     const c = this.world.closest(p, 9); this.near = c ? c.distance : 99;
     this.nearPoint = c ? c.point : null;
     if (this.landed || this.time - this.shot < 0.6) return; // the shot itself is no style

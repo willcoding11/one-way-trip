@@ -4,6 +4,7 @@ import { ready } from './kit.mjs';
 import { LEVELS } from './levels.mjs';
 import './levels2.mjs';
 await ready;
+for (const f of fs.readdirSync(new URL('arenas/', import.meta.url))) if (f.endsWith('.mjs')) await import(`./arenas/${f}`); // freestyle maps, one file each
 fs.mkdirSync(new URL('../assets/levels/', import.meta.url), { recursive: true });
 const only = process.argv.slice(2);
 for (const d of LEVELS) {

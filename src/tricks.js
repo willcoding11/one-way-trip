@@ -12,32 +12,40 @@ const TIMES = ['', '', 'DOUBLE ', 'TRIPLE ', 'QUADRUPLE '], flipName = (kind, n)
 const AGAIN = 0.6, SOFTER = { SKIM: 0.85, SCORCH: 0.85, 'HARD TURN': 0.85, 'FLAT OUT': 0.85, THREADED: 0.8, 'NEAR MISS': 0.8, 'WALL HUGGER': 0.8, 'LATE BURN': 0.8 };
 const LOOSE = new Set(['SKIM', 'SCORCH', 'HARD TURN', 'FLAT OUT']); // come by themselves in any fast flight: they pay, but are no part of a combo
 const WINDOW = 3, MULT = [1, 1, 1.5, 2, 2.5, 3]; // seconds between two tricks of a combo, and what 1, 2, 3... different tricks multiply by
+const FREE = 4, MOST = 6; // the same in freestyle, where a combo goes on multiplying up to MOST but only counts once it ended well
 
 export class Tricks {
   constructor(sim) { this.s = sim; this.ring = Array.from({ length: 60 }, () => ({ x: 0, z: 0, b: 0 })); this.box = new Map(); this.near = new Map(); this.reset(); }
+  get window() { return this.s.free ? FREE : WINDOW; }
   reset() { this.done = {}; this.key = 0; this.best = this.combo = this.bestCombo = null; this.flipT = -9; this.clear(); }
   // forgets what was under way, after a crash or on the ground
   clear() {
     this.idle = true; this.flip = this.dir = null; this.sweep = this.sweepT = this.sweepIdle = this.back = this.drift = this.dive = this.burnt = this.n = 0; this.glide = -1; this.low = 99; this.box.clear(); this.near.clear();
   }
-  lost() { this.combo = null; this.clear(); }
+  lost() { const c = this.combo; this.combo = null; this.clear(); if (!this.s.free) return; this.done = {}; if (c) { c.over = true; this.s.emit('lost', { pts: Math.round(c.pts * c.mult) }); } }
+  // freestyle: the combo ended without a crash, now it counts
+  bank() {
+    const c = this.combo, s = this.s; this.combo = null; this.done = {}; if (!c) return; c.over = true; const pts = Math.round(c.pts * c.mult), n = c.names.size, best = pts > (this.bestCombo?.pts || 0);
+    s.style += pts; if (best) this.bestCombo = { n, mult: c.mult, pts }; s.emit('bank', { pts, n, mult: c.mult, best });
+  }
   // pays a trick with the repeat and combo rules. go: an earlier result that grows, a flip that keeps turning
   pay(name, base, go) {
-    const s = this.s; let t = go; if (!t) {
+    const s = this.s, free = !!s.free; if (free && go?.combo?.over) go = null; let t = go; if (!t) {
       const n = this.done[name] || 0, loose = LOOSE.has(name); t = { fam: name, name, share: Math.pow(SOFTER[name] ?? AGAIN, n), mult: 1, pts: 0, key: ++this.key, loose };
       if (base * t.share < 4) return null; this.done[name] = n + 1;
-      if (!loose) { let c = this.combo; if (!c || s.time - c.t > WINDOW) c = this.combo = { t: 0, names: new Set(), pts: 0, mult: 1 }; c.names.add(name); c.mult = t.mult = MULT[Math.min(c.names.size, MULT.length - 1)]; t.combo = c; }
+      if (!loose) { let c = this.combo; if (!c || s.time - c.t > this.window) c = this.combo = { t: 0, names: new Set(), pts: 0, mult: 1 }; c.names.add(name); if (free) c.mult = Math.min(MOST, 0.5 + c.names.size / 2); else c.mult = t.mult = MULT[Math.min(c.names.size, MULT.length - 1)]; t.combo = c; }
+      else if (free && this.combo) t.combo = this.combo;
     }
-    const pts = Math.round(base * t.share * t.mult), add = pts - t.pts; t.pts = pts; s.style += add; s.log[t.fam] = (s.log[t.fam] || 0) + add;
+    const pts = Math.round(base * t.share * t.mult), add = pts - t.pts; t.pts = pts; if (!free || !t.combo) s.style += add; else if (t.loose) t.combo.pts += add; s.log[t.fam] = (s.log[t.fam] || 0) + add;
     if (!t.loose) {
-      const c = t.combo; c.t = s.time; c.pts += add; if (c.names.size > 1 && (!this.bestCombo || c.pts >= this.bestCombo.pts)) this.bestCombo = { n: c.names.size, mult: c.mult, pts: c.pts };
+      const c = t.combo; c.t = s.time; c.pts += add; if (!free && c.names.size > 1 && (!this.bestCombo || c.pts >= this.bestCombo.pts)) this.bestCombo = { n: c.names.size, mult: c.mult, pts: c.pts };
       if (!this.best || pts >= this.best.pts) this.best = { name: t.name, pts };
     }
     s.emit('style', { name: t.name, pts, key: t.key, mult: t.mult, loose: t.loose }); return t;
   }
   // after every step of the flight. x, y: how the nose was turned, w: how far that goes in one step at full stick
   step(x, y, w, dt) {
-    const s = this.s; if (s.landed) { if (!this.idle) this.clear(); return; } if (s.time - (s.shot ?? -9) < 0.3) return; // still in the barrel
+    const s = this.s; if (s.free && this.combo && s.time - this.combo.t > FREE) this.bank(); if (s.landed) { if (!this.idle) this.clear(); return; } if (s.time - (s.shot ?? -9) < 0.3) return; // still in the barrel
     this.idle = false; this.turns(x, y, w, dt); this.circle(x, y, dt);
     if (s.thrusting) { this.burnt += dt; if (this.glide > 2) this.pay('GLIDE', 45 + Math.min(this.glide - 2, 2) * 55); this.glide = 0; } else if (this.glide >= 0) this.glide = Math.hypot(s.vel.x, s.vel.z) > 18 ? this.glide + dt : 0;
     if (s.contact > 0) { this.glide = Math.min(this.glide, 0); this.dive = this.n = 0; }

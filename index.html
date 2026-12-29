@@ -11,6 +11,7 @@
 <link rel="preload" href="assets/fonts/pixelify.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="race.css">
+<link rel="stylesheet" href="arena.css">
 </head>
 <body data-screen="load">
 <canvas id="view"></canvas>
@@ -18,6 +19,7 @@
 <div id="hud" aria-hidden="true">
   <div class="top"><div id="time" class="px">0:00.00</div><div id="style" class="px">STYLE <span>0</span></div><div id="split" class="px"></div></div>
   <div id="mark"><i></i><span class="px"></span></div>
+  <div id="combo"><b></b><i></i><small></small><u></u></div>
   <div id="pops"></div>
   <div id="msg" class="px"></div>
   <div id="hint"><span class="hGo"><kbd>Space</kbd>Hold</span><span class="hSt"><kbd>&larr;</kbd><kbd>&uarr;</kbd><kbd>&darr;</kbd><kbd>&rarr;</kbd>Steer</span></div>
@@ -33,17 +35,27 @@
   <div id="tGo">Go</div>
 </div>
 <button id="cEmote" aria-label="Emote">Emote</button>
-<div id="corner"><button id="cRestart" aria-label="Restart">Restart</button><button id="cPause" aria-label="Pause">Pause</button></div>
+<div id="corner"><button id="cMap" aria-label="Map">Map</button><button id="cRestart" aria-label="Restart">Restart</button><button id="cPause" aria-label="Pause">Pause</button></div>
 <div id="ring" class="ring" aria-hidden="true"><div id="ringIn" class="rin"></div><i id="ringKnob"></i><b id="ringName" class="px"></b></div>
 
 <main id="home" class="scr">
   <h1 class="px"><span>ONE WAY</span> <span>TRIP</span></h1>
-  <nav class="list"><button data-go="play">Launch<small id="nextName"></small></button><button data-go="board">Departures</button><button data-go="room">Race friends</button><button data-go="shop">Shop</button><button data-go="settings">Settings</button><button data-go="full" class="fs">Full screen</button></nav>
+  <nav class="list"><button data-go="play">Launch<small id="nextName"></small></button><button data-go="free">Freestyle</button><button data-go="board">Departures</button><button data-go="room">Race friends</button><button data-go="shop">Shop</button><button data-go="settings">Settings</button><button data-go="full" class="fs">Full screen</button></nav>
 </main>
 
 <main id="board" class="scr">
   <div class="panel"><header><h2>Departures</h2><span id="bCount"></span></header><div id="rows"></div></div>
   <button class="back" data-go="home">Back</button>
+</main>
+
+<main id="free" class="scr">
+  <div class="panel"><header><h2>Freestyle</h2></header><div id="fRows"></div></div>
+  <button class="back" data-go="home">Back</button>
+</main>
+
+<main id="map" class="scr">
+  <div id="mPic"></div>
+  <div id="mSide"><h2 id="mName" class="px"></h2><div id="mBest"></div><button data-go="resume" class="solid">Fly on</button></div>
 </main>
 
 <main id="shop" class="scr">
@@ -105,7 +117,7 @@
   <div id="tBits" aria-hidden="true"></div>
 </main>
 
-<main id="pause" class="scr"><h2 class="px" id="pName"></h2><p id="pNote" class="px">The race goes on.</p><nav class="list"><button data-go="resume">Resume</button><button data-go="restart">Restart</button><button data-go="help">How to fly</button><button data-go="settings">Settings</button><button data-go="board">Departures</button><button data-go="full" class="fs">Full screen</button><button data-go="end">End race for all</button><button data-go="home">Home<small>leaves the race</small></button></nav></main>
+<main id="pause" class="scr"><h2 class="px" id="pName"></h2><p id="pNote" class="px">The race goes on.</p><nav class="list"><button data-go="resume">Resume</button><button data-go="restart">Restart</button><button data-go="map" class="onlyFree">Map</button><button data-go="help">How to fly</button><button data-go="settings">Settings</button><button data-go="board">Departures</button><button data-go="full" class="fs">Full screen</button><button data-go="end">End race for all</button><button data-go="home">Home<small>leaves the race</small></button></nav></main>
 
 <main id="result" class="scr">
   <div class="ticket">

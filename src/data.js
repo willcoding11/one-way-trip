@@ -21,6 +21,11 @@ export const LEVELS = [
   { id: 'clockwork', name: 'Clockwork', via: 'Go round with the arms', par: 30 },
   { id: 'cinder', name: 'Cinder', via: 'Climb it, then dive in', par: 25 }
 ];
+// Freestyle maps: open, no route and no finish. Everything else about one comes from its own file in tools/arenas/. Only what is listed here is offered
+export const ARENAS = [
+  { id: 'open-country', name: 'Open Country', via: 'Freestyle: tricks, combos, hard shots' }
+];
+export const isArena = id => ARENAS.some(a => a.id === id), levelOf = id => LEVELS.find(l => l.id === id) || ARENAS.find(a => a.id === id);
 export const medalTimes = l => [l.par * 1.18, l.par * 1.55, l.par * 2.3]; // gold, silver, bronze
 export const medalFor = (l, t) => { const m = medalTimes(l); return t <= m[0] ? 3 : t <= m[1] ? 2 : t <= m[2] ? 1 : 0; };
 

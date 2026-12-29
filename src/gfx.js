@@ -106,29 +106,39 @@ export class Gfx {
     const s = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 24), m); s.frustumCulled = false; s.renderOrder = 10; return s;
   }
   setTheme(name) {
-    const t = THEMES[name] || THEMES.day, u = this.u; this.theme = name;
+    const t = typeof name === 'object' ? { ...THEMES.day, ...name } : THEMES[name] || THEMES.day, u = this.u; this.theme = name; // a freestyle map brings its own
     u.uFog.value = t.fog; u.uGrid.value = t.grid; u.uSnow.value = t.snow; u.uGreen.value = t.green; u.uMoss.value = t.moss || 0; u.uStars.value = t.stars || 0; u.uLava.value = t.lava || 0; u.uCalm.value = t.calm || 0;
     for (const [k, v] of [['uHaze', 'haze'], ['uTop', 'top'], ['uMid', 'mid'], ['uLow', 'low'], ['uGrass', 'grass'], ['uGrass2', 'grass2'], ['uRock', 'rock'], ['uDrip', 'drip'], ['uDirt', 'dirt'], ['uStone', 'stone'], ['uBed', 'bed'], ['uWater', 'water'], ['uWater2', 'water2'], ['uLightC', 'light']]) u[k].value.set(t[v]);
     u.uSun.value.set(...t.sun).normalize(); this.sun.color.set(t.light); this.sun.intensity = t.power; this.hemi.color.set(t.amb); this.hemi.groundColor.set(t.ground); this.ambP = t.ambP; this.lift = 0;
   }
   setLevel(meta, geo) {
-    if (this.level) { this.scene.remove(this.level, this.ring); this.level.geometry.dispose(); this.ring.geometry.dispose(); for (const m of this.movers) { this.scene.remove(m.g); m.g.traverse(o => o.geometry?.dispose()); } }
+    if (this.level) { this.scene.remove(this.level, this.ring); this.level.traverse(o => o.geometry?.dispose()); this.ring.geometry.dispose(); for (const m of this.movers) { this.scene.remove(m.g); m.g.traverse(o => o.geometry?.dispose()); } }
     this.setTheme(meta.theme); this.u.uBias.value = LEVELS.findIndex(l => l.id === meta.id) > 9 ? 3e-4 : 0;
-    const m = this.level = new THREE.Mesh(geo, this.mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.scene.add(m);
+    const m = this.level = meta.arena ? this.pieces(geo, meta.arena.chunk) : new THREE.Mesh(geo, this.mat); if (m.isMesh) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; } this.scene.add(m);
     this.scene.add(this.ring = this.makeRing(meta));
     // one sun shadow map stretched over the whole level, drawn once
-    const [a, b] = meta.box.map(v => new THREE.Vector3(...v)), c = a.clone().add(b).multiplyScalar(0.5), S = this.u.uSun.value, cam = this.sun.shadow.camera;
-    this.sun.target.position.copy(c); this.sun.position.copy(c).addScaledVector(S, 900); this.sun.target.updateMatrixWorld(); this.sun.updateMatrixWorld();
+    const [a, b] = meta.box.map(v => new THREE.Vector3(...v)), c = a.clone().add(b).multiplyScalar(0.5), S = this.u.uSun.value, cam = this.sun.shadow.camera, away = meta.arena ? Math.max(900, a.distanceTo(b)) : 900;
+    this.sun.target.position.copy(c); this.sun.position.copy(c).addScaledVector(S, away); this.sun.target.updateMatrixWorld(); this.sun.updateMatrixWorld();
     const M = new THREE.Matrix4().lookAt(this.sun.position, c, new THREE.Vector3(0, 1, 0)).setPosition(this.sun.position).invert(), B = new THREE.Box3();
     const P = geo.attributes.position, V = new THREE.Vector3(); for (let i = 0; i < P.count; i += 3) B.expandByPoint(V.fromBufferAttribute(P, i).applyMatrix4(M));
     Object.assign(cam, { left: B.min.x - 4, right: B.max.x + 4, bottom: B.min.y - 4, top: B.max.y + 4, near: Math.max(1, -B.max.z - 10), far: -B.min.z + 10 }); cam.updateProjectionMatrix();
     const w = cam.right - cam.left, h = cam.top - cam.bottom, mx = Math.min(4096, this.r.capabilities.maxTextureSize), px = Math.max(w, h) / mx;
     this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; this.sun.shadow.mapSize.set(Math.max(512, Math.round(w / px)), Math.max(512, Math.round(h / px)));
     this.sun.shadow.bias = -0.0012; this.sun.shadow.normalBias = 0.35; this.r.shadowMap.needsUpdate = true;
-    this.movers = (meta.movers || []).map(m => { const n = m.type === 'train' ? m.cars : m.arms || 1, g = new THREE.Group(), parts = []; for (let i = 0; i < n; i++) { const o = m.type === 'train' ? this.car(m, i === 0, i === n - 1) : m.look === 'clock' ? this.clockArm(m) : new THREE.Mesh(this.boxGeo(m.size, m.mat ?? 7), this.mat); o.matrixAutoUpdate = false; g.add(o); parts.push(o); } this.scene.add(g); return { m, g, parts }; });
+    this.movers = (meta.movers || []).map(m => { const swing = m.type === 'swing' && moverBoxes(m, 0), n = swing ? 3 : m.type === 'train' ? m.cars : m.arms || 1, g = new THREE.Group(), parts = []; for (let i = 0; i < n; i++) { const o = swing ? new THREE.Mesh(this.boxGeo(swing[i].h.map(v => v * 2), swing[i].m ?? 7), this.mat) : m.type === 'train' ? this.car(m, i === 0, i === n - 1) : m.look === 'clock' ? this.clockArm(m) : new THREE.Mesh(this.boxGeo(m.size, m.mat ?? 7), this.mat); o.matrixAutoUpdate = false; g.add(o); parts.push(o); } this.scene.add(g); return { m, g, parts }; });
     this.updateMovers(0);
     for (const d of this.doors || []) { this.scene.remove(d.g); d.g.geometry.dispose(); }
     this.doors = (meta.doors || []).map(d => { const g = this.shutter(d); g.visible = false; this.scene.add(g); return { g, k: 0, a: d.grow[0] }; });
+  }
+  // a freestyle map is too big to draw as a whole: pieces of size metres that share the points, only those in the picture are drawn
+  pieces(geo, size = 250) {
+    const I = geo.index.array, P = geo.attributes.position, M = new Map(), g = new THREE.Group(), S = 1 / 3, f = v => Math.floor(v / size);
+    for (let i = 0; i < I.length; i += 3) { const [a, b, c] = [I[i], I[i + 1], I[i + 2]], k = [P.getX(a) + P.getX(b) + P.getX(c), P.getY(a) + P.getY(b) + P.getY(c), P.getZ(a) + P.getZ(b) + P.getZ(c)].map(v => f(v * S)).join(); let l = M.get(k); if (!l) M.set(k, l = []); l.push(a, b, c); }
+    for (const l of M.values()) {
+      const q = new THREE.BufferGeometry(); for (const k in geo.attributes) q.setAttribute(k, geo.attributes[k]); q.setIndex(new THREE.BufferAttribute(P.count > 65535 ? new Uint32Array(l) : new Uint16Array(l), 1));
+      const B = new THREE.Box3(), V = new THREE.Vector3(); for (const i of l) B.expandByPoint(V.fromBufferAttribute(P, i)); q.boundingBox = B; q.boundingSphere = B.getBoundingSphere(new THREE.Sphere()); const m = new THREE.Mesh(q, this.mat); m.castShadow = m.receiveShadow = true; g.add(m);
+    }
+    return g;
   }
   // heavy, dark and striped. Its origin is the end it rolls out from
   shutter(d) {

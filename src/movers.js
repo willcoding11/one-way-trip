@@ -20,6 +20,10 @@ export function moverBoxes(m, t) {
     }
     return out;
   }
+  if (m.type === 'swing') { // hangs from c on two ropes and swings along its own x axis
+    const Y = yawAxes(m.yaw || 0), a = m.amp * Math.sin((t / m.period + (m.phase || 0)) * Math.PI * 2), c = Math.cos(a), s = Math.sin(a), U = [-Y[0][0] * s, c, -Y[0][2] * s], X = [Y[0][0] * c, s, Y[0][2] * c], q = [X, U, Y[2]];
+    const at = (d, z) => m.c.map((v, k) => v - U[k] * d + Y[2][k] * z), r = m.size[2] / 2 - 0.4; return [{ c: at(m.len, 0), q, h: m.size.map(v => v / 2), m: m.mat }, ...[-r, r].map(z => ({ c: at(m.len / 2, z), q, h: [0.25, m.len / 2, 0.25], m: 3 }))];
+  }
   if (m.type === 'train') {
     const dx = m.b[0] - m.a[0], dy = m.b[1] - m.a[1], dz = m.b[2] - m.a[2], L = Math.hypot(dx, dy, dz);
     const f = [dx / L, dy / L, dz / L], yaw = Math.atan2(f[0], f[2]), out = [];
