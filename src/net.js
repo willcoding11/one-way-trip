@@ -36,7 +36,7 @@ class Link {
   // net.lag (seconds) and net.loss (0 to 1) imitate a bad line in the tests
   send(m) {
     if (this.dead) return; const s = JSON.stringify(m), n = this.net, go = () => { try { if (this.conn.open) this.conn.send(s); } catch { /* closing */ } }; if (!n.lag) return go();
-    this.tail = Math.max(this.tail, sec() + n.lag * (1 + Math.random() * 0.3) + (Math.random() < n.loss ? n.lag * 2 : 0)); setTimeout(go, (this.tail - sec()) * 1000);
+    this.tail = Math.max(this.tail + 0.002, sec() + n.lag * (1 + Math.random() * 0.3) + (Math.random() < n.loss ? n.lag * 2 : 0)); setTimeout(go, (this.tail - sec()) * 1000);
   }
   fast(b) { if (this.dead) return; const n = this.net, go = () => { try { if (this.f?.readyState === 'open' && this.f.bufferedAmount < 20000) this.f.send(b); } catch { /* closing */ } }; if (!n.lag) go(); else if (Math.random() >= n.loss) setTimeout(go, n.lag * (1 + Math.random() * 0.3) * 1000); }
   close() { if (this.dead) return; this.dead = true; try { this.f?.close(); this.conn.close(); } catch { /* gone already */ } this.onclose?.(); }

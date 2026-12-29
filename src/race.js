@@ -56,7 +56,7 @@ class Ghost {
 export class Race {
   // on: this browser flies or watches a race; watching: without a missile of its own
   constructor(c) {
-    this.c = c; this.on = this.watching = false; this.ghosts = new Map(); this.race = 0; this.busy = ''; this.err = ''; this.done = 0; this.buf = new ArrayBuffer(REC + 2);
+    this.c = c; this.on = this.watching = false; this.ghosts = new Map(); this.race = this.even = 0; this.busy = ''; this.err = ''; this.done = 0; this.buf = new ArrayBuffer(REC + 2);
     c.far = (s, p, gain, f) => { const d = p.distanceTo(c.gfx.cam.position); if (d < 320) f?.(); const k = clamp(1 - d / 150, 0, 1); if (k > 0.05) c.snd.play(s, gain * k * k, rnd(0.94, 1.05), c.pan(p)); };
     this.net = new Net({ room: R => this.room(R), snap: (s, v) => this.ghost(s)?.read(v, this.T, performance.now() / 1000), hit: m => this.hit(m), note: s => this.note(s), wait: s => { this.waiting = s; this.note(s, s ? 1e9 : 0.01); }, down: s => { this.stop(); this.err = s; c.menu('room'); this.fill(); } });
     this.wire(); setInterval(() => this.board(), 200);
@@ -107,7 +107,8 @@ export class Race {
     const s = this.c.sim, T = this.T, now = performance.now() / 1000, cam = this.c.gfx.cam;
     if (s.state === 'ready') { const c = Math.ceil(-T); this.c.msg(c > 20 ? 'WAITING FOR THE OTHERS' : c > 3 ? 'GET READY' : String(c), 0.2); if (c < this.count) { if (c <= 3) this.c.snd.play('click', 0.35, c === 1 ? 0.8 : 0.7); this.count = c; } }
     if (s.state === 'fly' && this.last === 'dead') this.safe = T + SAFE_BACK; this.last = s.state;
-    for (const g of this.ghosts.values()) g.frame(dt, T, now, cam, clock); if (s.state === 'fly') this.knock(dt, now); this.mine ||= V(); this.mine.copy(this.c.rp);
+    const off = T - this.even - dt; this.even = Math.abs(off) > 0.25 ? T : this.even + dt + off * (1 - Math.exp(-dt * 4)); // frames do not come at even times, positions should
+    for (const g of this.ghosts.values()) g.frame(dt, this.even, now, cam, clock); if (s.state === 'fly') this.knock(dt, now); this.mine ||= V(); this.mine.copy(this.c.rp);
     if (now - this.sentT >= (s.state === 'fly' || s.state === 'ready' ? RATE : 0.25) - 0.004 && T > -20 && !this.net.self?.away && (!this.watching || this.fin)) { this.sentT = now; this.send(T); }
   }
   send(T) {
