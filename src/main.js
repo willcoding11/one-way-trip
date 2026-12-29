@@ -20,6 +20,8 @@ import { Race } from './race.js';
 import { makePops, trickLine } from './pops.js';
 import { Blast } from './blast.js';
 import { Launcher } from './launcher.js';
+import { makeApp } from './app.js';
+import { makeMove } from './move.js';
 
 const $ = id => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), DOWN = V(0, -1, 0);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), rnd = (a, b) => a + Math.random() * (b - a), D = save.d;
@@ -67,7 +69,8 @@ const input = new Input($('view'), {
 let pausedAt = 0, loads = 0; // rooms with friends; stays out of the way until one is opened
 const race = new Race({ launcher, blast, gfx, fx, water, snd, missile, input, save, D, GAIN, fmt, num, msg, show, menu, go, rp, openShop: b => openShop(b), pan: p => pan(p), full, prefetch(id) { if (id) fetchLevel(id).catch(() => {}); }, resume() { setPause(false); }, pause() { setPause(true); }, shake(k) { shake = Math.max(shake, k); }, icon: id => skinIcon(skinById(id)), fetchLevel: id => fetchLevel(id),
   async load(id, meta) { await useLevel(id, levelOf(id).name); sim = new Sim(level.world, meta(level)); restart(true); },
-  free: { again: freeAgain, arena, tank }, get sim() { return sim; }, get level() { return level; }, get screen() { return screen; }, get acc() { return acc; } });
+  free: { again: freeAgain, arena, tank }, get sim() { return sim; }, get level() { return level; }, get screen() { return screen; }, get app() { return app; }, get acc() { return acc; } });
+const app = makeApp({ screen: () => screen, go, note: s => race.note(s), snd, esc: () => input.on.key('Escape') }); makeMove({ app, D, snd }); // app: only in the Android app
 document.body.classList.toggle('touch', input.touch);
 addEventListener('pointerdown', () => snd.unlock(), true);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (screen === 'fly') setPause(true); snd.suspend(true); } else snd.suspend(false); });
@@ -92,7 +95,7 @@ async function useLevel(id, name) {
   }
   fx.clear(); water.look(gfx.u); blast.reset(); arena.clear(); lv = levelOf(id); document.body.classList.toggle('free', !!level.meta.arena);
 }
-const isFull = () => !!document.fullscreenElement, canFull = !!(document.fullscreenEnabled && document.documentElement.requestFullscreen); let keepBars = false; // whoever left full screen by the button does not get it back with every launch
+const isFull = () => !!document.fullscreenElement, canFull = !window.OWT && !!(document.fullscreenEnabled && document.documentElement.requestFullscreen); let keepBars = false; // whoever left full screen by the button does not get it back with every launch
 const enterFull = () => document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
 function full() { if (input.touch && canFull && !isFull() && !keepBars) enterFull(); }
 function toggleFull() { if (isFull()) { keepBars = true; document.exitFullscreen().catch(() => {}); } else { keepBars = false; enterFull(); } }
@@ -153,7 +156,7 @@ function ringTick(dt) { if (!RING.down) return; if (!input.ring || !canEmote()) 
 
 // ---- screens
 for (const b of document.querySelectorAll('.list button')) b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') b.focus({ preventScroll: true }); });
-function show(s) { if (screen === 'shop' && s !== 'shop') shop.left(); screen = s; if (input.touch) document.activeElement?.blur(); document.body.dataset.screen = s; hints(); input.active = s === 'fly' && !race.watching; if (s !== 'fly') { ringUp(false); snd.hush(); } if (s !== 'load' && s !== 'fly' && !input.touch) $(s).querySelector(s === 'shop' ? '.good.sel' : s === 'board' ? '.row.cur' : 'button')?.focus({ preventScroll: false }); }
+function show(s) { if (screen === 'shop' && s !== 'shop') shop.left(); screen = s; if (input.touch) document.activeElement?.blur(); document.body.dataset.screen = s; hints(); input.active = s === 'fly' && !race.watching; if (s !== 'fly') { ringUp(false); snd.hush(); } if (s !== 'load' && s !== 'fly' && !input.touch) $(s).querySelector(s === 'shop' ? '.good.sel' : s === 'board' ? '.row.cur' : 'button')?.focus({ preventScroll: false }); app?.on(s); }
 // the next one without a time, first in the campaign that was played last
 const nextLevel = () => { const last = LEVELS.find(l => l.id === D.last), open = LEVELS.filter(l => !D.best[l.id]); return open.find(l => last && campOf(l) === campOf(last)) || open[0] || last || LEVELS[0]; };
 async function menu(s) { sim = null; blast.reset(); input.clear(); missile.stop(); if (document.body.dataset.menu !== '1' || level?.id !== 'green-halt') { await useLevel('green-halt', 'One Way Trip'); } fx.clear(); water.clear(); missile.setSkin(D.skin); menuT = 0; camSnap = true; nextIdle = rnd(3, 5); show(s); }
@@ -359,7 +362,7 @@ let manual = false;
 
 // ---- start
 apply(); snd.preload();
-(async () => { const s = await fetchLevel('green-halt'); level = null; await useLevel('green-halt', 'One Way Trip'); setSpot(s.meta); missile.setSkin(D.skin); fillHome(); const code = new URLSearchParams(location.search).get('room'); if (code) race.open(code); else show('home'); })().catch(e => { console.error(e); if (!$('lErr').textContent) $('lErr').textContent = window.DecompressionStream ? 'Something went wrong while loading. Reload the page to try again.' : 'This browser is too old for the game. Please update it.'; });
+(async () => { const s = await fetchLevel('green-halt'); level = null; await useLevel('green-halt', 'One Way Trip'); setSpot(s.meta); missile.setSkin(D.skin); fillHome(); const code = new URLSearchParams(location.search).get('room'); if (code === 'new') { race.url(''); go('room'); } else if (code) race.open(code); else show('home'); })().catch(e => { console.error(e); app?.failed(); if (!$('lErr').textContent) $('lErr').textContent = window.DecompressionStream ? 'Something went wrong while loading. Reload the page to try again.' : 'This browser is too old for the game. Please update it.'; });
 requestAnimationFrame(loop);
 // handle for the automated flight test
 window.owt = { race, launcher, get s() { return { sim, screen, level, D }; }, play, go, menu, gfx, missile, fx, blast, spot, setSpot, input, snd, step(dt) { update(dt); gfx.render(clock); race.draw(dt); }, set manual(v) { manual = v; }, set pilot(f) { pilot = f; }, set frozen(v) { frozen = v; }, arena, freeStart, view(p, l) { gfx.cam.position.set(...p); gfx.cam.lookAt(...l); gfx.render(clock); } };

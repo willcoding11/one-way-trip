@@ -1,0 +1,11 @@
+/* only in the Android app: the update screen */
+#upd{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;padding:var(--t) var(--r) var(--b) var(--l);background:rgba(12,11,10,.62)}
+#upd.on{display:flex}
+#upd::after{content:"";position:absolute;inset:0;background:var(--ink);opacity:0;pointer-events:none;transition:opacity .18s}#upd.dark::after{opacity:1}
+#upd .panel{width:min(600px,100%);background:var(--ink)}
+#uPct{margin-left:auto;color:var(--yel);font-size:26px;font-variant-numeric:tabular-nums}
+#uSky{display:block;width:100%;height:auto;image-rendering:pixelated}
+#upd footer{display:flex;align-items:center;gap:14px;padding:8px 18px;min-height:66px}
+#uNote{flex:1;margin:0;font-size:22px;line-height:1.1}
+#uLater{color:var(--dim);padding:10px 8px;font-size:23px}#uLater:active{color:var(--yel)}
+#upd [hidden]{display:none}

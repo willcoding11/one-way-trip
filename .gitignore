@@ -1,2 +1,4 @@
 node_modules/
 tools/_k.mjs
+android/build/
+*.jks
