@@ -82,6 +82,7 @@ export class Gfx {
       else if(id<8.5) col=vec3(.34,.2,.1)*(.7+.6*mid);
       else if(id<10.5){ col=id<9.5?vec3(.40,.09,.07):vec3(.75,.42,.05); float wy=vM.y; }
       else if(id<11.5){ col=vec3(1.,.72,.32); glow=2.2; }
+      else if(id>29.5&&id<34.5){ if(id<31.5) col=mix(id<30.5?vec3(.95,.34,.52):vec3(1.,.62,.72),vec3(1.,.80,.84),smoothstep(.35,.75,mid*.6+fine*.4)*.8)*(.72+.45*fine); else col=mix(vec3(.30,.05,.85),vec3(.05,.50,.95),big); glow=id<31.5?.2:.8+.3*sin(uTime*1.3+big*20.); } // blossom, crystal
       else if(id>15.5){ col=id<16.5?vec3(1.,.62,.04):id<17.5?vec3(.03,.27,1.):id<18.5?vec3(1.,.08,.62):vec3(.1,1.,.1); glow=1.9; }
       else if(id>14.5) col=vec3(.80,.62,.25)*(.72+.3*fine+.25*mid);
       else if(id>12.5){ col=id<13.5?vec3(.22,1.,.5):vec3(1.,.1,.05); glow=1.5; }
