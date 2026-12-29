@@ -26,7 +26,7 @@ const missile = new Missile(gfx.scene, {
   puff(p, s) { fx.cig(p, s); }, confetti(p) { fx.confetti(p); },
   end() { if (screen === 'fly' && sim?.landed && !sim.composed) { sim.composed = true; sim.award('COMPOSED', 50); } }, stop() { snd.cut('emote'); }
 });
-const GAIN = { clap: 3, sip: 2.4, snore: 2.2, lighter: 1.8, guitar: 0.6, thud: 0.7, crash: 0.7, exhale: 1.4 };
+const GAIN = { clap: 3, sip: 2.4, snore: 2.2, lighter: 1.8, guitar: 1.6, thud: 0.7, crash: 0.7, exhale: 1.4 };
 const tank = makeTank(), tube = makeTube(); gfx.scene.add(tank, tube);
 const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 8), new THREE.MeshBasicMaterial({ color: '#0a0f08', transparent: true, opacity: 0.4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); gfx.scene.add(shadow);
 
