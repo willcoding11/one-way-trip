@@ -251,7 +251,7 @@ export class Race {
     R.queue.forEach((x, i) => { const b = Q.children[i]; b.className = i === R.look ? 'on' : ''; b.disabled = !can; b.setAttribute('aria-label', `Round ${i + 1}: ${LEVELS.find(l => l.id === x)?.name || 'Random'}`); this.paint(b, x); });
     $('oRounds').textContent = `${R.queue.length} ${R.queue.length > 1 ? 'rounds' : 'round'}`; $('oTube').textContent = R.tube ? 'Same tube' : 'Own cannons'; for (const i of ['oLess', 'oMore', 'oMix', 'oSame', 'oTube']) $(i).disabled = !can; $('oLess').disabled ||= R.queue.length < 2; $('oMore').disabled ||= R.queue.length >= ROUNDS;
     $('oStart').hidden = !can; $('oWatch').hidden = R.phase !== 'race' && R.phase !== 'load';
-    const h = R.members.find(m => m.pid === R.host)?.name || ''; $('oWait').textContent = running ? `Round ${R.round} of ${R.queue.length} is on. You are in the next one.` : host ? (R.members.length < 2 ? 'Send your friends the link, or tell them the code.' : '') : `${h} sets up the match.`; if (this.c.screen === 'tally') this.foot();
+    const h = R.members.find(m => m.pid === R.host)?.name || ''; $('oWait').textContent = running ? `Round ${R.round} of ${R.queue.length} is on. You are in the next one.` : host ? (R.members.length < 2 ? 'Send your friends the link, or tell them the code.' : '') : `${h} sets up the match.`; if (this.c.screen === 'tally') { this.tally(); this.foot(); }
   }
   // a level's picture: three views side by side in one file, shown one after the other. A level without one gets a plan of its route
   paint(e, id) {
