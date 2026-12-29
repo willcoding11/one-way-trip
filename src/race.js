@@ -5,12 +5,15 @@ import { Net, WHY, REC, LIMIT, cleanCode, cleanName, letters, tab } from './net.
 import { LEVELS } from './data.js';
 import { Missile, EMOTES, makeTube } from './missile.js';
 import { lane } from './lanes.js';
+import { foresee } from './foresee.js';
 
 const $ = id => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), ZERO = V();
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), rnd = (a, b) => a + Math.random() * (b - a);
 const COLORS = ['#ffe21a', '#57c7ff', '#ff7a5c', '#8be06a', '#e59bff', '#ffb04a', '#6ff0d8', '#ff9ec4'], STATE = { ready: 0, fly: 1, dead: 2, done: 3, watch: 3 };
-const TOUCHING = 1.15, SAFE_START = 2.5, SAFE_BACK = 1.3, RATE = 0.05;
-const t1 = V(), t2 = V(), t3 = V(), t4 = V(), n = V(), a1 = V(), b1 = V();
+// knocks: each missile takes 0.65 of the speed they close in with, within these limits (m/s)
+const KNOCK = 0.65, KNOCK_MIN = 5, KNOCK_MAX = 22, FASTEST = 260;
+const TOUCHING = 1.15, SAFE_START = 2.5, SAFE_BACK = 1.3, RATE = 0.05, SOON = 0.02;
+const t1 = V(), t2 = V(), t3 = V(), t4 = V(), t5 = V(), n = V(), a1 = V(), b1 = V();
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
 // shortest way between two missiles, each a line of 1 m to both sides of p along d; returns the distance, out points from b to a
@@ -22,31 +25,37 @@ function apart(p, d, q, e, out) {
 // another player's missile
 class Ghost {
   constructor(c, m) {
-    this.c = c; this.pid = m.pid; this.slot = m.slot; this.skin = m.skin; this.p = V(); this.v = V(); this.a = V(); this.nose = V(0, 1, 0); this.pos = V(); this.prev = V(); this.dir = V(0, 1, 0); this.err = V(); this.push = V(); this.tail = V(); this.lastTail = V();
+    this.c = c; this.pid = m.pid; this.slot = m.slot; this.skin = m.skin; this.p = V(); this.v = V(); this.turn = V(); this.nose = V(0, 1, 0); this.ahead = V(0, 1, 0); this.pos = V(); this.prev = V(); this.dir = V(0, 1, 0); this.err = V(); this.push = V(); this.tail = V(); this.lastTail = V();
     this.t = -1e9; this.seen = -1e9; this.state = 0; this.flags = 0; this.em = 0; this.prog = this.rate = 0; this.hitT = -9; this.passT = -9; this.shown = false; this.near = 1e9;
     const far = () => clamp(1 - this.near / 45, 0, 1); this.m = new Missile(c.gfx.scene, { cue: (s, vol) => { const k = far(); if (k > 0.05) c.snd.play(s, vol * (c.GAIN[s] || 1) * k * k, 1, c.pan(this.pos)); }, puff: (p, s) => c.fx.cig(p, s), confetti: p => c.fx.confetti(p) }); this.m.setSkin(m.skin);
     const band = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.2, this.m.skin.sides || 12), new THREE.MeshLambertMaterial({ color: COLORS[m.slot], emissive: COLORS[m.slot], emissiveIntensity: 0.35 })); band.position.y = 0.62; this.m.body.add(band);
     this.tube = makeTube(); c.gfx.scene.add(this.tube); this.tag = el('div', 'tag px', m.name); this.tag.style.color = COLORS[m.slot]; $('tags').append(this.tag);
   }
-  place(s) { this.p.set(...s.p); this.pos.copy(this.p); this.prev.copy(this.p); this.nose.set(-Math.sin(s.yaw) * Math.cos(s.pitch || 0), Math.sin(s.pitch || 0), -Math.cos(s.yaw) * Math.cos(s.pitch || 0)); this.dir.copy(this.nose); this.tube.position.copy(this.p); this.tube.quaternion.setFromUnitVectors(UP, this.nose); }
+  place(s) { this.p.set(...s.p); this.pos.copy(this.p); this.prev.copy(this.p); this.nose.set(-Math.sin(s.yaw) * Math.cos(s.pitch || 0), Math.sin(s.pitch || 0), -Math.cos(s.yaw) * Math.cos(s.pitch || 0)); this.dir.copy(this.nose); this.ahead.copy(this.nose); this.tube.position.copy(this.p); this.tube.quaternion.setFromUnitVectors(UP, this.nose); }
   read(v, T, now) {
     const t = v.getFloat32(4), x = v.getFloat32(8), y = v.getFloat32(12), z = v.getFloat32(16); if (![t, x, y, z].every(Number.isFinite) || Math.abs(x) + Math.abs(y) + Math.abs(z) > 9000 || t <= this.t || t > T + 1) return;
-    const dt = t - this.t, f = v.getUint8(1), st = f & 3, was = this.state; t1.set(v.getInt16(20), v.getInt16(22), v.getInt16(24)).multiplyScalar(0.01); if (t1.length() > 220) t1.setLength(220);
-    if (dt < 0.4 && st === 1 && was === 1) { t2.copy(t1).sub(this.v).divideScalar(dt); if (t2.length() > 110) t2.setLength(110); this.a.lerp(t2, 0.6); } else this.a.set(0, 0, 0);
-    this.p.set(x, y, z); this.v.copy(t1); t1.set(v.getInt8(26), v.getInt8(27), v.getInt8(28)); if (t1.lengthSq() > 100) this.nose.copy(t1).normalize(); this.t = t; this.seen = now; this.flags = f; this.state = st; const pr = v.getUint16(30) / 20, r = (pr - this.prog) / dt; this.rate = dt < 0.5 && st === 1 && was === 1 && Math.abs(r) < 150 ? this.rate + (r - this.rate) * 0.4 : 0; this.prog = pr;
-    this.guess(T, t1); this.err.copy(this.pos).sub(t1); if (this.err.length() > 14 || was !== st || !this.shown) { this.err.set(0, 0, 0); this.prev.copy(t1); this.jump = true; }
+    const dt = t - this.t, f = v.getUint8(1), st = f & 3, was = this.state; t1.set(v.getInt16(20), v.getInt16(22), v.getInt16(24)).multiplyScalar(0.01); t1.clampLength(0, FASTEST);
+    const seen = was === 1 && this.shown; if (seen) { t2.copy(t1); t4.copy(this.guess(T, t5)).add(this.err); t1.copy(t2); } // where it would be shown right now
+    this.p.set(x, y, z); this.v.copy(t1); t1.set(v.getInt8(26), v.getInt8(27), v.getInt8(28)); if (t1.lengthSq() > 100) this.nose.copy(t1).normalize(); this.turn.set(v.getInt8(32), v.getInt8(33), v.getInt8(34)).multiplyScalar(0.04); this.t = t; this.seen = now; this.flags = f; this.state = st; const pr = v.getUint16(30) / 20, r = (pr - this.prog) / dt; this.rate = dt < 0.5 && st === 1 && was === 1 && Math.abs(r) < FASTEST ? this.rate + (r - this.rate) * 0.4 : 0; this.prog = pr;
+    this.guess(T, t5); if (seen) this.err.copy(t4).sub(t5); if (!seen || st !== 1 || this.err.length() > 14 + this.v.length() * 0.1) { this.err.set(0, 0, 0); this.prev.copy(t5); this.jump = true; }
     if (was === 1 && st === 2) this.c.far('crash', this.p, 0.75, () => { this.m.stop(); this.c.fx.boom(this.p, false, this.p.y - 6); }); if (was !== 3 && st === 3 && was) this.c.far('boom', this.p, 0.7, () => this.c.fx.boom(this.p, true, this.p.y - 1.2));
     const e = v.getUint8(2); if (e !== this.em) { this.em = e; const q = EMOTES[(e & 15) - 1]; if (q) this.m.play(q.id); else this.m.stop(); }
   }
-  guess(T, out) { const k = clamp(T - this.t, 0, 0.35), q = Math.min(k, 0.2); return out.copy(this.p).addScaledVector(this.v, k).addScaledVector(this.a, q * q / 2 + q * (k - q)); }
+  get on() { return !!(this.flags & 4) && this.state === 1; }
+  get landed() { return !!(this.flags & 16) || this.state !== 1; }
+  // never through a wall: past a surface it goes on along it
+  guess(T, out) {
+    foresee(this, this.c.sim.tune, T - this.t, out, this.ahead); const l = t1.copy(out).sub(this.p).length(); if (l < 0.3) return out; const h = this.c.level.world.ray(this.p, t1.divideScalar(l), l + 0.5);
+    if (h) { const d = t1.copy(out).sub(h.point).dot(h.normal); if (d < 0.5) out.addScaledVector(h.normal, 0.5 - d); } return out;
+  }
   along(T) { return this.prog + this.rate * clamp(T - this.t, 0, 0.5); }
   get solid() { return this.shown && this.state === 1 && !(this.flags & 32); }
   frame(dt, T, now, cam, clock) {
     const known = this.t > -1e8, fresh = now - this.seen < 1; this.tube.visible = T < 6; this.shown = this.state < 2 && (known ? fresh : T < 1); this.near = this.pos.distanceTo(cam.position);
     this.prev.copy(this.pos); if (known) { this.push.multiplyScalar(Math.exp(-dt * 6)); this.err.multiplyScalar(Math.exp(-dt * 9)).addScaledVector(this.push, dt); this.guess(T, this.pos).add(this.err); } if (this.jump) { this.prev.copy(this.pos); this.lastTail.copy(this.pos); this.jump = false; }
-    this.dir.lerp(this.nose, 1 - Math.exp(-dt * 14)).normalize(); const M = this.m; M.root.visible = this.shown && !(this.flags & 32 && T > SAFE_START && clock * 9 % 1 < 0.35); if (!this.shown) return;
-    M.update(dt, this.pos, this.dir, t1.setFromMatrixColumn(cam.matrixWorld, 0), clock); M.root.updateMatrixWorld(); M.tail(this.tail); const th = !!(this.flags & 4) && this.state === 1, bo = !!(this.flags & 8);
-    if (th && this.near < 260) this.c.fx.exhaust(this.lastTail, this.tail, this.dir, this.v, bo, M.skin.flame || 'fire', this.near > 90 ? dt * 0.5 : dt); this.lastTail.copy(this.tail); M.finMat.emissiveIntensity += ((th ? (bo ? 1.4 : 0.95) : 0) - M.finMat.emissiveIntensity) * (1 - Math.exp(-dt * 14));
+    this.dir.lerp(this.ahead, 1 - Math.exp(-dt * 20)).normalize(); const M = this.m; M.root.visible = this.shown && !(this.flags & 32 && T > SAFE_START && clock * 9 % 1 < 0.35); if (!this.shown) return;
+    M.update(dt, this.pos, this.dir, t1.setFromMatrixColumn(cam.matrixWorld, 0), clock); M.root.updateMatrixWorld(); M.tail(this.tail); const th = this.on;
+    if (th && this.near < 260) this.c.fx.exhaust(this.lastTail, this.tail, this.dir, this.v, false, M.skin.flame || 'fire', this.near > 90 ? dt * 0.5 : dt); this.lastTail.copy(this.tail); M.finMat.emissiveIntensity += ((th ? 1 : 0) - M.finMat.emissiveIntensity) * (1 - Math.exp(-dt * 20));
   }
   name(cam, w, h, behind) {
     const s = this.tag.style; if (!this.shown) { s.display = 'none'; return; } t1.copy(this.pos).applyMatrix4(cam.matrixWorldInverse); const d = -t1.z; t1.y += 1.5; t1.applyMatrix4(cam.projectionMatrix);
@@ -82,7 +91,7 @@ export class Race {
     if (this.on) this.cast(); if (phase === 'lobby' || phase === 'done') this.c.prefetch(R.level); this.fill();
   }
   async enter(watch) {
-    const R = this.net.R, race = this.race = R.race, me = this.net.self; this.on = true; this.watching = watch; this.loaded = this.closing = false; this.fin = null; this.safe = SAFE_START; this.last = 'ready'; this.sentT = 0; this.shotT = -9; this.count = 9; this.follow1 = null; this.emo = null; this.seq = 0; this.places = []; this.landT = 0; this.dismiss(); this.label('Checkpoint');
+    const R = this.net.R, race = this.race = R.race, me = this.net.self; this.on = true; this.watching = watch; this.loaded = this.closing = false; this.fin = null; this.safe = SAFE_START; this.last = 'ready'; this.waits = true; this.sentT = 0; this.shotT = -9; this.count = 9; this.follow1 = this.yaw = null; this.tilt = 0; this.look = V(); this.emo = null; this.seq = 0; this.places = []; this.landT = 0; this.dismiss(); this.label('Checkpoint');
     document.body.classList.toggle('race', true); document.body.classList.toggle('watch', watch);
     try { await this.c.load(R.level, l => ({ ...l.meta, start: lane(l.world, l.meta, me.slot) })); } catch (e) { if (e.message !== 'stale' && this.on && this.race === race) { this.leave(); this.err = 'Could not load that route.'; this.c.menu('room'); this.fill(); } return; }
     if (!this.on || this.race !== race) return; this.loaded = true; this.safe = Math.max(SAFE_START, this.T + SAFE_START); this.cast(); if (watch || this.net.R.fins.some(f => f.pid === this.net.pid)) this.watch(); else this.net.tell({ k: 'ready', race });
@@ -96,7 +105,7 @@ export class Race {
   dismiss() { for (const g of this.ghosts.values()) g.gone(); this.ghosts.clear(); }
   label(s) { for (const e of [$('cRestart'), document.querySelector('#pause [data-go=restart]')]) { e.textContent = s; e.setAttribute('aria-label', s); } }
   stop() { this.on = this.watching = false; this.dismiss(); this.label('Restart'); document.body.classList.remove('race', 'watch'); if (this.c.sim) { this.c.sim.state = 'watch'; this.c.missile.stop(); } }
-  show() { this.c.input.release(); this.opened = performance.now(); this.fill(); this.c.show('room'); document.activeElement?.blur?.(); }
+  show() { this.c.input.clear(); this.opened = performance.now(); this.fill(); this.c.show('room'); document.activeElement?.blur?.(); }
   leave() { this.stop(); this.net.leave(); this.busy = this.err = ''; this.waiting = ''; this.note('', 0.01); this.url(''); }
 
   // ---- called by the game loop
@@ -109,51 +118,57 @@ export class Race {
   frame(dt, clock) {
     const s = this.c.sim, T = this.T, now = performance.now() / 1000, cam = this.c.gfx.cam;
     if (s.state === 'ready') { const c = Math.ceil(-T); this.c.msg(c > 20 ? 'WAITING FOR THE OTHERS' : c > 3 ? 'GET READY' : String(c), 0.2); if (c < this.count) { if (c <= 3) this.c.snd.play('click', 0.35, c === 1 ? 0.8 : 0.7); this.count = c; } }
-    if (s.state === 'fly' && this.last === 'dead') this.safe = T + SAFE_BACK; this.last = s.state;
+    if (s.state === 'fly' && this.last === 'dead') this.waits = true; this.last = s.state;
+    if (s.state === 'fly' && this.waits) { if (s.landed) this.safe = Math.max(this.safe, T + SAFE_BACK); else this.waits = false; } // nobody is knocked off its start or respawn place before it took off
     const lt = this.landT; this.landT = s.state === 'fly' && s.landed && T > 4 ? lt + dt : 0; if (lt < 1.2 && this.landT >= 1.2) this.note(this.c.input.touch ? 'Thrust to take off again' : 'Space to take off again');
     const off = T - this.even - dt; this.even = Math.abs(off) > 0.25 ? T : this.even + dt + off * (1 - Math.exp(-dt * 4)); // frames do not come at even times, positions should
     for (const g of this.ghosts.values()) g.frame(dt, this.even, now, cam, clock); if (s.state === 'fly') this.knock(dt, now); this.mine ||= V(); this.mine.copy(this.c.rp);
-    if (now - this.sentT >= (s.state === 'fly' || s.state === 'ready' ? RATE : 0.25) - 0.004 && T > -20 && !this.net.self?.away && (!this.watching || this.fin)) { this.sentT = now; this.send(T); }
+    // how fast the nose turns, and a report at once when the thrust or the turning changes: that is what the others cannot foresee
+    this.nose0 ||= V(0, 1, 0); this.turn ||= V(); this.turn0 ||= V(); const h = s.time - this.time0; if (h > 0.004) { this.turn.crossVectors(this.nose0, s.nose).multiplyScalar(h < 0.2 ? 1 / h : 0).clampLength(0, 5); this.nose0.copy(s.nose); this.time0 = s.time; } else if (!(h >= 0)) this.time0 = s.time;
+    const news = s.state === 'fly' && (s.thrusting !== this.thrust0 || this.turn.distanceTo(this.turn0) > 1.5);
+    if (now - this.sentT >= (news ? SOON : s.state === 'fly' || s.state === 'ready' ? RATE : 0.25) - 0.004 && T > -20 && !this.net.self?.away && (!this.watching || this.fin)) { this.sentT = now; this.thrust0 = s.thrusting; this.turn0.copy(this.turn); this.send(T); }
   }
   send(T) {
     const s = this.c.sim, v = new DataView(this.buf), o = 2, m = this.c.missile, i16 = x => clamp(Math.round(x * 100), -32000, 32000); if (m.emote && (m.emote !== this.emo || m.t < this.emoT)) this.seq = (this.seq + 1) & 15; this.emo = m.emote; this.emoT = m.t;
-    v.setUint8(0, 1); v.setUint8(1, this.net.R.race & 255); v.setUint8(o, this.net.self.slot); v.setUint8(o + 1, STATE[s.state] | (s.thrusting ? 4 : 0) | (s.boosting ? 8 : 0) | (s.landed ? 16 : 0) | (T < this.safe ? 32 : 0)); v.setUint8(o + 2, m.emote ? EMOTES.indexOf(m.emote) + 1 | this.seq << 4 : 0);
-    v.setFloat32(o + 4, s.state === 'fly' ? s.time : T); s.pos.toArray().forEach((x, i) => v.setFloat32(o + 8 + i * 4, x)); s.vel.toArray().forEach((x, i) => v.setInt16(o + 20 + i * 2, s.state === 'fly' ? i16(x) : 0)); s.nose.toArray().forEach((x, i) => v.setInt8(o + 26 + i, Math.round(x * 127))); v.setUint16(o + 30, clamp(s.progS * 20, 0, 65535)); this.net.snap(this.buf);
+    v.setUint8(0, 1); v.setUint8(1, this.net.R.race & 255); v.setUint8(o, this.net.self.slot); v.setUint8(o + 1, STATE[s.state] | (s.thrusting ? 4 : 0) | (s.landed ? 16 : 0) | (T < this.safe ? 32 : 0)); v.setUint8(o + 2, m.emote ? EMOTES.indexOf(m.emote) + 1 | this.seq << 4 : 0);
+    v.setFloat32(o + 4, s.state === 'fly' ? s.time : T); s.pos.toArray().forEach((x, i) => v.setFloat32(o + 8 + i * 4, x)); s.vel.toArray().forEach((x, i) => v.setInt16(o + 20 + i * 2, s.state === 'fly' ? i16(x) : 0)); s.nose.toArray().forEach((x, i) => v.setInt8(o + 26 + i, Math.round(x * 127))); v.setUint16(o + 30, clamp(s.progS * 20, 0, 65535)); this.turn.toArray().forEach((x, i) => v.setInt8(o + 32 + i, Math.round(x * 25))); this.net.snap(this.buf);
   }
   // ---- knocks. Each browser moves only its own missile and tells the other one
   knock(dt, now) {
     const s = this.c.sim, T = this.T, me = this.c.rp, was = this.mine || me; if (T < this.safe) return;
     for (const g of this.ghosts.values()) {
-      if (!g.solid) continue; const d0 = g.pos.distanceTo(me); if (d0 < 7 && now - g.passT > 1.4 && t1.copy(s.vel).sub(g.v).length() > 24) { g.passT = now; this.c.snd.play('whoosh', 0.4, rnd(0.95, 1.2), this.c.pan(g.pos)); }
-      if (d0 > 9 || now - g.hitT < 0.35) continue; let hit = false; for (let k = 1; k <= 3 && !hit; k++) hit = apart(a1.lerpVectors(was, me, k / 3), s.nose, b1.lerpVectors(g.prev, g.pos, k / 3), g.dir, n) < TOUCHING; if (!hit) continue;
-      if (n.lengthSq() < 0.01) n.set(Math.cos(s.yaw), 0, -Math.sin(s.yaw)).multiplyScalar(this.net.self.slot > g.slot ? 1 : -1); n.normalize(); const j = clamp(-t1.copy(s.vel).sub(g.v).dot(n) * 0.8, 4.5, 16);
+      if (!g.solid) continue; const d0 = g.pos.distanceTo(me), rel = t1.copy(s.vel).sub(g.v).length(), way = t1.copy(me).sub(was).sub(t2.copy(g.pos).sub(g.prev)).length(), steps = clamp(Math.ceil(way / 0.7), 2, 14); if (d0 < 9 && now - g.passT > 1.4 && rel > 24) { g.passT = now; this.c.snd.play('whoosh', 0.4, rnd(0.95, 1.2), this.c.pan(g.pos)); }
+      if (d0 > 4 + way || now - g.hitT < 0.4) continue; let hit = false; for (let k = 1; k <= steps && !hit; k++) hit = apart(a1.lerpVectors(was, me, k / steps), s.nose, b1.lerpVectors(g.prev, g.pos, k / steps), g.dir, n) < TOUCHING; if (!hit) continue;
+      if (n.lengthSq() < 0.01) n.set(1, 0, 0).multiplyScalar(this.net.self.slot > g.slot ? 1 : -1); n.normalize(); const j = clamp(-t1.copy(s.vel).sub(g.v).dot(n) * KNOCK, KNOCK_MIN, KNOCK_MAX);
       g.hitT = now; this.shove(n, j, g); this.net.tell({ k: 'hit', to: g.slot, n: n.toArray().map(x => Math.round(x * 100) / 100), j: Math.round(j * 10) / 10 });
     }
   }
   shove(dir, j, g) {
-    const s = this.c.sim; s.vel.addScaledVector(dir, j); if (s.landed) { s.landed = false; s.vel.y = Math.max(s.vel.y, 5); this.c.missile.stop(); } s.nose.addScaledVector(dir, j / 45).normalize(); s.shieldT = s.time + 0.7; g.push.addScaledVector(dir, -j);
-    t4.copy(this.c.rp).add(g.pos).multiplyScalar(0.5); this.c.fx.bump(t4, dir); this.c.snd.play('bump' + (1 + Math.random() * 3 | 0), clamp(j / 14, 0.35, 0.9), rnd(0.88, 1.1)); this.c.shake(j / 26); if (this.c.input.touch) navigator.vibrate?.(25); this.knocks = (this.knocks || 0) + 1;
+    const s = this.c.sim; s.vel.addScaledVector(dir, j); if (s.landed) { s.landed = false; s.vel.y = Math.max(s.vel.y, 5); this.c.missile.stop(); } s.nose.addScaledVector(dir, j / 90).normalize(); s.shieldT = s.time + 0.9; g.push.addScaledVector(dir, -j);
+    t4.copy(this.c.rp).add(g.pos).multiplyScalar(0.5); this.c.fx.bump(t4, dir); this.c.snd.play('bump' + (1 + Math.random() * 3 | 0), clamp(j / 18, 0.35, 0.9), rnd(0.88, 1.1)); this.c.shake(j / 30); if (this.c.input.touch) navigator.vibrate?.(25); this.knocks = (this.knocks || 0) + 1;
   }
   hit(m) {
     const g = this.ghost(m.from), me = this.net.self; if (!g || !me || !Array.isArray(m.n) || !m.n.every(Number.isFinite) || m.n.length !== 3 || !Number.isFinite(m.j)) return; const now = performance.now() / 1000, s = this.c.sim;
     if (m.to !== me.slot) { if (g.shown && g.near < 90) this.c.far('bump1', g.pos, 0.5, () => this.c.fx.bump(g.pos, UP)); return; }
-    if (!s || s.state !== 'fly' || this.T < this.safe || now - g.hitT < 0.5 || g.pos.distanceTo(s.pos) > 12) return; t2.set(...m.n); if (t2.lengthSq() < 0.1) return; g.hitT = now; this.shove(t2.normalize().negate(), clamp(m.j, 0, 16), g);
+    if (!s || s.state !== 'fly' || this.T < this.safe || now - g.hitT < 0.5 || g.pos.distanceTo(s.pos) > 12 + t1.copy(s.vel).sub(g.v).length() * 0.3) return; t2.set(...m.n); if (t2.lengthSq() < 0.1) return; g.hitT = now; this.shove(t2.normalize().negate(), clamp(m.j, 0, KNOCK_MAX), g);
   }
   finish() { const s = this.c.sim; this.fin = { t: Math.floor(s.time * 100) / 100, style: s.style }; this.c.D.scrap += 40 + Math.round(s.style / 20); this.c.D.runs++; this.c.save.write(); this.net.tell({ k: 'fin', race: this.race, ...this.fin }); }
   // back to the last checkpoint, the clock keeps running
   reset() { if (this.c.screen === 'pause') this.c.resume(); if (this.c.sim?.state === 'fly') this.c.sim.crash('reset'); }
 
   // ---- watching
-  watch() { const s = this.c.sim; if (!this.on || !s) return; s.state = 'watch'; s.vel.set(0, 0, 0); this.watching = true; this.c.missile.stop(); this.c.input.release(); this.c.input.active = false; document.body.classList.add('watch'); }
-  next(d) { const l = this.order().filter(m => this.ghosts.get(m.slot)?.state < 3).map(m => m.slot); if (l.length) this.follow1 = l[(l.indexOf(this.follow1) + d + l.length) % l.length]; }
+  watch() { const s = this.c.sim; if (!this.on || !s) return; s.state = 'watch'; s.vel.set(0, 0, 0); this.watching = true; this.c.missile.stop(); this.c.input.clear(); this.c.input.active = false; document.body.classList.add('watch'); }
+  next(d) { const l = this.order().filter(m => this.ghosts.get(m.slot)?.state < 3).map(m => m.slot); this.yaw = null; if (l.length) this.follow1 = l[(l.indexOf(this.follow1) + d + l.length) % l.length]; }
   key(c) { if (!this.watching || !this.on) return false; if (['ArrowRight', 'ArrowDown', 'Space', 'KeyD'].includes(c)) this.next(1); else if (['ArrowLeft', 'ArrowUp', 'KeyA'].includes(c)) this.next(-1); else return false; return true; }
   // camera behind another missile, or around the tank when nobody is left
   follow(dt) {
     const c = this.c.gfx.cam, s = this.c.sim, W = this.c.level.world; if (!this.on) s.time += dt; let g = this.ghosts.get(this.follow1); if (!g || g.state === 3) { this.follow1 = this.order().map(m => m.slot).find(x => this.ghosts.get(x)?.state < 3) ?? null; g = this.ghosts.get(this.follow1); }
-    if (g && this.on) { this.look ||= g.dir.clone(); t1.copy(g.v.lengthSq() > 9 ? g.v : g.dir).normalize(); if (Math.abs(this.look.y) > 0.9) this.look.set(this.look.x, 0, this.look.z + 1e-3).normalize(); if (g.flags & 16) t1.set(this.look.x, 0, this.look.z).normalize(); else if (t1.y > 0.9) t1.copy(this.look); this.look.lerp(t1, 1 - Math.exp(-dt * 4)).normalize(); let far = 0; // straight behind if there is room, otherwise higher or to the side
+    if (g && this.on) { // turns with the flight, but slowly enough to follow when it reverses
+      const v = g.v, sp = v.length(), hs = Math.hypot(v.x, v.z); this.yaw ??= hs > 3 ? Math.atan2(-v.x, -v.z) : Math.hypot(g.dir.x, g.dir.z) > 0.1 ? Math.atan2(-g.dir.x, -g.dir.z) : this.c.level.meta.start.yaw; if (hs > 4 && !g.landed) { const e = Math.atan2(-v.x, -v.z) - this.yaw; this.yaw += clamp(Math.atan2(Math.sin(e), Math.cos(e)) * 2.6 * Math.min(1, hs / 20), -2.4, 2.4) * dt; }
+      const el = clamp(Math.atan2(g.landed ? 0 : v.y, Math.max(hs, 9)) * Math.min(1, sp / 18) * 0.6, -0.95, 0.65), q = Math.cos(this.tilt += (el - this.tilt) * (1 - Math.exp(-dt * 3.2))); this.look.set(-Math.sin(this.yaw) * q, Math.sin(this.tilt), -Math.cos(this.yaw) * q); let far = 0; // straight behind if there is room, otherwise higher or to the side
       for (const [up, side] of [[0.32, 0], [0.9, 0], [0.7, 1.2], [0.7, -1.2], [2.5, 0]]) { t2.set(-this.look.x - this.look.z * side, -this.look.y + up, -this.look.z + this.look.x * side).normalize(); const h = W.ray(g.pos, t2, 12), d = h ? h.distance - 0.6 : 11; if (d > far) { far = d; t3.copy(g.pos).addScaledVector(t2, d); } if (far > 5) break; }
-      if (far < 3) t3.copy(g.pos).addScaledVector(UP, 7); c.position.lerp(t3, c.position.distanceTo(t3) > 60 ? 1 : 1 - Math.exp(-dt * 12)); t4.copy(g.pos).addScaledVector(this.look, 6); }
-    else { const a = performance.now() / 1000 * 0.12, R = 22; this.look = null; t3.copy(s.target).add(t1.set(Math.sin(a) * R, 8, Math.cos(a) * R)); t4.copy(s.target).setY(s.target.y + 2.5); t2.copy(t3).sub(t4).normalize(); const h = W.ray(t4, t2, R); if (h) t3.copy(h.point).addScaledVector(t2, -1); c.position.lerp(t3, c.position.distanceTo(t3) > 60 ? 1 : 1 - Math.exp(-dt * 3)); }
+      if (far < 3) t3.copy(g.pos).addScaledVector(UP, 7); c.position.lerp(t3, c.position.distanceTo(t3) > 60 ? 1 : 1 - Math.exp(-dt * 16)); t4.copy(g.pos).addScaledVector(this.look, 6); }
+    else { const a = performance.now() / 1000 * 0.12, R = 22; this.yaw = null; t3.copy(s.target).add(t1.set(Math.sin(a) * R, 8, Math.cos(a) * R)); t4.copy(s.target).setY(s.target.y + 2.5); t2.copy(t3).sub(t4).normalize(); const h = W.ray(t4, t2, R); if (h) t3.copy(h.point).addScaledVector(t2, -1); c.position.lerp(t3, c.position.distanceTo(t3) > 60 ? 1 : 1 - Math.exp(-dt * 3)); }
     if (c.view) c.clearViewOffset(); c.up.copy(UP); c.lookAt(t4); c.fov = this.c.gfx.baseFov; c.updateProjectionMatrix(); this.c.rp.copy(c.position);
   }
 
@@ -172,7 +187,7 @@ export class Race {
     const end = (R.over || R.t0 + LIMIT) - this.net.now(); if (R.phase === 'race' && end < 41) box.append(el('div', 'left', `Ends in ${Math.max(0, Math.ceil(end))}`));
     if (this.watching) $('specName').textContent = this.ghosts.has(this.follow1) ? `Watching ${R.members.find(m => m.slot === this.follow1)?.name || ''}` : 'Waiting for the results';
   }
-  hint(touch) { return this.watching ? '' : touch ? '<span>The launch comes by itself. Aim with the stick</span>' : `<span>The launch comes by itself</span><br>${this.c.input.locked ? '' : '<span><b>Click</b> to steer with the mouse</span>'}<span><b>WASD</b> steer</span><span><b>Space</b> thrust</span><span><b>Shift</b> boost</span><span><b>Q</b> brake</span><span><b>R</b> back to the last checkpoint</span>`; }
+  hint(touch) { return this.watching ? '' : '<span>The clock starts by itself</span><br>' + (touch ? '<span>Left thumb turns the nose</span><span><b>Go</b> burns: tap it</span>' : '<span><b>Space</b> burns: tap it</span><span><b>Arrows</b> turn the nose</span><span><b>R</b> back to the last checkpoint</span>'); }
 
   // ---- room screen
   wire() {

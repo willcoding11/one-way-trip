@@ -5,7 +5,7 @@ import { Peer } from 'peerjs';
 import { LEVELS } from './data.js';
 import { SKINS } from './missile.js';
 
-export const MAX = 8, REC = 32, VERSION = 1;
+export const MAX = 8, REC = 36, VERSION = 2;
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', EPOCHS = 4, CLOSING = 40, IDLE = 20;
 export const LIMIT = 240;
 const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }] }; // no relay: none exists that is free, works and needs no account
