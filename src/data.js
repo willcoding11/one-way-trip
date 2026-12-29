@@ -37,7 +37,12 @@ export const LEVELS = [
   { id: 'undercroft', name: 'Undercroft', via: 'Go while the water is low', par: 23, camp: 2 },
   { id: 'orrery', name: 'Orrery', via: 'Through the gaps as they come round', par: 37, camp: 2 },
   { id: 'curtain-up', name: 'Curtain Up', via: 'Between the painted scenes', par: 20, camp: 2 },
-  { id: 'collider', name: 'Collider', via: 'Round and round the tube', par: 28, camp: 2 }
+  { id: 'collider', name: 'Collider', via: 'Round and round the tube', par: 28, camp: 2 },
+  { id: 'stone-rain', name: 'Stone Rain', via: 'Up the stairs, against the stones', par: 24, camp: 2 },
+  { id: 'going-up', name: 'Going Up', via: 'Never share a shaft with a lift', par: 26, camp: 2 },
+  { id: 'live-wire', name: 'Live Wire', via: 'Fly to the beat of the sparks', par: 29, camp: 2 },
+  { id: 'ice-run', name: 'Ice Run', via: 'All downhill. Stay fast', par: 35, camp: 2 },
+  { id: 'stormhold', name: 'Stormhold', via: 'Everything at once, then the dive', par: 37, camp: 2 }
 ];
 // Freestyle maps: open, no route and no finish. Everything else about one comes from its own file in tools/arenas/. Only what is listed here is offered
 export const ARENAS = [
