@@ -4,6 +4,7 @@ import { Vector3 } from 'three';
 import { moverBoxes } from './movers.js';
 import { nearest, at } from './route.js';
 import { VIEWS } from './data.js';
+import { launchOf, BARREL } from './launch.js';
 
 export const DT = 1 / 120;
 // Every number of the flight model. thrust, gravity: m/s2. turn: how fast the nose swings, rad/s. drag: per metre, top speed is about sqrt(thrust / drag).
@@ -25,21 +26,28 @@ export class Sim {
     Object.assign(this, {
       time: 0, tick: 0, state: 'ready', style: 0, crashes: 0, prog: 0, progS: 0, cp: 0, near: 99, contact: 0, topSpeed: 0, burns: 0, shieldT: 0, spotProg: 0,
       skim: 0, skimT: 0, skimD: 0, skimN: 99, scorch: 0, scorchT: 0, turn: 0, turnT: 0, threadCd: 0, threadIn: 0, fast: 0, fall: 0, lateS: -99, composed: false, lastTurn: -9, ev: [], log: {}
-    });
+    }); this.load();
   }
   // stand upright on the ground below p
   home(p, yaw) {
     const h = this.world.ray(_a.copy(p).setY(p.y + 1), DOWN, 200); this.pos.copy(p); if (h) this.pos.y = h.point.y + T.stand;
     this.vel.set(0, 0, 0); this.nose.copy(UP); this.view = yaw; this.side.set(Math.cos(yaw), 0, -Math.sin(yaw)); this.landed = true; this.thrusting = false; this.warn = 0; this.burn = null; this.spot.copy(this.pos); this.spotYaw = yaw;
   }
+  // into the barrel. It starts from there again until it stood somewhere else or passed a checkpoint
+  load() {
+    const s = this.meta.start, { pitch } = launchOf(this.meta.id), c = Math.cos(pitch); this.nose.set(-Math.sin(s.yaw) * c, Math.sin(pitch), -Math.cos(s.yaw) * c);
+    this.pos.y += BARREL.up - T.stand; this.pos.x += Math.sin(s.yaw) * BARREL.back; this.pos.z += Math.cos(s.yaw) * BARREL.back; this.pos.addScaledVector(this.nose, BARREL.sit); this.landed = false; this.barrel = true; this.shot = 0;
+  }
+  // shot: when it last left the barrel, on the clock of the flight, -9 if it started again from the ground
+  fire() { this.vel.copy(this.nose).multiplyScalar(launchOf(this.meta.id).speed); this.shot = this.time; this.emit('launch'); }
   emit(type, d = {}) { this.ev.push({ type, ...d }); }
   award(name, pts) {
     pts = Math.round(pts); if (pts < 4) return;
     this.style += pts; this.log[name] = (this.log[name] || 0) + pts; this.emit('style', { name, pts });
   }
-  launch() { if (this.state !== 'ready') return; this.state = 'fly'; this.emit('launch'); }
+  launch() { if (this.state !== 'ready') return; this.state = 'fly'; this.fire(); }
   respawn() { // back to the last pad or checkpoint, the clock keeps running
-    const q = this.spotProg; this.home(this.spot.clone(), this.spotYaw); this.prog = q; this.progS = this.route[q].s; this.state = 'fly'; this.contact = this.fall = 0; this.skim = this.scorch = this.turn = 0; this.emit('respawn');
+    const q = this.spotProg; this.home(this.spot.clone(), this.spotYaw); this.prog = q; this.progS = this.route[q].s; this.state = 'fly'; this.contact = this.fall = 0; this.skim = this.scorch = this.turn = 0; this.emit('respawn'); this.shot = -9; if (this.barrel) { this.load(); this.fire(); }
   }
   crash(reason) {
     if (this.state !== 'fly') return;
@@ -74,8 +82,8 @@ export class Sim {
   // inp: x -1..1 to the right, y -1..1 where + raises the nose, go burns
   step(inp) {
     this.tick++; if (this.state === 'dead' || this.state === 'done' || this.state === 'watch') { if (this.state === 'dead') this.time += DT; return; }
-    const x = clamp(inp.x || 0, -1, 1), y = clamp(inp.y || 0, -1, 1), on = !!inp.go, v = this.vel;
-    if (this.state === 'ready') { this.stand(x, y); return; }
+    const x = clamp(inp.x || 0, -1, 1), y = clamp(inp.y || 0, -1, 1), on = !!inp.go && this.time - this.shot >= BARREL.wait, v = this.vel;
+    if (this.state === 'ready') return;
     this.time += DT; if (on && !this.thrusting) { this.burns++; this.emit('burn'); } this.thrusting = on;
     if (this.landed) { if (!on) { this.stand(x, y); this.movers(); return; } this.landed = false; this.emit('takeoff'); }
     this.turnNose(x, y); const old = _c.copy(v).normalize();
@@ -148,7 +156,7 @@ export class Sim {
     if (!moving && n.y > 0.7 && mat !== 5 && !this.thrusting && upright && vn < T.land && slide < T.slide) {
       const h = this.world.ray(_a.copy(this.pos).addScaledVector(UP, 0.5), DOWN, 6);
       if (h) {
-        v.set(0, 0, 0); this.landed = true; this.pos.y = h.point.y + T.stand; if (!this.inWay(this.pos)) { this.spot.copy(this.pos); this.spotYaw = this.view; this.spotProg = this.prog; } this.emit('land', { hard: vn, mat });
+        v.set(0, 0, 0); this.landed = true; this.pos.y = h.point.y + T.stand; if (!this.inWay(this.pos)) { this.spot.copy(this.pos); this.spotYaw = this.view; this.spotProg = this.prog; this.barrel = false; } this.emit('land', { hard: vn, mat });
         if (this.fall > 26 && this.progS > this.lateS + 40) { this.award('LATE BURN', 60 + (this.fall - 26) * 6); this.lateS = this.progS; } this.fall = 0; return;
       }
     }
@@ -167,14 +175,14 @@ export class Sim {
     const cps = this.meta.checkpoints;
     while (near.d < 45 && this.cp < cps.length - 1 && this.progS > cps[this.cp + 1]) {
       this.cp++; const s = at(this.route, cps[this.cp]), g = this.world.ray(_a.set(...s.p), DOWN, 120);
-      if (g && g.mat !== 5) { this.spot.copy(g.point).y += T.stand; this.spotYaw = Math.atan2(-s.d[0], -s.d[2]); this.spotProg = s.i; } this.emit('checkpoint', { i: this.cp });
+      if (g && g.mat !== 5) { this.spot.copy(g.point).y += T.stand; this.spotYaw = Math.atan2(-s.d[0], -s.d[2]); this.spotProg = s.i; this.barrel = false; } this.emit('checkpoint', { i: this.cp });
     }
     const r = this.route[near.i], over = p.y - r[1] > (this.meta.ceil || 60) || Math.hypot(p.x - r[0], p.z - r[2]) > (this.meta.range || 130);
     if (over) { this.warn += dt; if (this.warn > T.outside) this.crash('airspace'); } else this.warn = Math.max(0, this.warn - dt * 0.5);
 
     const c = this.world.closest(p, 9); this.near = c ? c.distance : 99;
     this.nearPoint = c ? c.point : null;
-    if (this.landed) return;
+    if (this.landed || this.time - this.shot < 0.6) return; // the shot itself is no style
     if (sp > 26 && c && c.distance < 7.5) { this.skim += Math.pow(1.12 - c.distance / 7.5, 1.4) * sp * dt * 3.2; this.skimT = 0.28; this.skimD += dt; }
     if (sp > 32 && c) this.skimN = Math.min(this.skimN, c.distance);
     if ((this.skimT -= dt) <= 0 && this.skim) { if (this.skimD < 0.3 && this.skimN < 7.5) this.award('NEAR MISS', 30 + (7.5 - this.skimN) * 18); else this.award(this.skim > 180 ? 'WALL HUGGER' : 'SKIM', Math.min(this.skim, 450)); this.skim = this.skimD = 0; this.skimN = 99; }
