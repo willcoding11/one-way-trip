@@ -165,7 +165,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:26px;border:0;border-radiu
 #ring{position:fixed;left:50%;top:50%;margin:calc(var(--d)/-2);display:none;pointer-events:none}[data-screen=fly] #ring.on{display:block}
 #ringName{position:absolute;left:50%;top:100%;transform:translate(-50%,4px);font:400 24px/1 Jersey;white-space:nowrap}
 #ringKnob{display:none;position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;border-radius:50%;background:rgba(255,255,255,.55)}.touch #ringKnob{display:block}
-.touch #speed{right:auto;left:50%;transform:translateX(-50%);font-size:30px}
+#speed.low{color:#ff4a2a}.touch #speed{right:auto;left:50%;transform:translateX(-50%);font-size:30px}
 .touch #pops{bottom:auto;top:calc(var(--t) + 150px)}
 
 #load{position:fixed;inset:0;background:var(--ink);display:flex;align-items:flex-end;padding:0 0 max(var(--b),9vh) max(var(--l),7vw);opacity:0;pointer-events:none;transition:opacity .18s}

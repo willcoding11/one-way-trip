@@ -3,10 +3,11 @@ import { fmt, num, dec, NO_TIME } from './format.js';
 import * as THREE from 'three';
 import { Gfx } from './gfx.js';
 import { Fx, FLAMES } from './fx.js';
+import { Skim } from './skim.js';
 import { Missile, emoteById, groundSpot, makeTank, skinById } from './missile.js';
 import { makeShop, skinIcon } from './shop.js';
 import { drawRing } from './icons.js';
-import { Sim, DT, T } from './sim.js';
+import { Sim, DT, T, WET } from './sim.js';
 import { parseLevel, World } from './world.js';
 import { at } from './route.js';
 import { moverBoxes } from './movers.js';
@@ -23,7 +24,7 @@ import { Launcher } from './launcher.js';
 const $ = id => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), DOWN = V(0, -1, 0);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), rnd = (a, b) => a + Math.random() * (b - a), D = save.d;
 
-const gfx = new Gfx($('view')), fx = new Fx(gfx.scene, gfx.cam), snd = new Audio();
+const gfx = new Gfx($('view')), fx = new Fx(gfx.scene, gfx.cam), water = new Skim(gfx.scene, fx), wake = water.wake(), snd = new Audio();
 let screen = 'load', prevScreen = 'home', sim = null, level = null, lv = null, acc = 0, clock = 0, last = performance.now(), paused = false, deadT = 0, doneT = 0, shake = 0, menuT = 0, nextIdle = 5, splits = [], roomT = 0, roomV = 0, nearWas = 99, offT = 9, slow = 1, frozen = false;
 const pp = V(), pn = V(), rp = V(), rn = V(), right = V(), tail = V(), lastTail = V(), dir = V(), t1 = V(), t2 = V(), t3 = V(), boomAt = V();
 
@@ -64,7 +65,7 @@ const input = new Input($('view'), {
   up() { ringUp(); }, pick(i) { ringPick(i); }, tap() { snd.unlock(); skip(); }, device() { document.body.classList.toggle('touch', input.touch); hints(); }
 });
 let pausedAt = 0, loads = 0; // rooms with friends; stays out of the way until one is opened
-const race = new Race({ launcher, blast, gfx, fx, snd, missile, input, save, D, GAIN, fmt, num, msg, show, menu, go, rp, openShop: b => openShop(b), pan: p => pan(p), full, prefetch(id) { if (id) fetchLevel(id).catch(() => {}); }, resume() { setPause(false); }, pause() { setPause(true); }, shake(k) { shake = Math.max(shake, k); }, icon: id => skinIcon(skinById(id)), fetchLevel: id => fetchLevel(id),
+const race = new Race({ launcher, blast, gfx, fx, water, snd, missile, input, save, D, GAIN, fmt, num, msg, show, menu, go, rp, openShop: b => openShop(b), pan: p => pan(p), full, prefetch(id) { if (id) fetchLevel(id).catch(() => {}); }, resume() { setPause(false); }, pause() { setPause(true); }, shake(k) { shake = Math.max(shake, k); }, icon: id => skinIcon(skinById(id)), fetchLevel: id => fetchLevel(id),
   async load(id, meta) { await useLevel(id, levelOf(id).name); sim = new Sim(level.world, meta(level)); restart(true); },
   free: { again: freeAgain, arena, tank }, get sim() { return sim; }, get level() { return level; }, get screen() { return screen; }, get acc() { return acc; } });
 document.body.classList.toggle('touch', input.touch);
@@ -89,7 +90,7 @@ async function useLevel(id, name) {
     if (n !== loads) throw new Error('stale'); level = l; gfx.setLevel(level.meta, level.geo); const t = level.meta.target; tank.position.set(...t.p); tank.rotation.y = t.yaw || 0;
     const g = level.world.ray(t1.set(t.p[0], t.p[1] + 3, t.p[2]), t2.set(0, -1, 0), 14); if (g) tank.position.y = g.point.y + 1.28;
   }
-  fx.clear(); blast.reset(); arena.clear(); lv = levelOf(id); document.body.classList.toggle('free', !!level.meta.arena);
+  fx.clear(); water.look(gfx.u); blast.reset(); arena.clear(); lv = levelOf(id); document.body.classList.toggle('free', !!level.meta.arena);
 }
 const isFull = () => !!document.fullscreenElement, canFull = !!(document.fullscreenEnabled && document.documentElement.requestFullscreen); let keepBars = false; // whoever left full screen by the button does not get it back with every launch
 const enterFull = () => document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
@@ -102,7 +103,7 @@ async function play(id) {
   await useLevel(id, l.name); const s = A && level.meta.arena.starts.find(s => s.name === freeBest(id).start); sim = new Sim(level.world, s ? { ...level.meta, start: s } : level.meta); restart(true); launcher.aim(0); if (A) D.lastFree = id; else D.last = id; save.write();
 }
 function restart(fresh) {
-  if (race.on && fresh !== true) return race.reset(); if (!sim) return; if (sim.free && fresh !== true && sim.state !== 'ready') return freeAgain(); sim.reset(); sim.reset(); missile.stop(); fx.clear(); blast.reset(); splits = []; acc = deadT = doneT = 0; shake = 0; slow = 1; relaunch = true; input.clear(); cam.pitch = cam.side = 0; cam.far = 1; cam.snap = true; offT = 9; nearWas = 99; launcher.hull.scale.x = race.on ? 0.75 : 1; launcher.paint(race.on ? race.hull : '#4f6f86'); launcher.place(level.world, sim.meta.start, sim.meta.id); snap();
+  if (race.on && fresh !== true) return race.reset(); if (!sim) return; if (sim.free && fresh !== true && sim.state !== 'ready') return freeAgain(); sim.reset(); sim.reset(); missile.stop(); fx.clear(); water.clear(); blast.reset(); splits = []; acc = deadT = doneT = 0; shake = 0; slow = 1; relaunch = true; input.clear(); cam.pitch = cam.side = 0; cam.far = 1; cam.snap = true; offT = 9; nearWas = 99; launcher.hull.scale.x = race.on ? 0.75 : 1; launcher.paint(race.on ? race.hull : '#4f6f86'); launcher.place(level.world, sim.meta.start, sim.meta.id); snap();
   shownStyle = 0; $('style').lastChild.textContent = '0'; pops.clear(); comboEnd = 0; $('combo').className = ''; arena.set(level, sim, sim.free ? freeBest(level.id).found : null); $('split').textContent = ''; $('split').className = 'px'; msg(''); show('fly');
 }
 let shownStyle = 0;
@@ -155,7 +156,7 @@ for (const b of document.querySelectorAll('.list button')) b.addEventListener('p
 function show(s) { if (screen === 'shop' && s !== 'shop') shop.left(); screen = s; if (input.touch) document.activeElement?.blur(); document.body.dataset.screen = s; hints(); input.active = s === 'fly' && !race.watching; if (s !== 'fly') { ringUp(false); snd.hush(); } if (s !== 'load' && s !== 'fly' && !input.touch) $(s).querySelector(s === 'shop' ? '.good.sel' : s === 'board' ? '.row.cur' : 'button')?.focus({ preventScroll: false }); }
 // the next one without a time, first in the campaign that was played last
 const nextLevel = () => { const last = LEVELS.find(l => l.id === D.last), open = LEVELS.filter(l => !D.best[l.id]); return open.find(l => last && campOf(l) === campOf(last)) || open[0] || last || LEVELS[0]; };
-async function menu(s) { sim = null; blast.reset(); input.clear(); missile.stop(); if (document.body.dataset.menu !== '1' || level?.id !== 'green-halt') { await useLevel('green-halt', 'One Way Trip'); } fx.clear(); missile.setSkin(D.skin); menuT = 0; camSnap = true; nextIdle = rnd(3, 5); show(s); }
+async function menu(s) { sim = null; blast.reset(); input.clear(); missile.stop(); if (document.body.dataset.menu !== '1' || level?.id !== 'green-halt') { await useLevel('green-halt', 'One Way Trip'); } fx.clear(); water.clear(); missile.setSkin(D.skin); menuT = 0; camSnap = true; nextIdle = rnd(3, 5); show(s); }
 let camSnap = true;
 async function go(to) {
   if (screen === 'shop' && to === 'home' && shop.back) { snd.play('click', 0.28); return shop.back(); } if (race.go(to)) return;
@@ -215,6 +216,7 @@ function event(e) {
     case 'takeoff': missile.stop(); if (sim.time > 0.2) fx.puff(t1.copy(sim.pos).setY(sim.pos.y - 1.4), 16, 9, 1.6); break;
     case 'land': fx.puff(t1.copy(sim.pos).setY(sim.pos.y - 1.4), 16, 9, 1.7); snd.play('land', clamp(0.35 + e.hard / 18, 0.35, 1), rnd(0.94, 1.05)); if (e.hard > 2) squeak(); shake = Math.max(shake, e.hard / 40); break;
     case 'bump': if (e.vn > 2) { snd.play('bump' + (1 + Math.random() * 3 | 0), clamp(e.vn / 16, 0.12, 0.85), rnd(0.88, 1.1)); squeak(); fx.bump(t1.copy(sim.pos).addScaledVector(e.n, -0.5), e.n); shake = Math.max(shake, e.vn / 34); } break;
+    case 'skip': water.splash(sim.pos, sim.vel, sim.wetY, e.vn, sim.tide); snd.play('splash', clamp(e.vn / 32, 0.1, 0.45), rnd(1.25, 1.5)); shake = Math.max(shake, e.vn / 60); break;
     case 'crash': missile.stop(); boomAt.copy(sim.pos); fx.boom(sim.pos, false, sim.pos.y - 6); snd.play(e.reason === 'water' ? 'splash' : 'crash', 0.75, rnd(0.94, 1.05)); shake = 1; deadT = 0; msg(WHY[e.reason] || WHY.wall, 9); break;
     case 'door': snd.play('clank' + (1 + Math.random() * 4 | 0), 0.5, 0.7); break;
     case 'respawn': msg(''); snap(); cam.pitch = sim.steady().k ? cam.pitch : 0; break;
@@ -246,7 +248,7 @@ function showResult() {
 // ---- camera
 const spot = { p: V(), yaw: 0 };
 function setSpot(m) { const s = m.menu || {}; const q = s.p ? s : { p: at(m.route, 300).p, yaw: 0 }; spot.p.set(...q.p); spot.yaw = q.yaw; const h = level.world.ray(t1.copy(spot.p).setY(spot.p.y + 1), t2.set(0, -1, 0), 200); if (h) spot.p.y = h.point.y + T.stand; }
-const cam = { pitch: 0, side: 0, d: 9, far: 0, snap: false }; // far: 1 behind the launcher, 0 behind the missile
+const cam = { pitch: 0, side: 0, d: 9, far: 0, low: 0, roof: 0, snap: false }; // far: 1 behind the launcher, 0 behind the missile
 function flyCam(dt) {
   const c = gfx.cam, v = sim.vel, sp = v.length(), hs = Math.hypot(v.x, v.z), ease = k => 1 - Math.exp(-dt * k), l = input.look; right.set(Math.cos(sim.view), 0, -Math.sin(sim.view));
   // looks up and down along the flight, and a little to the side the nose points to
@@ -259,7 +261,12 @@ function flyCam(dt) {
    const roof = level.world.ray(rp, UP, up + 0.5); if (roof) t1.y = rp.y + Math.max(0.2, roof.distance - 0.5);
   let d = (tall ? 11 : 9.5) + W('back') + Math.min(5, sp * 0.03) + behind * 3.6; const h = sim.doors.ray(t1, t2.copy(dir).negate(), d + 0.6); if (h) d = Math.max(1.4, h.distance - 0.6); if (cam.snap) { cam.d = d; cam.snap = false; } cam.d += (d - cam.d) * ease(d < cam.d ? 26 : 4);
   c.position.copy(t1).addScaledVector(dir, -cam.d); const w = level.world.closest(c.position, 0.45); if (w) c.position.add(t2.copy(c.position).sub(w.point).normalize().multiplyScalar(0.45 - w.distance));
-  c.up.copy(UP); c.lookAt(t1.copy(c.position).add(dir)); c.fov = gfx.baseFov + clamp((sp - 25) / 70, 0, 1) * 11; lens(tall ? 0.12 : 0.04); doShake(dt);
+  under(dt, c.position); c.up.copy(UP); c.lookAt(t1.copy(c.position).add(dir)); c.fov = gfx.baseFov + clamp((sp - 25) / 70, 0, 1) * 11; lens(tall ? 0.12 : 0.04); doShake(dt);
+}
+// skimming under something that moves: the camera goes under it too
+function under(dt, c) {
+  let on = false; if (sim.wet > 0) for (const m of level.meta.movers || []) if (m.mat !== 5) for (const b of moverBoxes(m, sim.time)) { const e = k => Math.abs(b.q[0][k]) * b.h[0] + Math.abs(b.q[1][k]) * b.h[1] + Math.abs(b.q[2][k]) * b.h[2], y = b.c[1] - e(1); if (y > rp.y && y < rp.y + 4 && [rp, c].some(p => Math.abs(p.x - b.c[0]) < e(0) + 1 && Math.abs(p.z - b.c[2]) < e(2) + 1)) { cam.roof = on ? Math.min(cam.roof, y) : y; on = true; } }
+  cam.low += ((on ? 1 : 0) - cam.low) * (1 - Math.exp(-dt * (on ? 40 : 6))); if (cam.low > 0.01) c.y += (Math.min(c.y, Math.max(rp.y + 0.1, cam.roof - 0.35)) - c.y) * cam.low;
 }
 // ring: the direction it moves in right now. dots: where it goes from here with the motor off, and what it hits, green where it can stand
 const N = 13, dots = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ fog: false, depthTest: false, transparent: true, opacity: 0.85 }), N + 1); dots.renderOrder = 20; dots.frustumCulled = false; dots.count = 0;
@@ -271,7 +278,7 @@ function path() {
   ring.visible = l0 > 5; ring.position.copy(p).addScaledVector(v, 45 / l0); ring.quaternion.copy(q); ring.scale.setScalar(eye.distanceTo(ring.position) * 0.019); ring.material.opacity = clamp((l0 - 5) / 10, 0, 1);
   for (let i = 0; i < N; i++) {
     v.multiplyScalar(1 - T.drag * v.length() * h); v.y -= T.gravity * h; const l = v.length() * h, hit = sim.doors.ray(p, t3.copy(v).normalize(), l + 0.5);
-    if (hit) { const ok = hit.normal.y > 0.7 && hit.mat !== 5 && -v.dot(hit.normal) < T.land; dots.setMatrixAt(n, MX.compose(t3.copy(hit.point).addScaledVector(hit.normal, 0.2), q, SC.setScalar(clamp(eye.distanceTo(hit.point) * 0.035, 0.5, 5)))); dots.setColorAt(n++, ok ? GREEN : RED); break; }
+    if (hit) { const ok = hit.mat === 5 ? sim.carries(v, hit.normal) : hit.normal.y > 0.7 && -v.dot(hit.normal) < T.land; dots.setMatrixAt(n, MX.compose(t3.copy(hit.point).addScaledVector(hit.normal, 0.2), q, SC.setScalar(clamp(eye.distanceTo(hit.point) * 0.035, 0.5, 5)))); dots.setColorAt(n++, ok ? GREEN : RED); break; }
     p.addScaledVector(v, h); if ((skip -= l) > 0) continue; dots.setMatrixAt(n, MX.compose(p, q, SC.setScalar(eye.distanceTo(p) * (0.013 - i * 0.0004)))); dots.setColorAt(n++, WHITE);
   }
   dots.count = n; dots.instanceMatrix.needsUpdate = true; if (dots.instanceColor) dots.instanceColor.needsUpdate = true;
@@ -293,6 +300,7 @@ function flightSound(dt) {
   const v = sim.vel.length(), th = sim.thrusting && sim.state === 'fly', k = clamp((v - 8) / 85, 0, 1);
   snd.loop('engine', th ? 0.5 : 0, 0.96 + k * 0.14, th ? 9000 : 900, th ? 0.012 : 0.035); snd.loop('rumble', th ? 0.42 : 0, 0.95 + k * 0.1, 18000, th ? 0.02 : 0.06);
   const near = sim.near < 6 ? 1 - sim.near / 6 : 0; snd.loop('wind', sim.landed ? 0.05 : Math.pow(k, 1.5) * (0.75 + near * 0.5) + 0.02, 0.72 + k * 0.6, 700 + k * 9000 + near * 4000, 0.09); snd.loop('scrape', sim.contact > 0 && v > 8 ? 0.4 : 0, 0.8 + k * 0.5, 9000, 0.03);
+  if (sim.wet > 0) water.hiss(v); snd.loop('spray', water.hear * 0.75, 0.8 + water.hear * 0.45, 3500 + water.hear * 12000, 0.05); water.hear = 0;
   let tr = 0; for (const m of level.meta.movers || []) if (m.type === 'train') for (const q of moverBoxes(m, sim.time)) tr = Math.max(tr, 1 - Math.hypot(q.c[0] - rp.x, q.c[1] - rp.y, q.c[2] - rp.z) / 95); snd.loop('train', tr > 0 ? tr * tr * 0.8 : 0, 1, 1200 + tr * 12000, 0.1);
   if (nearWas > 6 && sim.near < 4.5 && v > 32) { snd.play('whoosh', clamp((v - 20) / 70, 0.2, 0.75), rnd(0.9, 1.2), sim.nearPoint ? pan(sim.nearPoint) : 0); nearWas = sim.near; } else if (sim.near > 8) nearWas = 99; else if (sim.near < 4.5) nearWas = sim.near;
   if ((roomT -= dt) < 0) { roomT = 0.15; let n = 0; for (const d of [[0, 1, 0], [1, 0.3, 0], [-1, 0.3, 0], [0, 0.3, 1], [0, 0.3, -1]]) { const h = level.world.ray(rp, t1.set(...d).normalize(), 26); if (h) n += (d[1] === 1 ? 2 : 1) * (1 - h.distance / 40); } roomV += (clamp((n - 1.6) / 3, 0, 1) - roomV) * 0.4; snd.room(roomV * 0.7); }
@@ -319,6 +327,7 @@ let relaunch = false, pilot = null;
 function freeBack() { blast.reset(); doneT = 0; skipped = false; sim.respawn(); cam.snap = true; drain(); }
 function fly(dt) {
   const s = sim, on = s.state === 'fly' || s.state === 'ready', bt = blast.update(dt); missile.root.visible = on; document.body.classList.toggle('hit', s.state === 'done'); launcher.update(dt); dots.count = 0; ring.visible = false;
+  wake.step(dt, s.state === 'fly' && s.wet > 0, rp, s.vel, s.wetY, s.wet > 0 ? s.tide : null, s.time); water.update(dt, s.time);
   if (s.state === 'watch') { shadow.visible = false; gfx.flame.intensity = 0; race.follow(dt); doShake(dt); blast.lamp(gfx.flame); fx.tips(missile.tips(), false); fx.update(dt); return; }
   if (s.state === 'done') { // the last metres into the tank, then the view of the wreck
     if (blast.held) { missile.root.visible = true; if (blast.state === 'show') blast.pose(missile, dt, clock); else missile.update(dt, blast.mp, blast.mn, right, clock); } blast.camera(dt, s.view, screen === 'result'); if (!blast.still) doShake(dt); gfx.flame.intensity = 0; blast.lamp(gfx.flame); shadow.visible = false; fx.tips(missile.tips(), false); fx.update(bt); return;
@@ -336,7 +345,7 @@ const blocked = p => { t1.set(...p).sub(sim.pos); const l = t1.length(); return 
 const S3 = V(), guideP = V(); let guide = 0, guideT = 0;
 function hud(dt) {
   if (screen !== 'fly') return; const s = sim; if (s.free) comboTick(dt); if (race.on) race.tags(); $('time').textContent = fmt(race.on ? race.face(s.time) : s.time); if (shownStyle !== s.style) { shownStyle = Math.min(s.style, shownStyle + Math.max(1, Math.ceil((s.style - shownStyle) * Math.min(1, dt * 14)))); $('style').lastChild.textContent = num(shownStyle); }
-  $('speed').firstChild.textContent = Math.round(s.vel.length());
+  $('speed').firstChild.textContent = Math.round(s.vel.length()); $('speed').classList.toggle('low', s.wet > 0 && s.vel.length() < WET.speed + 6);
   if (splitT > 0 && (splitT -= dt) <= 0) $('split').textContent = ''; if (s.free?.out && s.state === 'fly') msg('EDGE OF THE MAP', 0.3); else if (s.warn > 0.1 && s.state === 'fly') msg(`TURN BACK ${dec(Math.max(0, T.outside - s.warn), 1)}`, 0.1, 'warn'); else if (msgT > 0 && (msgT -= dt) <= 0) msg('');
   // marker: the furthest point of the route it can see from here without a gap in between, then the tank. The number is the way still to go
   const m = $('mark'), R = level.meta.route, len = R.at(-1).s; if (!D.set.guide || s.state !== 'fly' || s.free) { m.style.display = 'none'; return; }

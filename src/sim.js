@@ -5,11 +5,14 @@ import { moverBoxes } from './movers.js';
 import { Doors } from './doors.js';
 import { nearest, at } from './route.js';
 import { Tricks } from './tricks.js';
-import { VIEWS } from './data.js';
+import { VIEWS, THEMES } from './data.js';
 import { launchOf, BARREL } from './launch.js';
 import { Free } from './free.js';
 
 export const DT = 1 / 120;
+// Water carries whoever comes in fast and flat, everybody else sinks. speed: m/s along the surface it takes, all the way. slope: down for each metre along, about 30 degrees. down: the most it takes straight down
+// hop: how much of the fall comes back up, for a fall of more than soft, up to top m/s. grip: speed lost along the surface for each m/s pressed into it
+export const WET = { speed: 32, slope: 0.577, down: 24, soft: 3, hop: 0.35, top: 6, grip: 0.12 };
 // Every number of the flight model. thrust, gravity: m/s2. turn: how fast the nose swings, rad/s. drag: per metre, top speed is about sqrt(thrust / drag).
 // crash: m/s straight into a surface. land, slide: the most it can touch down with, down and along the ground. stand: height of its middle on its fins. outside: seconds allowed out of the airspace
 export const T = { thrust: 64, gravity: 25, turn: 4.4, drag: 0.0017, crash: 21, land: 15, slide: 16, stand: 1.45, outside: 1.6, radius: 0.5, len: 0.95 };
@@ -23,13 +26,14 @@ export class Sim {
     this.world = world; this.meta = meta; this.route = meta.route; this.tune = T; this.views = VIEWS[meta.id] || []; this.doors = new Doors(meta, world);
     this.pos = V(); this.vel = V(); this.nose = V(); this.side = V(); this.spot = V(); this.ev = []; // side: the axis up/down turns about
     this.target = new Vector3(...meta.target.p); this.tricks = new Tricks(this); this.free = meta.arena ? new Free(this) : null; // free: an open map without a route
+    this.lava = !!(meta.theme?.lava || THEMES[meta.theme]?.lava); // looks like water in the level file, carries nobody
     this.reset();
   }
   reset() {
     const s = this.meta.start; this.home(V(...s.p), s.yaw);
     Object.assign(this, {
       time: 0, tick: 0, state: 'ready', style: 0, crashes: 0, prog: 0, progS: 0, cp: 0, near: 99, contact: 0, topSpeed: 0, burns: 0, shieldT: 0, spotProg: 0,
-      skim: 0, skimT: 0, skimD: 0, skimN: 99, skimV: 0, scorch: 0, scorchT: 0, turn: 0, turnT: 0, threadCd: 0, threadIn: 0, fast: 0, fall: 0, lateS: -99, composed: false, lastTurn: -9, ev: [], log: {}
+      skim: 0, skimT: 0, skimD: 0, skimN: 99, skimV: 0, scorch: 0, scorchT: 0, turn: 0, turnT: 0, threadCd: 0, threadIn: 0, fast: 0, fall: 0, lateS: -99, composed: false, lastTurn: -9, wet: 0, tide: null, ride: 0, rideT: 0, rideGo: null, ev: [], log: {}
     }); this.doors.n = 0; this.tricks.reset(); if (this.free) { this.free.prev = null; for (const q of this.free.targets) q.back = 0; } this.load();
   }
   // stand upright on the ground below p
@@ -51,7 +55,7 @@ export class Sim {
   }
   launch() { if (this.state !== 'ready') return; this.state = 'fly'; this.fire(); }
   respawn() { // back to the last pad or checkpoint, the clock keeps running
-    const q = this.spotProg; this.home(this.spot.clone(), this.spotYaw); this.prog = q; this.progS = this.route[q].s; this.doors.from(this.progS); this.state = 'fly'; this.contact = this.fall = 0; this.skim = this.scorch = this.turn = 0; this.emit('respawn'); this.shot = -9; if (this.barrel) { this.load(); this.fire(); }
+    const q = this.spotProg; this.home(this.spot.clone(), this.spotYaw); this.prog = q; this.progS = this.route[q].s; this.doors.from(this.progS); this.state = 'fly'; this.contact = this.fall = 0; this.skim = this.scorch = this.turn = this.wet = this.rideT = 0; this.emit('respawn'); this.shot = -9; if (this.barrel) { this.load(); this.fire(); }
   }
   crash(reason) {
     if (this.state !== 'fly') return;
@@ -102,7 +106,7 @@ export class Sim {
       const w = Math.acos(clamp(old.dot(_b.copy(v).normalize()), -1, 1)) / DT;
       if (w > 1.05) { this.turn += (w - 0.8) * sp * DT * 1.5; this.turnT = 0.25; this.lastTurn = this.time; }
     }
-    this.contact = Math.max(0, this.contact - DT);
+    this.contact = Math.max(0, this.contact - DT); this.wet = Math.max(0, this.wet - DT);
     this.move(); this.turnView(); if (this.state !== 'fly') return;
     this.tricks.step(x, y, T.turn * DT, DT); if (this.tick % 4 === 0) this.score(DT * 4); if (this.state !== 'fly') return;
     if (this.free) return this.free.step(DT);
@@ -141,6 +145,7 @@ export class Sim {
         if (e > 0) { inside = false; D += e * e; q[i] = Math.sign(x) * e; }
         if (-e < best) { best = -e; bi = i; sg = Math.sign(x) || 1; }
       }
+      if (b.m === 5 && !b.kill && this.float(m, b)) { if (this.state !== 'fly') return; continue; }
       if (inside || D < r * r) {
         if (b.m === 5 || b.kill) { this.crash(b.kill ? 'arc' : 'water'); return; }
         if (inside) { _n.set(...b.q[bi]).multiplyScalar(sg); p.addScaledVector(_n, best + r); }
@@ -155,6 +160,20 @@ export class Sim {
         if (this.state !== 'fly') return;
       }
     }
+  }
+  // would water with its surface facing n carry it at the speed v
+  carries(v, n) { const vn = -v.dot(n), along = Math.sqrt(Math.max(0, v.lengthSq() - vn * vn)); return !this.lava && n.y > 0.7 && along >= WET.speed && vn <= Math.min(WET.down, along * WET.slope); }
+  // along the surface, or off it again in a flat hop
+  plane(n, vn) {
+    const v = this.vel; v.addScaledVector(n, vn); const l = v.length(); v.multiplyScalar(Math.max(0, 1 - WET.grip * vn / l)); if (vn > WET.soft) { v.addScaledVector(n, Math.min(WET.top, vn * WET.hop)); this.emit('skip', { vn }); }
+    this.wet = 0.2; this.wetY = this.pos.y - T.radius - Math.abs(this.nose.y) * T.len;
+  }
+  // water that rises and falls, b: where it is now. Carries like any other, and lifts, but not into a ceiling
+  float(m, b) {
+    const p = this.pos, top = b.c[1] + b.h[1], r = T.radius + 0.25 + Math.abs(this.nose.y) * T.len, up = top + r - p.y; if (up <= 0 || up > r + 0.6 || Math.abs(p.x - b.c[0]) > b.h[0] || Math.abs(p.z - b.c[2]) > b.h[2]) return false;
+    const n = moverBoxes(m, this.time + DT)[0], rise = (n.c[1] - b.c[1]) / DT; this.vel.y -= rise; const vn = -this.vel.y, ok = this.carries(this.vel, UP);
+    if (ok && this.world.ray(p, UP, up + T.radius)) { this.vel.y += rise; this.crash('water'); return true; }
+    if (ok) { p.y += up + 0.002; if (vn > 0) this.plane(UP, vn); this.tide = m; this.wetY = top; } this.vel.y += rise; return ok;
   }
   // the way on from here: with one floor over the other, a start facing back is a start facing lost
   wayYaw() { const { d } = at(this.route, this.progS + 14); return Math.hypot(d[0], d[2]) > 0.3 ? Math.atan2(-d[0], -d[2]) : this.view; }
@@ -172,7 +191,7 @@ export class Sim {
         if (this.fall > 26 && (this.free ? this.time > this.lateS + 2 : this.progS > this.lateS + 40)) { this.tricks.pay('LATE BURN', 60 + (this.fall - 26) * 6); this.lateS = this.free ? this.time : this.progS; } this.fall = 0; if (this.free) this.tricks.bank(); return;
       }
     }
-    if (mat === 5) { this.crash('water'); return; } // it does not float
+    if (mat === 5) { if (this.carries(v, n)) { this.plane(n, vn); this.tide = null; } else this.crash('water'); return; }
     if (vn > T.crash + (shield && !moving ? 22 : 0)) { this.crash(moving ? 'mover' : 'wall'); return; }
     this.landed = false; v.addScaledVector(n, vn * 1.2); // barely bounces
     if (slide > 0.1) v.addScaledVector(_h, -Math.min(0.5, 0.25 * vn / slide)); // friction
@@ -198,7 +217,8 @@ export class Sim {
     const c = this.world.closest(p, 9); this.near = c ? c.distance : 99;
     this.nearPoint = c ? c.point : null;
     if (this.landed || this.time - this.shot < 0.6) return; // the shot itself is no style
-    if (sp > 26 && c && c.distance < 7.5) { this.skim += Math.pow(1.12 - c.distance / 7.5, 1.4) * sp * dt * 3.2; this.skimT = 0.28; this.skimD += dt; }
+    if (this.wet > 0) this.surf(sp * dt); else if ((this.rideT -= dt) <= 0) { this.ride = 0; this.rideGo = null; }
+    if (sp > 26 && c && c.distance < 7.5 && !(this.wet > 0 && c.mat === 5)) { this.skim += Math.pow(1.12 - c.distance / 7.5, 1.4) * sp * dt * 3.2; this.skimT = 0.28; this.skimD += dt; }
     if (sp > 32 && c && c.distance < this.skimN) { this.skimN = c.distance; this.skimV = sp; }
     if ((this.skimT -= dt) <= 0 && this.skim) { if (this.skimD * this.skimV < 22 && this.skimN < 5) this.tricks.pay('NEAR MISS', (20 + (5 - this.skimN) * 22) * clamp(this.skimV / 45, 0.6, 1.6)); /* past something, not along it */ else this.tricks.pay(this.skim > 180 ? 'WALL HUGGER' : 'SKIM', Math.min(this.skim, 450)); this.skim = this.skimD = 0; this.skimN = 99; }
     if (this.thrusting && sp > 15) {
@@ -217,6 +237,8 @@ export class Sim {
       if (m < 21) { if ((this.threadIn = (this.threadIn || 0) + dt) > 0.03) { this.tricks.pay('THREADED', 40 + (21 - m) * 12); this.threadCd = 1.4; this.threadIn = 0; } } else this.threadIn = 0;
     }
   }
+  // skimming water pays by the metre, short hops belong to the same ride
+  surf(d) { if (this.skimD < 0.5) { this.skim = this.skimD = 0; this.skimN = 99; } /* no near miss with what it lands on */ this.rideT = 0.7; const n = Math.floor(this.ride / 25); if (Math.floor((this.ride += d) / 25) > n) this.rideGo = this.tricks.pay('WATER SKIM', Math.min(500, this.ride * 1.6), this.rideGo) || this.rideGo; }
   flush() { // bank whatever style is still building up
     if (this.skim) this.tricks.pay('SKIM', Math.min(this.skim, 450)); if (this.scorch) this.tricks.pay('SCORCH', Math.min(this.scorch, 360));
     if (this.turn > 22) this.tricks.pay('HARD TURN', Math.min(this.turn * 1.3, 320)); this.skim = this.scorch = this.turn = 0;

@@ -9,7 +9,7 @@ const grow = n => Math.pow(n, 1.6);
 export const flipPts = (kind, n) => FLIP[kind] * (grow(Math.min(n, 5)) + (grow(5) - grow(4)) * 1.5 * (1 - Math.pow(0.6, Math.max(0, n - 5)))); // each turn in one go pays more than the one before, from the sixth on less and less: spinning on the spot is no income
 const TIMES = ['', '', 'DOUBLE ', 'TRIPLE ', 'QUADRUPLE '], flipName = (kind, n) => `${TIMES[n] ?? n + 'X '}${kind.toUpperCase()} FLIP`;
 // what the same trick pays the next time in one run, as a share of the time before
-const AGAIN = 0.6, SOFTER = { SKIM: 0.85, SCORCH: 0.85, 'HARD TURN': 0.85, 'FLAT OUT': 0.85, THREADED: 0.8, 'NEAR MISS': 0.8, 'WALL HUGGER': 0.8, 'LATE BURN': 0.8 };
+const AGAIN = 0.6, SOFTER = { SKIM: 0.85, SCORCH: 0.85, 'HARD TURN': 0.85, 'FLAT OUT': 0.85, THREADED: 0.8, 'NEAR MISS': 0.8, 'WALL HUGGER': 0.8, 'WATER SKIM': 0.7, 'LATE BURN': 0.8 };
 const LOOSE = new Set(['SKIM', 'SCORCH', 'HARD TURN', 'FLAT OUT']); // come by themselves in any fast flight: they pay, but are no part of a combo
 const WINDOW = 3, MULT = [1, 1, 1.5, 2, 2.5, 3]; // seconds between two tricks of a combo, and what 1, 2, 3... different tricks multiply by
 const FREE = 4, MOST = 6; // the same in freestyle, where a combo goes on multiplying up to MOST but only counts once it ended well
@@ -48,7 +48,7 @@ export class Tricks {
     const s = this.s; if (s.free && this.combo && s.time - this.combo.t > FREE) this.bank(); if (s.landed) { if (!this.idle) this.clear(); return; } if (s.time - (s.shot ?? -9) < 0.3) return; // still in the barrel
     this.idle = false; this.turns(x, y, w, dt); this.circle(x, y, dt);
     if (s.thrusting) { this.burnt += dt; if (this.glide > 2) this.pay('GLIDE', 45 + Math.min(this.glide - 2, 2) * 55); this.glide = 0; } else if (this.glide >= 0) this.glide = Math.hypot(s.vel.x, s.vel.z) > 18 ? this.glide + dt : 0;
-    if (s.contact > 0) { this.glide = Math.min(this.glide, 0); this.dive = this.n = 0; }
+    if (s.contact > 0 || s.wet > 0) { this.glide = Math.min(this.glide, 0); this.dive = this.n = 0; }
     if (s.tick % 4 === 0) { this.attitude(dt * 4); this.save(); this.turnBack(); this.traffic(); }
   }
   // full turns of the nose one way round. A short rest is allowed, turning another way ends it

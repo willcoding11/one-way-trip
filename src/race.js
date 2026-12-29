@@ -57,15 +57,20 @@ export class Ghost {
   frame(dt, T, now, cam, clock) {
     const known = this.t > -1e8, fresh = now - this.seen < 1; this.shown = this.state < 2 && (known ? fresh : T < 4) && !(this.inTube && !this.state); this.near = this.pos.distanceTo(cam.position);
     this.prev.copy(this.pos); if (known) { this.push.multiplyScalar(Math.exp(-dt * 6)); this.err.multiplyScalar(Math.exp(-dt * 9)).addScaledVector(this.push, dt); this.guess(T, this.pos).add(this.err); } if (this.jump) { this.prev.copy(this.pos); this.lastTail.copy(this.pos); this.jump = false; }
-    this.dir.lerp(this.ahead, 1 - Math.exp(-dt * 20)).normalize(); const M = this.m; M.root.visible = this.shown && !(this.flags & 32 && T > SAFE_START && clock * 9 % 1 < 0.35); if (!this.shown) return;
+    this.dir.lerp(this.ahead, 1 - Math.exp(-dt * 20)).normalize(); const M = this.m; M.root.visible = this.shown && !(this.flags & 32 && T > SAFE_START && clock * 9 % 1 < 0.35); if (!this.shown) return this.skim(dt);
     M.update(dt, this.pos, this.dir, t1.setFromMatrixColumn(cam.matrixWorld, 0), clock); M.root.updateMatrixWorld(); M.tail(this.tail); const th = this.on;
-    if (th && this.near < 260) this.c.fx.exhaust(this.lastTail, this.tail, this.dir, this.v, M.skin.flame || 'fire', this.near > 90 ? dt * 0.5 : dt); this.lastTail.copy(this.tail); M.finMat.emissiveIntensity += ((th ? 1 : 0) - M.finMat.emissiveIntensity) * (1 - Math.exp(-dt * 20));
+    if (th && this.near < 260) this.c.fx.exhaust(this.lastTail, this.tail, this.dir, this.v, M.skin.flame || 'fire', this.near > 90 ? dt * 0.5 : dt); this.lastTail.copy(this.tail); M.finMat.emissiveIntensity += ((th ? 1 : 0) - M.finMat.emissiveIntensity) * (1 - Math.exp(-dt * 20)); this.skim(dt);
+  }
+  // over water: the same spray, wake and hiss as the own missile
+  skim(dt) {
+    const w = this.c.water, s = this.c.sim, on = this.shown && !!(this.flags & 64) && this.state === 1 && this.near < 300, u = on && w.under(this.c.level, this.pos, s.time); if (!u && !this.wake) return; this.wake ||= w.wake();
+    if (u) { if (!this.wake.on) { w.splash(this.pos, this.v, u.y, 6, u.m); this.c.far('splash', this.pos, 0.25); } w.hiss(this.v.length(), this.near); } this.wake.step(dt, !!u, this.pos, this.v, u ? u.y : 0, u ? u.m : null, s.time, this.near > 90 ? 0.5 : 1);
   }
   name(cam, w, h, behind, up = 0) {
     const s = this.tag.style; if (!this.shown) { s.display = 'none'; return; } t1.copy(this.pos).applyMatrix4(cam.matrixWorldInverse); const d = -t1.z; t1.y += 1.5; t1.applyMatrix4(cam.projectionMatrix);
     if (d < 1.5 || Math.abs(t1.x) > 1.05 || Math.abs(t1.y) > 1.05) { s.display = 'none'; return; } s.display = 'block'; s.opacity = behind ? 0 : d > 140 ? 0.6 : 1; s.transform = `translate(${Math.round((t1.x + 1) / 2 * w)}px,${Math.round((1 - t1.y) / 2 * h)}px) translate(-50%,${-100 - 90 * up}%)`;
   }
-  gone() { this.m.stop(); this.tag.remove(); this.c.gfx.scene.remove(this.m.root); this.m.root.traverse(x => { x.geometry?.dispose(); x.material?.map?.dispose(); x.material?.dispose?.(); }); }
+  gone() { if (this.wake) this.c.water.drain(this.wake); this.m.stop(); this.tag.remove(); this.c.gfx.scene.remove(this.m.root); this.m.root.traverse(x => { x.geometry?.dispose(); x.material?.map?.dispose(); x.material?.dispose?.(); }); }
 }
 
 export class Race {
@@ -171,7 +176,7 @@ export class Race {
   }
   send(T) {
     const s = this.c.sim, v = new DataView(this.buf), o = 2, m = this.c.missile, i16 = x => clamp(Math.round(x * 100), -32000, 32000); if (m.emote && (m.emote !== this.emo || m.t < this.emoT)) this.seq = (this.seq + 1) & 15; this.emo = m.emote; this.emoT = m.t;
-    v.setUint8(0, 1); v.setUint8(1, this.net.R.race & 255); v.setUint8(o, this.net.self.slot); v.setUint8(o + 1, STATE[s.state] | (s.thrusting ? 4 : 0) | (s.landed ? 16 : 0) | (T < this.safe ? 32 : 0)); v.setUint8(o + 2, m.emote ? EMOTES.indexOf(m.emote) + 1 | this.seq << 4 : 0);
+    v.setUint8(0, 1); v.setUint8(1, this.net.R.race & 255); v.setUint8(o, this.net.self.slot); v.setUint8(o + 1, STATE[s.state] | (s.thrusting ? 4 : 0) | (s.landed ? 16 : 0) | (T < this.safe ? 32 : 0) | (s.wet > 0 ? 64 : 0)); v.setUint8(o + 2, m.emote ? EMOTES.indexOf(m.emote) + 1 | this.seq << 4 : 0);
     v.setFloat32(o + 4, s.state === 'fly' ? s.time : T); s.pos.toArray().forEach((x, i) => v.setFloat32(o + 8 + i * 4, x)); s.vel.toArray().forEach((x, i) => v.setInt16(o + 20 + i * 2, s.state === 'fly' ? i16(x) : 0)); s.nose.toArray().forEach((x, i) => v.setInt8(o + 26 + i, Math.round(x * 127))); v.setUint16(o + 30, clamp(s.progS * 20, 0, 65535)); this.turn.toArray().forEach((x, i) => v.setInt8(o + 32 + i, Math.round(x * 25))); this.net.snap(this.buf);
   }
   // ---- knocks. Each browser moves only its own missile and tells the other one

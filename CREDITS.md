@@ -28,7 +28,7 @@ recorded them.
 | Iron Hits.wav | Mrthenoronha | https://freesound.org/s/371353/ | bump1.mp3 |
 | Zippo.aif | tutyfruty0024 | https://freesound.org/s/152547/ | lighter.mp3 |
 | Exhaling very close and intense | florianreichelt | https://freesound.org/s/434830/ | exhale.mp3 |
-| Big Water Splash | qubodup | https://freesound.org/s/442773/ | splash.mp3 |
+| Big Water Splash | qubodup | https://freesound.org/s/442773/ | splash.mp3, spray.mp3 (its tail, laid over itself) |
 | Sip of coffee, swallow then "ah" | odditonic | https://freesound.org/s/194808/ | sip.mp3 |
 | Train passing by | Soundkrampf | https://freesound.org/s/237327/ | train.mp3 |
 | Solo Clap | OwlStorm | https://freesound.org/s/151219/ | clap.mp3 |
