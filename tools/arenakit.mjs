@@ -29,11 +29,11 @@ function help(L, A) {
       const P = i => c.map((v, j) => v + (x[j] * Math.cos(i / k * 6.28319) + y[j] * Math.sin(i / k * 6.28319)) * (r + t / 2));
       for (let i = 0; i < k; i++) L.beam(P(i), P(i + 1.02), t, t, mat); if (pay) H.gap(c, n, r);
     },
-    // the same without a hoop: an opening that is there anyway
-    gap(c, n, r) { const l = Math.hypot(...n); A.rings.push({ c: c.map(r1), n: n.map(v => +(v / l).toFixed(4)), r }); },
+    // the same without a hoop: an opening that is there anyway. name: what the trick is called
+    gap(c, n, r, name) { const l = Math.hypot(...n); A.rings.push({ name, c: c.map(r1), n: n.map(v => +(v / l).toFixed(4)), r }); },
     // a start place: flat, 24 m wide, room for eight launchers. y: only if it does not simply stand on the ground
     start(name, x, z, yaw, { y, s = 24, mat = 17 } = {}) {
-      if (y === undefined) y = Math.max(...[[0, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([a, b]) => L.heightAt(x + a * s * 0.45, z + b * s * 0.45))) + 1.2;
+      if (y === undefined) y = Math.max(...Array.from({ length: 25 }, (_, i) => L.heightAt(x + (i % 5 - 2) * s * 0.3, z + ((i / 5 | 0) - 2) * s * 0.3))) + 1.2;
       const c = Math.cos(yaw), k = Math.sin(yaw), h = s / 2; L.box([x, y - 8, z], [s, 16, s], yaw, 1, { t: 6 });
       for (const q of [-1, 1]) { L.box([x + c * q * (h + 0.4), y - 0.4, z - k * q * (h + 0.4)], [0.8, 1.1, s + 1.6], yaw, mat); L.box([x + k * q * (h + 0.4), y - 0.4, z + c * q * (h + 0.4)], [s, 1.1, 0.8], yaw, mat); }
       A.starts.push({ name, p: [x, r1(y + 1.45), z], yaw }); return y;

@@ -1,4 +1,7 @@
-// Level list and the light each one is seen in.
+// Level list and the light each one is seen in. camp: which campaign a level belongs to, 1 if it says nothing
+import { themes3, LEVEL_THEME3 } from './themes3.js';
+import { THEMES4, LEVEL_THEME4, VIEWS4 } from './themes4.js';
+export const CAMPAIGNS = ['Local', 'Express'];
 export const LEVELS = [
   { id: 'green-halt', name: 'Green Halt', via: 'Long straights. Learn to stop', par: 17.5 },
   { id: 'long-barrow', name: 'Long Barrow', via: 'Sideways through the arches', par: 23.4 },
@@ -19,7 +22,27 @@ export const LEVELS = [
   { id: 'storeys', name: 'Storeys', via: 'Down a floor, back the way you came', par: 28 },
   { id: 'slow-freight', name: 'Slow Freight', via: 'Keep up with the train ahead', par: 37 },
   { id: 'clockwork', name: 'Clockwork', via: 'Go round with the arms', par: 30 },
-  { id: 'cinder', name: 'Cinder', via: 'Climb it, then dive in', par: 25 }
+  { id: 'cinder', name: 'Cinder', via: 'Climb it, then dive in', par: 25 },
+  { id: 'boneyard', name: 'Boneyard', via: 'In at the jaws, out at the tail', par: 28, camp: 2 },
+  { id: 'quayside', name: 'Quayside', via: 'Mind the loads. Then into the hold', par: 32, camp: 2 },
+  { id: 'low-water', name: 'Low Water', via: 'In at a stern, out at a bow', par: 27, camp: 2 },
+  { id: 'lost-property', name: 'Lost Property', via: 'Tiny, among the lost luggage', par: 24, camp: 2 },
+  { id: 'low-bridge', name: 'Low Bridge', via: 'Low over the water, under houses', par: 31, camp: 2 },
+  { id: 'the-comb', name: 'The Comb', via: 'One open cell in every wall', par: 33, camp: 2 },
+  { id: 'evensong', name: 'Evensong', via: 'Past the bells, off the tower', par: 25, camp: 2 },
+  { id: 'portcullis', name: 'Portcullis', via: 'Keep pace with the gates', par: 29, camp: 2 },
+  { id: 'pipeworks', name: 'Pipeworks', via: 'The valves keep turning', par: 42, camp: 2 },
+  { id: 'cold-stack', name: 'Cold Stack', via: 'Up one tower, down the next', par: 35, camp: 2 },
+  { id: 'hairline', name: 'Hairline', via: 'One crack, end to end', par: 26, camp: 2 },
+  { id: 'undercroft', name: 'Undercroft', via: 'Go while the water is low', par: 23, camp: 2 },
+  { id: 'orrery', name: 'Orrery', via: 'Through the gaps as they come round', par: 37, camp: 2 },
+  { id: 'curtain-up', name: 'Curtain Up', via: 'Between the painted scenes', par: 20, camp: 2 },
+  { id: 'collider', name: 'Collider', via: 'Round and round the tube', par: 28, camp: 2 },
+  { id: 'stone-rain', name: 'Stone Rain', via: 'Up the stairs, against the stones', par: 24, camp: 2 },
+  { id: 'going-up', name: 'Going Up', via: 'Never share a shaft with a lift', par: 26, camp: 2 },
+  { id: 'live-wire', name: 'Live Wire', via: 'Fly to the beat of the sparks', par: 29, camp: 2 },
+  { id: 'ice-run', name: 'Ice Run', via: 'All downhill. Stay fast', par: 35, camp: 2 },
+  { id: 'stormhold', name: 'Stormhold', via: 'Everything at once, then the dive', par: 37, camp: 2 }
 ];
 // Freestyle maps: open, no route and no finish. Everything else about one comes from its own file in tools/arenas/. Only what is listed here is offered
 export const ARENAS = [
@@ -27,6 +50,7 @@ export const ARENAS = [
   { id: 'mine-cavern', name: 'The Old Mine', via: 'Freestyle: seven caves, carts, a long way down' }
 ];
 export const isArena = id => ARENAS.some(a => a.id === id), levelOf = id => LEVELS.find(l => l.id === id) || ARENAS.find(a => a.id === id);
+export const campOf = l => l.camp || 1;
 export const medalTimes = l => [l.par * 1.18, l.par * 1.55, l.par * 2.3]; // gold, silver, bronze
 export const medalFor = (l, t) => { const m = medalTimes(l); return t <= m[0] ? 3 : t <= m[1] ? 2 : t <= m[2] ? 1 : 0; };
 
@@ -35,7 +59,8 @@ export const medalFor = (l, t) => { const m = medalTimes(l); return t <= m[0] ? 
 export const VIEWS = {
   'the-chimney': [{ s: [262, 450], yaw: 0, pitch: 0.55, follow: 0.25, out: 30, light: 2.2 }],
   sinkhole: [{ s: [120, 490], yaw: 0, pitch: -1.15, follow: 0.2, out: 40 }],
-  storeys: [{ s: [925, 985], yaw: 0, pitch: 0.55, follow: 0.25, out: 25 }]
+  storeys: [{ s: [925, 985], yaw: 0, pitch: 0.55, follow: 0.25, out: 25 }],
+  ...VIEWS4
 };
 
 // Stretches seen from further up and back, to look over what turns ahead. Only the camera's place changes, not where it turns to
@@ -65,6 +90,8 @@ export const THEMES = {
   brass: { ...day, calm: 1, top: '#2c3a6c', mid: '#8a6a94', low: '#f0a878', haze: '#b08a84', fog: 480, sun: [0.7, 0.75, 0.5], light: '#ffc890', power: 3.1, amb: '#b0a4d0', ground: '#6c5040', ambP: 2.1, grass: '#5a4c58', grass2: '#685864', rock: '#5c4c5a', drip: '#9c8490', dirt: '#5a4038', stone: '#b08850', snow: 300, green: 0, grid: 0.18 },
   lava: { ...day, calm: 1, lava: 1, top: '#3c2a4c', mid: '#b05048', low: '#ffb060', haze: '#a05a4c', fog: 520, sun: [-0.7, 0.75, 0.4], light: '#ffb482', power: 3, amb: '#c4a8bc', ground: '#a04c30', ambP: 2.7, grass: '#54484c', grass2: '#625256', rock: '#4a3e42', drip: '#8a7470', dirt: '#5c3028', stone: '#6a5e60', water: '#ff7a1c', water2: '#6a1808', snow: 600, green: 0, grid: 0.18 }
 };
+for (const [k, t] of Object.entries(THEMES4)) THEMES[k] = { ...day, ...t }; // levels 31 to 40
 // what a flight pays for its style: a very stylish one is worth more, an endless one is not
 export const styleScrap = style => Math.round(Math.min(style, 3000) / 20 + Math.max(0, style - 3000) / 200);
-export const LEVEL_THEME = { 'green-halt': 'day', 'long-barrow': 'noon', 'weir-street': 'day', 'pier-nineteen': 'fog', 'the-chimney': 'alpine', rootworks: 'cave', switchbacks: 'gold', hydro: 'overcast', 'rush-hour': 'dusk', 'end-of-the-line': 'night', windrow: 'coast', 'open-cast': 'ochre', rollers: 'dunes', 'tall-timber': 'forest', 'thin-ice': 'ice', 'slow-freight': 'chalk', storeys: 'garden', sinkhole: 'cenote', clockwork: 'brass', cinder: 'lava' };
+export const LEVEL_THEME = { 'green-halt': 'day', 'long-barrow': 'noon', 'weir-street': 'day', 'pier-nineteen': 'fog', 'the-chimney': 'alpine', rootworks: 'cave', switchbacks: 'gold', hydro: 'overcast', 'rush-hour': 'dusk', 'end-of-the-line': 'night', windrow: 'coast', 'open-cast': 'ochre', rollers: 'dunes', 'tall-timber': 'forest', 'thin-ice': 'ice', 'slow-freight': 'chalk', storeys: 'garden', sinkhole: 'cenote', clockwork: 'brass', cinder: 'lava', ...LEVEL_THEME4 };
+Object.assign(THEMES, themes3(day)); Object.assign(LEVEL_THEME, LEVEL_THEME3);

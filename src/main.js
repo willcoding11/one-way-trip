@@ -11,7 +11,7 @@ import { parseLevel, World } from './world.js';
 import { at } from './route.js';
 import { moverBoxes } from './movers.js';
 import { Arena, drawMap } from './arena.js';
-import { LEVELS, ARENAS, isArena, levelOf, WIDE, medalFor, medalTimes, styleScrap } from './data.js';
+import { LEVELS, CAMPAIGNS, campOf, ARENAS, isArena, levelOf, WIDE, medalFor, medalTimes, styleScrap } from './data.js';
 import { Audio } from './audio.js';
 import { Input } from './input.js';
 import { save } from './save.js';
@@ -66,7 +66,7 @@ const input = new Input($('view'), {
 let pausedAt = 0, loads = 0; // rooms with friends; stays out of the way until one is opened
 const race = new Race({ launcher, blast, gfx, fx, snd, missile, input, save, D, GAIN, fmt, num, msg, show, menu, go, rp, openShop: b => openShop(b), pan: p => pan(p), full, prefetch(id) { if (id) fetchLevel(id).catch(() => {}); }, resume() { setPause(false); }, pause() { setPause(true); }, shake(k) { shake = Math.max(shake, k); }, icon: id => skinIcon(skinById(id)), fetchLevel: id => fetchLevel(id),
   async load(id, meta) { await useLevel(id, levelOf(id).name); sim = new Sim(level.world, meta(level)); restart(true); },
-  free: { again: freeAgain, start: freeStart, arena }, get sim() { return sim; }, get level() { return level; }, get screen() { return screen; }, get acc() { return acc; } });
+  free: { again: freeAgain, arena, tank }, get sim() { return sim; }, get level() { return level; }, get screen() { return screen; }, get acc() { return acc; } });
 document.body.classList.toggle('touch', input.touch);
 addEventListener('pointerdown', () => snd.unlock(), true);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (screen === 'fly') setPause(true); snd.suspend(true); } else snd.suspend(false); });
@@ -111,7 +111,7 @@ const freeBest = id => D.free.maps[id] ||= { combo: 0, trick: 0, trickName: '', 
 const drain = () => sim.ev.splice(0).forEach(event);
 // flying again at once: from the last place, or with start from there
 function freeAgain(start) { if (screen !== 'fly') show('fly'); blast.reset(); missile.stop(); input.clear(); relaunch = true; doneT = deadT = 0; skipped = false; acc = 0; msg(''); if (start) { launcher.place(level.world, start, level.id); sim.free.from(start); } else sim.free.again(); cam.snap = true; snap(); drain(); }
-function freeStart(s) { freeBest(level.id).start = s.name; save.write(); if (sim.state === 'ready') sim.state = 'fly'; freeAgain(race.on ? race.at(s) : s); launcher.aim(1); }
+function freeStart(s) { freeBest(level.id).start = s.name; save.write(); if (race.on && sim.state === 'ready') return show('fly'); if (sim.state === 'ready') sim.state = 'fly'; freeAgain(race.on ? race.at(s) : s); launcher.aim(1); }
 function fillMap() {
   const b = freeBest(level.id), n = level.meta.arena.targets.filter(t => t.secret).length, low = s => s && s[0] + s.slice(1).toLowerCase(), row = (k, v, w) => `<p><span>${k}</span><b>${v ? num(v) : '-'}</b><small>${w || ''}</small></p>`;
   drawMap({ id: level.id, meta: level.meta, sim, best: b, found: b.found, pick: freeStart }); $('mName').textContent = lv.name;
@@ -153,8 +153,8 @@ function ringTick(dt) { if (!RING.down) return; if (!input.ring || !canEmote()) 
 // ---- screens
 for (const b of document.querySelectorAll('.list button')) b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') b.focus({ preventScroll: true }); });
 function show(s) { if (screen === 'shop' && s !== 'shop') shop.left(); screen = s; if (input.touch) document.activeElement?.blur(); document.body.dataset.screen = s; hints(); input.active = s === 'fly' && !race.watching; if (s !== 'fly') { ringUp(false); snd.hush(); } if (s !== 'load' && s !== 'fly' && !input.touch) $(s).querySelector(s === 'shop' ? '.good.sel' : s === 'board' ? '.row.cur' : 'button')?.focus({ preventScroll: false }); }
-const unlocked = i => i < 3 + Math.max(D.open || 0, LEVELS.filter(l => D.best[l.id]).length);
-const nextLevel = () => LEVELS.find((l, i) => unlocked(i) && !D.best[l.id]) || LEVELS.find(l => l.id === D.last) || LEVELS[0];
+// the next one without a time, first in the campaign that was played last
+const nextLevel = () => { const last = LEVELS.find(l => l.id === D.last), open = LEVELS.filter(l => !D.best[l.id]); return open.find(l => last && campOf(l) === campOf(last)) || open[0] || last || LEVELS[0]; };
 async function menu(s) { sim = null; blast.reset(); input.clear(); missile.stop(); if (document.body.dataset.menu !== '1' || level?.id !== 'green-halt') { await useLevel('green-halt', 'One Way Trip'); } fx.clear(); missile.setSkin(D.skin); menuT = 0; camSnap = true; nextIdle = rnd(3, 5); show(s); }
 let camSnap = true;
 async function go(to) {
@@ -168,14 +168,15 @@ async function go(to) {
   if (to === 'map') { if (!sim?.free) return; if (screen === 'fly') { pausedAt = performance.now(); input.clear(); snd.hush(); } fillMap(); return show('map'); }
   if (to === 'free') { if (ARENAS.length === 1) return play(ARENAS[0].id); fillFree(); }
   if (to === 'pause') return show('pause');
-  if (to === 'board') fillBoard(); if (to === 'shop') shop.open(); if (to === 'settings') fillSet(); if (to === 'help') fillKeys(); if (to === 'home') fillHome();
+  if (to === 'board') fillBoard(campOf(sim && lv || nextLevel())); if (to === 'shop') shop.open(); if (to === 'settings') fillSet(); if (to === 'help') fillKeys(); if (to === 'home') fillHome();
   if (sim && to !== 'settings' && to !== 'help') return menu(to); show(to);
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
 function fillHome() { $('nextName').textContent = nextLevel().name; }
-function fillBoard() {
-  const n = LEVELS.filter(l => D.best[l.id]).length; $('bCount').textContent = `${n} of ${LEVELS.length} delivered`; const R = $('rows'); R.textContent = ''; const cur = nextLevel();
-  LEVELS.forEach((l, i) => { const b = document.createElement('button'), r = D.best[l.id], ok = unlocked(i); b.className = 'row' + (l === cur ? ' cur' : ''); b.disabled = !ok; b.innerHTML = `<span class="no">${i + 1}</span><img class="shot" src="assets/maps/${l.id}-s.jpg" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><span class="nm">${l.name}</span><span class="via">${ok ? l.via : `Opens after ${i - 2} deliveries`.replace(' 1 deliveries', ' 1 delivery')}</span><span class="n best">${r ? fmt(r.t) : ok ? NO_TIME : ''}</span><span class="n sty">${r ? num(r.style) : ''}</span><i class="medal m${r ? medalFor(l, r.t) : 0}"></i>`; b.onclick = () => play(l.id); R.append(b); if (ok) flap(b.querySelector('.nm'), i); });
+function fillBoard(camp) {
+  const all = LEVELS.filter(l => campOf(l) === camp), n = all.filter(l => D.best[l.id]).length; $('bCount').textContent = `${n} of ${all.length} delivered`;
+  const T = $('camps'); T.textContent = ''; CAMPAIGNS.forEach((name, i) => { const b = document.createElement('button'); b.textContent = name; b.className = i + 1 === camp ? 'on' : ''; b.setAttribute('aria-pressed', i + 1 === camp); b.onclick = () => { snd.play('click', 0.28); fillBoard(i + 1); }; T.append(b); }); const R = $('rows'); R.textContent = ''; const cur = nextLevel();
+  R.scrollTop = 0; all.forEach((l, k) => { const i = LEVELS.indexOf(l), b = document.createElement('button'), r = D.best[l.id]; b.className = 'row' + (l === cur ? ' cur' : ''); b.innerHTML = `<span class="no">${i + 1}</span><img class="shot" src="assets/maps/${l.id}-s.jpg" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><span class="nm">${l.name}</span><span class="via">${l.via}</span><span class="n best">${r ? fmt(r.t) : NO_TIME}</span><span class="n sty">${r ? num(r.style) : ''}</span><i class="medal m${r ? medalFor(l, r.t) : 0}"></i>`; b.onclick = () => play(l.id); R.append(b); flap(b.querySelector('.nm'), k); });
 }
 // split-flap letters settling, once per visit
 function flap(el, i) { const w = el.textContent, A = 'ABCDEFGHIKLMNOPRSTUW'; let k = -i * 0.8; const f = () => { k += 1.4; if (k >= w.length || !el.isConnected) { el.textContent = w; return; } el.textContent = [...w].map((c, j) => j < k || c === ' ' ? c : A[Math.random() * A.length | 0].toLowerCase()).join(''); setTimeout(f, 28); }; f(); }
@@ -205,7 +206,7 @@ function learn(i) { if (known.go && known.steer) return; if (sim.state === 'fly'
 let msgT = 0; function msg(s, t = 0, c = '') { const m = $('msg'); if (m.textContent !== s) m.textContent = s; m.className = 'px ' + c; msgT = t; }
 
 // ---- events from the simulation
-const WHY = { wall: 'SIGNAL LOST', water: 'SUNK', mover: 'MIND THE GAP', airspace: 'OFF THE MAP', kill: 'SIGNAL LOST' };
+const WHY = { wall: 'SIGNAL LOST', water: 'SUNK', mover: 'MIND THE GAP', arc: 'ZAPPED', airspace: 'OFF THE MAP', kill: 'SIGNAL LOST' };
 const pan = p => t1.copy(p).sub(gfx.cam.position).normalize().dot(right) * 0.7;
 function event(e) {
   switch (e.type) {
@@ -334,7 +335,7 @@ function shadowAt(p) { const S = t2.copy(gfx.u.uSun.value).negate(), h = level.w
 const blocked = p => { t1.set(...p).sub(sim.pos); const l = t1.length(); return !!level.world.ray(sim.pos, t1.divideScalar(l || 1), l); };
 const S3 = V(), guideP = V(); let guide = 0, guideT = 0;
 function hud(dt) {
-  if (screen !== 'fly') return; const s = sim; if (s.free) comboTick(dt); if (race.on) race.tags(); $('time').textContent = fmt(race.on ? race.own(s.time) : s.time); if (shownStyle !== s.style) { shownStyle = Math.min(s.style, shownStyle + Math.max(1, Math.ceil((s.style - shownStyle) * Math.min(1, dt * 14)))); $('style').lastChild.textContent = num(shownStyle); }
+  if (screen !== 'fly') return; const s = sim; if (s.free) comboTick(dt); if (race.on) race.tags(); $('time').textContent = fmt(race.on ? race.face(s.time) : s.time); if (shownStyle !== s.style) { shownStyle = Math.min(s.style, shownStyle + Math.max(1, Math.ceil((s.style - shownStyle) * Math.min(1, dt * 14)))); $('style').lastChild.textContent = num(shownStyle); }
   $('speed').firstChild.textContent = Math.round(s.vel.length());
   if (splitT > 0 && (splitT -= dt) <= 0) $('split').textContent = ''; if (s.free?.out && s.state === 'fly') msg('EDGE OF THE MAP', 0.3); else if (s.warn > 0.1 && s.state === 'fly') msg(`TURN BACK ${dec(Math.max(0, T.outside - s.warn), 1)}`, 0.1, 'warn'); else if (msgT > 0 && (msgT -= dt) <= 0) msg('');
   // marker: the furthest point of the route it can see from here without a gap in between, then the tank. The number is the way still to go
