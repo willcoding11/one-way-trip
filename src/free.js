@@ -9,7 +9,7 @@ const REACH = 5.2, SHOT = ['', 'EASY SHOT', 'HARD SHOT', 'INSANE SHOT'], _a = ne
 export class Free {
   constructor(sim) {
     this.s = sim; const A = sim.meta.arena; this.box = A.box; this.kill = A.kill ?? -1e9; this.starts = A.starts; this.was = new Vector3(); this.prev = null;
-    this.rings = A.rings.map(r => ({ r: r.r, c: new Vector3(...r.c), n: new Vector3(...r.n) }));
+    this.rings = A.rings.map(r => ({ name: r.name, r: r.r, c: new Vector3(...r.c), n: new Vector3(...r.n) }));
     this.targets = A.targets.map((t, i) => {
       const q = { ...t, i, back: 0, at: new Vector3(...t.p), axes: null };
       if (t.mover !== undefined) { const b = moverBoxes(sim.meta.movers[t.mover], 0)[0], d = t.p.map((v, k) => v - b.c[k]); q.off = b.q.map(x => dot(d, x)); } return q;
@@ -31,7 +31,7 @@ export class Free {
     this.out = out > 6;
     if (!s.landed) for (const r of this.rings) {
       const a = _b.copy(this.was).sub(r.c).dot(r.n), b = _b.copy(p).sub(r.c).dot(r.n); if (a * b > 0 || a === b || Math.abs(a) > 4) continue;
-      if (_b.copy(this.was).addScaledVector(_a.copy(p).sub(this.was), a / (a - b)).distanceTo(r.c) < r.r) { s.tricks.pay(r.r < 8 ? 'NEEDLE' : r.r < 10 ? 'TIGHT RING' : 'RING', r.r < 8 ? 130 : r.r < 10 ? 80 : 45); s.emit('ring'); }
+      if (_b.copy(this.was).addScaledVector(_a.copy(p).sub(this.was), a / (a - b)).distanceTo(r.c) < r.r) { s.tricks.pay(r.name || (r.r < 8 ? 'NEEDLE' : r.r < 10 ? 'TIGHT RING' : 'RING'), r.r < 8 ? 130 : r.r < 10 ? 80 : 45); s.emit('ring'); }
     }
     for (const q of this.targets) if (this.alive(q)) { const t = this.place(q, s.time); if (Math.abs(p.x - t.x) < REACH && p.distanceTo(t) < REACH && p.y > t.y - 1.9) return this.hit(q); }
   }

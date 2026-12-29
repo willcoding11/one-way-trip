@@ -13,7 +13,7 @@ export class Gfx {
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false;
     r.toneMapping = THREE.NoToneMapping;
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(70, 1, 0.2, 3200);
-    this.u = { uTime: { value: 0 }, uMoss: { value: 0 }, uBias: { value: 0 }, uFog: { value: 400 }, uHaze: { value: C('#fff') }, uTop: { value: C('#fff') }, uMid: { value: C('#fff') }, uLow: { value: C('#fff') }, uSun: { value: new THREE.Vector3() }, uGrass: { value: C('#fff') }, uGrass2: { value: C('#fff') }, uRock: { value: C('#fff') }, uDrip: { value: C('#fff') }, uDirt: { value: C('#fff') }, uStone: { value: C('#fff') }, uBed: { value: C('#fff') }, uWater: { value: C('#fff') }, uWater2: { value: C('#fff') }, uGrid: { value: 0.2 }, uSnow: { value: 60 }, uGreen: { value: 1 }, uStars: { value: 0 }, uLava: { value: 0 }, uCalm: { value: 0 }, uLightC: { value: C('#fff') } };
+    this.u = { uTime: { value: 0 }, uMoss: { value: 0 }, uBias: { value: 0 }, uFog: { value: 400 }, uEase: { value: 0 }, uHaze: { value: C('#fff') }, uTop: { value: C('#fff') }, uMid: { value: C('#fff') }, uLow: { value: C('#fff') }, uSun: { value: new THREE.Vector3() }, uGrass: { value: C('#fff') }, uGrass2: { value: C('#fff') }, uRock: { value: C('#fff') }, uDrip: { value: C('#fff') }, uDirt: { value: C('#fff') }, uStone: { value: C('#fff') }, uBed: { value: C('#fff') }, uWater: { value: C('#fff') }, uWater2: { value: C('#fff') }, uGrid: { value: 0.2 }, uSnow: { value: 60 }, uGreen: { value: 1 }, uStars: { value: 0 }, uLava: { value: 0 }, uCalm: { value: 0 }, uLightC: { value: C('#fff') } };
     this.sun = new THREE.DirectionalLight('#fff', 3); this.sun.castShadow = true; this.scene.add(this.sun, this.sun.target);
     this.hemi = new THREE.HemisphereLight('#fff', '#555', 1); this.scene.add(this.hemi);
     this.flame = new THREE.PointLight('#ff8a30', 0, 26, 1.6); this.scene.add(this.flame);
@@ -41,20 +41,20 @@ export class Gfx {
         .replace('#include <fog_vertex>', `vW=(modelMatrix*vec4(position,1.)).xyz; vN=mat3(modelMatrix)*normal; vM=vec4(aMat.x,aMat.yzw/255.);`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vW; varying vec3 vN; varying vec4 vM; ${this.hazeGLSL()}
-      uniform vec3 uGrass,uGrass2,uRock,uDrip,uDirt,uStone,uBed,uWater,uWater2; uniform float uGrid,uSnow,uGreen,uMoss,uLava,uCalm;
+      uniform vec3 uGrass,uGrass2,uRock,uDrip,uDirt,uStone,uBed,uWater,uWater2; uniform float uGrid,uSnow,uGreen,uMoss,uLava,uCalm,uEase;
       float h3(vec3 p){ p=fract(p*vec3(.1031,.11369,.13787)); p+=dot(p,p.yzx+19.19); return fract((p.x+p.y)*p.z); }
       float n3(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }
       float ln(float x,float w){ float f=fwidth(x); float d=abs(fract(x-.5)-.5); return (1.-smoothstep(w,w+f*1.1,d))*clamp(1.-f*2.6,0.,1.); }
       vec2 face(vec3 p,vec3 n){ vec3 a=abs(n); return a.y>a.x&&a.y>a.z?p.xz:(a.x>a.z?p.zy:p.xy); }`)
         .replace('#include <color_fragment>', `
       float id=floor(vM.x+.5), ao=vM.w, glow=0.; vec3 gn=normalize(vN); if(!gl_FrontFacing) gn=-gn; vec3 col; vec2 fc=face(vW,gn); float dist=length(vW-cameraPosition);
-      float big=n3(vW*.045), mid=n3(vW*.17+7.), fine=n3(vW*vec3(.9,.55,.9));
+      float big=n3(vW*.045), mid=n3(vW*.17+7.), fine=n3(vW*vec3(.9,.55,.9)), ez=uEase*smoothstep(60.,320.,dist); mid=mix(mid,n3(vW*.03+3.)*.7+.15,ez); fine=mix(fine,.5,ez); // ease: seen from far away the patches are larger
       float gl=0.;
       if(id<.5){
         float up=gn.y+((mid-.5)*.34+(big-.5)*.2)*(1.-uCalm*.75);
         vec3 g=mix(uGrass,uGrass2,smoothstep(.35,.8,big*.7+mid*.35))*(.86+.28*fine);
-        vec3 r=uRock*(.72+.4*mid+.16*fine); r*=.9+.16*smoothstep(.45,.55,fract(vW.y*.11+(mid*1.4+big)*(1.-uCalm*.75)));
-        float st=n3(vec3(vW.x*.42,vW.y*.045,vW.z*.42)); r=mix(r,uDrip,smoothstep(.54,.7,st+(vW.y-uSnow)*.012)*smoothstep(-34.,12.,vW.y-uSnow+big*24.)*.6);
+        vec3 r=uRock*(.72+.4*mid+.16*fine); r*=mix(.9+.16*smoothstep(.45,.55,fract(vW.y*.11+(mid*1.4+big)*(1.-uCalm*.75))),.97,ez);
+        float st=n3(vec3(vW.x*.42,vW.y*.045,vW.z*.42)); if(ez>0.) st=mix(st,n3(vec3(vW.x*.06,vW.y*.02,vW.z*.06)),ez); r=mix(r,uDrip,smoothstep(.54,.7,st+(vW.y-uSnow)*.012)*smoothstep(-34.,12.,vW.y-uSnow+big*24.)*.6);
         float gk=smoothstep(.60,.70,up)*uGreen*(1.-vM.z)*(1.-smoothstep(uSnow-8.,uSnow+30.,vW.y+mid*20.));
         col=mix(r,g,gk);
         float streak=smoothstep(.40,.62,up)*(1.-gk); col=mix(col,g,streak*mix(smoothstep(.45,.6,st)*.75,1.,uCalm)*(1.-vM.z));
@@ -107,7 +107,7 @@ export class Gfx {
   }
   setTheme(name) {
     const t = typeof name === 'object' ? { ...THEMES.day, ...name } : THEMES[name] || THEMES.day, u = this.u; this.theme = name; // a freestyle map brings its own
-    u.uFog.value = t.fog; u.uGrid.value = t.grid; u.uSnow.value = t.snow; u.uGreen.value = t.green; u.uMoss.value = t.moss || 0; u.uStars.value = t.stars || 0; u.uLava.value = t.lava || 0; u.uCalm.value = t.calm || 0;
+    u.uFog.value = t.fog; u.uGrid.value = t.grid; u.uSnow.value = t.snow; u.uGreen.value = t.green; u.uMoss.value = t.moss || 0; u.uStars.value = t.stars || 0; u.uLava.value = t.lava || 0; u.uCalm.value = t.calm || 0; u.uEase.value = t.ease || 0;
     for (const [k, v] of [['uHaze', 'haze'], ['uTop', 'top'], ['uMid', 'mid'], ['uLow', 'low'], ['uGrass', 'grass'], ['uGrass2', 'grass2'], ['uRock', 'rock'], ['uDrip', 'drip'], ['uDirt', 'dirt'], ['uStone', 'stone'], ['uBed', 'bed'], ['uWater', 'water'], ['uWater2', 'water2'], ['uLightC', 'light']]) u[k].value.set(t[v]);
     u.uSun.value.set(...t.sun).normalize(); this.sun.color.set(t.light); this.sun.intensity = t.power; this.hemi.color.set(t.amb); this.hemi.groundColor.set(t.ground); this.ambP = t.ambP; this.lift = 0;
   }

@@ -66,7 +66,7 @@ const input = new Input($('view'), {
 let pausedAt = 0, loads = 0; // rooms with friends; stays out of the way until one is opened
 const race = new Race({ launcher, blast, gfx, fx, snd, missile, input, save, D, GAIN, fmt, num, msg, show, menu, go, rp, openShop: b => openShop(b), pan: p => pan(p), full, prefetch(id) { if (id) fetchLevel(id).catch(() => {}); }, resume() { setPause(false); }, pause() { setPause(true); }, shake(k) { shake = Math.max(shake, k); }, icon: id => skinIcon(skinById(id)), fetchLevel: id => fetchLevel(id),
   async load(id, meta) { await useLevel(id, levelOf(id).name); sim = new Sim(level.world, meta(level)); restart(true); },
-  free: { again: freeAgain, start: freeStart, arena }, get sim() { return sim; }, get level() { return level; }, get screen() { return screen; }, get acc() { return acc; } });
+  free: { again: freeAgain, arena, tank }, get sim() { return sim; }, get level() { return level; }, get screen() { return screen; }, get acc() { return acc; } });
 document.body.classList.toggle('touch', input.touch);
 addEventListener('pointerdown', () => snd.unlock(), true);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (screen === 'fly') setPause(true); snd.suspend(true); } else snd.suspend(false); });
@@ -111,7 +111,7 @@ const freeBest = id => D.free.maps[id] ||= { combo: 0, trick: 0, trickName: '', 
 const drain = () => sim.ev.splice(0).forEach(event);
 // flying again at once: from the last place, or with start from there
 function freeAgain(start) { if (screen !== 'fly') show('fly'); blast.reset(); missile.stop(); input.clear(); relaunch = true; doneT = deadT = 0; skipped = false; acc = 0; msg(''); if (start) { launcher.place(level.world, start, level.id); sim.free.from(start); } else sim.free.again(); cam.snap = true; snap(); drain(); }
-function freeStart(s) { freeBest(level.id).start = s.name; save.write(); if (sim.state === 'ready') sim.state = 'fly'; freeAgain(race.on ? race.at(s) : s); launcher.aim(1); }
+function freeStart(s) { freeBest(level.id).start = s.name; save.write(); if (race.on && sim.state === 'ready') return show('fly'); if (sim.state === 'ready') sim.state = 'fly'; freeAgain(race.on ? race.at(s) : s); launcher.aim(1); }
 function fillMap() {
   const b = freeBest(level.id), n = level.meta.arena.targets.filter(t => t.secret).length, low = s => s && s[0] + s.slice(1).toLowerCase(), row = (k, v, w) => `<p><span>${k}</span><b>${v ? num(v) : '-'}</b><small>${w || ''}</small></p>`;
   drawMap({ id: level.id, meta: level.meta, sim, best: b, found: b.found, pick: freeStart }); $('mName').textContent = lv.name;
@@ -334,7 +334,7 @@ function shadowAt(p) { const S = t2.copy(gfx.u.uSun.value).negate(), h = level.w
 const blocked = p => { t1.set(...p).sub(sim.pos); const l = t1.length(); return !!level.world.ray(sim.pos, t1.divideScalar(l || 1), l); };
 const S3 = V(), guideP = V(); let guide = 0, guideT = 0;
 function hud(dt) {
-  if (screen !== 'fly') return; const s = sim; if (s.free) comboTick(dt); if (race.on) race.tags(); $('time').textContent = fmt(race.on ? race.own(s.time) : s.time); if (shownStyle !== s.style) { shownStyle = Math.min(s.style, shownStyle + Math.max(1, Math.ceil((s.style - shownStyle) * Math.min(1, dt * 14)))); $('style').lastChild.textContent = num(shownStyle); }
+  if (screen !== 'fly') return; const s = sim; if (s.free) comboTick(dt); if (race.on) race.tags(); $('time').textContent = fmt(race.on ? race.face(s.time) : s.time); if (shownStyle !== s.style) { shownStyle = Math.min(s.style, shownStyle + Math.max(1, Math.ceil((s.style - shownStyle) * Math.min(1, dt * 14)))); $('style').lastChild.textContent = num(shownStyle); }
   $('speed').firstChild.textContent = Math.round(s.vel.length());
   if (splitT > 0 && (splitT -= dt) <= 0) $('split').textContent = ''; if (s.free?.out && s.state === 'fly') msg('EDGE OF THE MAP', 0.3); else if (s.warn > 0.1 && s.state === 'fly') msg(`TURN BACK ${dec(Math.max(0, T.outside - s.warn), 1)}`, 0.1, 'warn'); else if (msgT > 0 && (msgT -= dt) <= 0) msg('');
   // marker: the furthest point of the route it can see from here without a gap in between, then the tank. The number is the way still to go

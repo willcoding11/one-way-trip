@@ -26,7 +26,7 @@ export function check({ meta, world }) {
 if (process.argv[1]?.endsWith('bot.mjs')) {
   const arg = process.argv.slice(2), only = arg.filter(a => a[0] !== '-'), opt = k => arg.find(a => a.startsWith(`-${k}=`))?.slice(3), ids = only.length ? only : fs.readdirSync(new URL('../assets/levels/', import.meta.url)).filter(f => f.endsWith('.bin')).map(f => f.slice(0, -4)); let fail = 0;
   for (const id of ids) {
-    const level = load(id), bad = check(level); if (bad.length) { fail++; console.log(id, 'CHECK', bad.join(' | ')); }
+    const level = load(id); if (level.meta.arena) { console.log(id, 'is a freestyle map: node tools/checkarena.mjs', id); continue; } const bad = check(level); if (bad.length) { fail++; console.log(id, 'CHECK', bad.join(' | ')); }
     const list = opt('c') ? opt('c').split(',').map(c => [1, { cruise: +c, push: +(opt('p') || 0.5) }]) : [[0, {}], [1, {}]];
     for (const [k, o] of list) { const r = run(id, k, { ...o, level, verbose: arg.includes('-v') }); if (!r.done) fail++; console.log(id.padEnd(16), o.cruise ? `cruise ${o.cruise}` : `skill ${k}`, r.done ? 'OK  ' : 'FAIL', r.time, 's  len', r.len, 'avg', r.avg, 'top', r.top, 'style', r.style, r.done ? '' : `reached ${r.at}`, 'crashes', r.crashes.length, r.crashes.slice(0, 4).join(' | ')); }
   }

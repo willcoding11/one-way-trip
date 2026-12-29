@@ -64,14 +64,14 @@ export class Level {
     return { d: Math.sqrt(best), side, y: lerp(a[1], b[1], bt), w: lerp(a[3] ?? 12, b[3] ?? 12, bt), s: lerp(a.s, b.s, bt), x, z };
   }
   field(p, c) {
-    let f = this.terrain ? this.terrain(p, c, this) : 1e3; let dirt = 0, cave = 0;
+    let f = this.terrain ? this.terrain(p, c, this) : 1e3; let dirt = 0, cave = 0; const land = f;
     for (const o of this.near) {
       const B = o.box; if (p[0] < B[0][0] || p[1] < B[0][1] || p[2] < B[0][2] || p[0] > B[1][0] || p[1] > B[1][1] || p[2] > B[1][2]) continue;
       const s = o.f(p);
       if (o.t > 0) f = smin(f, s, o.k);
       else { if (o.dirt) { if (s < 6) dirt = Math.max(dirt, 1 - Math.max(0, s) / 6); if (-s > f - 2) cave = Math.max(cave, smooth(3, -4, s - 1 + 0) * o.dirt); } f = smax(f, -s, o.k); }
     }
-    this.q = { dirt, cave }; return f;
+    if (c?.dirt && land - f < 1.5) dirt = Math.max(dirt, c.dirt); this.q = { dirt, cave }; return f; // c.dirt: bare earth the terrain asks for, not on rocks standing in it
   }
   buildTerrain() {
     const c = this.cell, mn = this.min, N = [0, 1, 2].map(k => Math.ceil((this.max[k] - mn[k]) / c) + 1), [X, Y, Z] = N;
