@@ -24,6 +24,12 @@ const ends = (L, { start = true, end = true } = {}) => {
 const pads = L => { for (const [x, y, z, s] of L.solids || []) { L.box([x, y - 0.6, z], [s, 1.2, s], 0, 1, { t: 1 }); L.box([x, y - 0.35, z], [s + 0.8, 0.5, s + 0.8], 0, 6); } };
 const hill = (L, a, b, r, k = 14, wob = 5) => L.solid(p => sdCap(p, a, b, r) + noise3(p[0] * 0.05, p[1] * 0.06, p[2] * 0.05) * wob, [[0, 1, 2].map(i => Math.min(a[i], b[i]) - r - 24), [0, 1, 2].map(i => Math.max(a[i], b[i]) + r + 24)], k);
 
+// footbridge, long enough on each side to end inside the rock
+const bridge = L => (x, y, z, yaw, w = 5, h = 1.4) => {
+  const c = Math.cos(yaw), s = Math.sin(yaw), end = q => { let r = 26; while (r < 80 && L.inside([x + q * c * r, y, z - q * s * r]) > -2.5) r++; if (r > 79) console.log('open bridge end', x, z, q); return r; }, a = end(-1), b = end(1);
+  L.deck([[x - c * a, y, z + s * a], [x, y, z], [x + c * b, y, z - s * b]], { w, th: h, bed: 1 });
+};
+
 export const LEVELS = [];
 const def = (id, o, build) => LEVELS.push({ id, make() { const L = new Level({ id, ...o }); build(L); L.buildTerrain(); (L.after || (() => {}))(L); pads(L); L.buildWater(); return L; } });
 
@@ -72,7 +78,7 @@ def('weir-street', {
   L.water(63.5, [-60, -232, 110, 90]); L.water(48.6, [-90, -472, 130, -232]); L.water(34.6, [-130, -722, 60, -472]); L.water(20.6, [-60, -954, 130, -722]); L.water(6.2, [-90, -1220, 120, -954]);
   L.after = () => {
     for (const [x, y, z, yaw] of [[54.5, 63.2, -232, 0.18], [-24, 48.3, -472, -0.42], [-17, 34.3, -722, 0.5], [49.5, 20.3, -954, -0.3]]) { L.box([x, y - 8, z], [58, 16.4, 3.4], yaw, 1); L.box([x, y + 0.3, z], [58, 0.5, 4.2], yaw, 6); for (const s of [-15, 15]) L.box([x + Math.cos(yaw) * s, y + 2, z - Math.sin(yaw) * s], [2.6, 5, 5], yaw, 1); }
-    const span = (x, y, z, yaw, w = 5, h = 1.4) => { const c = Math.cos(yaw), s = Math.sin(yaw); const e = q => { let r = 26; for (; r < 80; r++) { const p = [x + q * c * r, y, z - q * s * r]; if (L.inside(p) < -2.5) break; } if (r > 79) console.log('span end open', x, z, q); return r; }, a = e(-1), b = e(1); L.deck([[x - c * a, y, z + s * a], [x, y, z], [x + c * b, y, z - s * b]], { w, th: h, bed: 1 }); };
+    const span = bridge(L);
     span(18, 82, -118, 0.3); span(57, 71, -285, 0); span(26, 68, -372, -0.5); span(8, 51.6, -408, -0.5, 3, 2); span(-50, 55, -545, -0.2); span(-57, 38, -618, 0, 3, 2); span(22, 41, -790, 0.55); span(56, 40, -872, 0); span(24, 26, -1015, -0.45, 7, 2);
   };
 });
@@ -120,7 +126,6 @@ def('the-chimney', {
   L.bore([[0, 214, -318], [-4, 226, -350]], 20, 3, 0.4, 3);
   L.after = () => {
     for (const [x, y, z, a] of [[4, 62, -277, 0.4], [12, 104, -279, 1.5], [14, 150, -289, 0.2], [6, 192, -304, 1.1]]) { const c = Math.cos(a), s = Math.sin(a), o = [-s * 11, 0, -c * 11]; L.beam([x - c * 26 + o[0], y, z + s * 26 + o[2]], [x + c * 26 + o[0], y + 3, z - s * 26 + o[2]], 2, 2.4, 3); }
-    for (const [x, y, z] of [[-12, 124, -458], [-40, 60, -520], [26, 60, -530]]) L.pillar(x + (x === -12 ? 26 : 0), z, 5, y - 90, y + 14);
     L.viaduct([[-110, 44, -660], [114, 44, -660]], { span: 45, base: -10, w: 9 });
     for (const s of [-1, 1]) L.box([s * 17, 14, -152], [4, 34, 5], 0, 1); L.box([0, 33, -152], [42, 5, 5], 0, 6);
   };
@@ -206,8 +211,8 @@ def('rush-hour', {
     L.deck([[-20, 7, -660], [-34, 7, -725], [-34, 7, -782]], { rail: false, w: 14 }); L.deck([[-34, 7, -894], [-30, 7, -935], [-20, 7, -985]], { rail: false, w: 14 });
     for (const [x, z] of [[-14, -90], [22, -90], [-6, -1190], [36, -1190]]) { L.box([x, 14, z], [1, 20, 1], 0, 3); L.box([x, 24, z], [2.4, 4, 1], 0, 7); }
   };
-  const tr = (z, y, x0, x1, phase, speed = 34, cars = 4, wait = 60) => L.movers.push({ type: 'train', a: [x0, y, z], b: [x1, y, z], speed, cars, len: 13, w: 4.4, h: 5.2, wait, phase });
-  tr(-150, 11, -88, 112, 0.1); tr(-195, 11, 118, -82, 0.45); tr(-560, 13, -78, 92, 0.3, 40, 5); tr(-640, 13, 72, -108, 0.75, 40, 5); tr(-1010, 14, -94, 96, 0.2, 48, 5); tr(-1055, 14, 104, -86, 0.6, 48, 5); tr(-1130, 13, -74, 106, 0.05, 30, 3);
+  const tr = (z, y, x0, x1, phase, speed = 34, cars = 7, wait = 14) => L.movers.push({ type: 'train', a: [x0, y, z], b: [x1, y, z], speed, cars, len: 13, w: 4.4, h: 5.2, wait, phase });
+  tr(-150, 11, -88, 112, 0.1); tr(-195, 11, 118, -82, 0.45); tr(-560, 13, -78, 92, 0.3, 40, 8); tr(-640, 13, 72, -108, 0.75, 40, 8); tr(-1010, 14, -94, 96, 0.2, 48, 8); tr(-1055, 14, 104, -86, 0.6, 48, 8); tr(-1130, 13, -74, 106, 0.05, 30, 6);
   L.movers.push({ type: 'train', a: [38, 7.05, -472], b: [24, 7.05, -300], speed: 30, cars: 6, len: 13, w: 4.4, h: 5.2, wait: 30, phase: 0.3 }, { type: 'train', a: [-40, 7.05, -930], b: [-40, 7.05, -735], speed: 32, cars: 7, len: 13, w: 4.4, h: 5.2, wait: 30, phase: 0.7 });
 });
 
@@ -223,7 +228,7 @@ def('end-of-the-line', {
   L.tunnel([[0, 18, -1634], [0, 18, -1690], [0, 18, -1748]], 13, { floor: -7.5 });
   L.water(1, [-120, -1040, 130, -590]);
   L.after = () => {
-    const span = (x, y, z, yaw, w = 5) => { const c = Math.cos(yaw), s = Math.sin(yaw); L.deck([[x - c * 36, y, z + s * 36], [x, y, z], [x + c * 36, y, z - s * 36]], { w, th: 1.6 }); };
+    const span = bridge(L);
     span(-14, 95, -105, -0.3); span(-38, 88, -185, 0); span(-24, 69, -262, 0.4, 3); span(10, 82, -328, 0.5); span(29, 79, -400, 0);
     const near = (x, z, m) => L.route.some(q => Math.hypot(q[0] - x, q[2] - z) < m), R = rng(4);
     for (const x of [-44, 0, 44]) L.deck([[x, 48, -650], [x, 48, -830], [x, 48, -1005]], { w: 12, th: 2.4, step: 12 });

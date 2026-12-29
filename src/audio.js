@@ -20,7 +20,7 @@ export class Audio {
   len = { engine: 6, rumble: 5, boost: 4, wind: 8, train: 6, scrape: 1.9 };
   loop(n, gain, rate = 1, cut = 18000, tc = 0.04) { const l = this.loops[n]; if (!l) return; const t = this.ctx.currentTime; l.g.gain.setTargetAtTime(gain, t, tc); l.s.playbackRate.setTargetAtTime(rate, t, 0.08); l.f.frequency.setTargetAtTime(cut, t, 0.06); }
   play(n, gain = 1, rate = 1, pan = 0, tag) {
-    const b = this.buf[n]; if (!b || this.ctx.state !== 'running') return; const c = this.ctx, s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = gain; let o = s.connect(g); if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = Math.max(-0.8, Math.min(0.8, pan)); o = o.connect(p); } o.connect(n === 'click' ? this.master : this.bus); s.start(); const v = { s, g, tag }; this.live.add(v); s.onended = () => this.live.delete(v);
+    const b = this.buf[n]; if (!b || this.ctx.state !== 'running') return; const c = this.ctx, s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = gain; let o = s.connect(g); if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = Math.max(-0.8, Math.min(0.8, pan)); o = o.connect(p); } o.connect(n === 'click' ? this.master : this.bus); s.start(0, n === 'whoosh' ? 0.13 : 0); const v = { s, g, tag }; this.live.add(v); s.onended = () => this.live.delete(v);
   }
   cut(tag) { for (const v of this.live) if (v.tag === tag) { v.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05); v.s.stop(this.ctx.currentTime + 0.3); } }
   volume(v) { this.vol = v; if (this.ctx) this.master.gain.setTargetAtTime(v * v * 1.3, this.ctx.currentTime, 0.03); }

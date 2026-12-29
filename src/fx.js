@@ -35,7 +35,7 @@ export class Fx {
     this.smoke = new Pool(scene, 420, new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.78, emissive: '#5a5a58' }));
     this.solid = new Pool(scene, 160, new THREE.MeshLambertMaterial({ emissive: '#2a2826' })); this.stream = [];
     // fin tip trails
-    this.trails = [0, 1].map(() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(26 * 3), 3).setUsage(THREE.DynamicDrawUsage)); const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: '#e8eeee', transparent: true, opacity: 0.55 })); l.frustumCulled = false; l.visible = false; scene.add(l); return l; });
+    this.trails = [0, 1].map(() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(26 * 3), 3).setUsage(THREE.DynamicDrawUsage)); const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: '#e8eeee', transparent: true, opacity: 0.55 })); l.frustumCulled = false; l.visible = false; g.setDrawRange(0, 5); scene.add(l); return l; });
     this.acc = 0;
   }
   clear() { this.fire.p.length = this.smoke.p.length = this.solid.p.length = this.stream.length = 0; for (const t of this.trails) t.on = false; }
@@ -47,6 +47,10 @@ export class Fx {
       if (Math.random() < dt * 34) this.smoke.add({ ...xyz(tail), vx: vel.x * 0.2 - dir.x * 9 + R(4), vy: vel.y * 0.2 - dir.y * 9 + R(4), vz: vel.z * 0.2 - dir.z * 9 + R(4), s0: 0.4, s1: R(1.7, 0.9), k: 0.5, life: R(0.9, 0.45), fade: 0.6, cols: SMOKE, drag: 2.4 });
       if (Math.random() < dt * 26) this.fire.add({ ...xyz(tail), vx: vel.x * 0.5 - dir.x * 18 + R(12), vy: vel.y * 0.5 - dir.y * 18 + R(12), vz: vel.z * 0.5 - dir.z * 18 + R(12), s0: 0.2, s1: 0.06, life: R(0.5, 0.25), cols: SPARK, g: 14 });
     }
+  }
+  burn(p, dt) { // the wreck keeps burning
+    if (Math.random() < dt * 26) this.fire.add({ x: p.x + R(1.3), y: p.y + R(1, 0.3), z: p.z + R(1.6), vy: R(6, 3), vx: R(1), vz: R(1), s0: R(1.5, 0.7), s1: 0.1, life: R(0.7, 0.35), cols: FLAMES.fire });
+    if (Math.random() < dt * 9) this.smoke.add({ x: p.x + R(1), y: p.y + 2.4, z: p.z + R(1), vx: R(1, 0.2), vy: R(8, 5), vz: R(1), s0: 0.7, s1: R(2.6, 1.6), k: 0.6, life: R(2.6, 1.6), fade: 0.5, cols: SMOKE, drag: 0.4 });
   }
   scorch(p, n) { for (let i = 0; i < 2; i++) this.fire.add({ ...xyz(p), vx: R(9), vy: R(9, 1), vz: R(9), s0: 0.22, s1: 0.05, life: R(0.4, 0.2), cols: SPARK, g: 18 }); if (Math.random() < 0.4) this.smoke.add({ ...xyz(p), vx: R(3), vy: R(4, 1), vz: R(3), s0: 0.3, s1: 1.3, life: 0.7, fade: 0.5, cols: SMOKE, drag: 2 }); }
   puff(p, n = 14, sp = 6, size = 1.4, up = 2) { for (let i = 0; i < n; i++) this.smoke.add({ x: p.x + R(0.6), y: p.y + R(0.4), z: p.z + R(0.6), vx: R(sp), vy: R(up + 1, 0), vz: R(sp), s0: size * 0.4, s1: size * R(1.3, 0.7), k: 0.4, life: R(1.4, 0.7), fade: 0.55, cols: SMOKE, drag: 2.6 }); }
