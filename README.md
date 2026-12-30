@@ -2,6 +2,8 @@
 
 You are the missile. Two campaigns of routes, one tank at the end of each.
 
+A fan-made free game inspired by [Dumbfire](https://store.steampowered.com/app/4944600) by TitanGameDev; not affiliated with it.
+
 Play: https://willcoding11.github.io/one-way-trip/
 
 Android app: [OneWayTrip.apk](https://github.com/willcoding11/one-way-trip/releases/latest/download/OneWayTrip.apk)

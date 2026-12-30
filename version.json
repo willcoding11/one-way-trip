@@ -1,7 +1,7 @@
 {
- "id": "377c4d4bd759",
- "time": 1798585554824,
- "note": "Levels 32 to 40 are simpler: one idea each",
+ "id": "0b0a7c7ea869",
+ "time": 1798594641136,
+ "note": "Inspired by Dumbfire: a credit in the menu",
  "own": true,
  "app": {
   "code": 1,
@@ -18,9 +18,9 @@
   "app.css": ["cba4bd6f1bac0c8cbb14ed57ae871408f3a965bd364975e57ceb4f1563f6d871", 870],
   "arena.css": ["5970f0d565361a79a45e5d606a740a5725a9f62db569340236b55b07f692da02", 4079],
   "game.js": ["ba7a982d5a3caacecb9c0b22afeb9beff39914ec6656b85acde6c37177c82c18", 1101259],
-  "index.html": ["4fe256da72ca5f3927ac61e0b1b4421e32c5c9eb88456c9648c7eff1066875e5", 9666],
+  "index.html": ["8bbb4e74aedb540a4b213b71556ddca07904cf4832407fa71809ba78e1a5afb8", 9794],
   "race.css": ["613252f73e725025eb5f5aee02b48e7e3025467c5a2f4cda3893fc2da19acd41", 17173],
-  "style.css": ["3b7fce393652cf172ff8b91497af999e669b7edf840f7a04c2badadff1f5a3c8", 24369],
+  "style.css": ["25b958e5dd16a597a0d1549a9709c6a98bcd7851c7d173b6afbd12f1a6b1af97", 24730],
   "assets/app/missile.png": ["636b8b6e2abfb61de0e42cb1400f14fabe72504bedf988f3157dc19fa15dfe27", 1992],
   "assets/app/tank.png": ["0db62a9c414a1c9feb44290e06d6defa5655ace6568803e64bb3413b09f14f8c", 2071],
   "assets/cover.jpg": ["c4c9caa0b0e1b5bc15d6cca614453fb4dd3484269949c806565bd5d82f47d788", 66793],
