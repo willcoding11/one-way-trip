@@ -8,10 +8,13 @@ import android.graphics.Rect;
 import android.media.*;
 import android.net.Uri;
 import android.os.*;
+import android.provider.MediaStore;
+import android.util.Base64;
 import android.view.*;
 import android.webkit.*;
 import android.window.OnBackInvokedDispatcher;
 import java.io.ByteArrayInputStream;
+import java.io.OutputStream;
 import java.util.*;
 
 /** The game in a full screen web view. It runs under the address of its website, but every file of it comes from the Store. */
@@ -111,5 +114,16 @@ public final class Main extends Activity {
     @JavascriptInterface public void share(String text) { main.post(() -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))); }
     @JavascriptInterface public void copy(String text) { main.post(() -> getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("One Way Trip", text))); }
     @JavascriptInterface public String paste() { try { ClipData d = getSystemService(ClipboardManager.class).getPrimaryClip(); return d == null || d.getItemCount() == 0 ? "" : String.valueOf(d.getItemAt(0).coerceToText(Main.this)); } catch (Exception e) { return ""; } }
+    /** A video of a flight (src/export.js) goes into the gallery piece by piece. It shows there when it is whole. Ready: nothing, or why it cannot be. */
+    @JavascriptInterface public String clipReady() { return Build.VERSION.SDK_INT < 29 ? "Saving videos needs Android 10 or newer." : ""; }
+    @JavascriptInterface public boolean clipStart(String name) {
+      clipStop(); if (Build.VERSION.SDK_INT < 29) return false; ContentValues v = new ContentValues(); v.put(MediaStore.MediaColumns.DISPLAY_NAME, name); v.put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4"); v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/One Way Trip"); v.put(MediaStore.MediaColumns.IS_PENDING, 1);
+      try { part = getContentResolver().insert(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), v); out = getContentResolver().openOutputStream(part); return out != null; } catch (Exception e) { clipStop(); return false; }
+    }
+    @JavascriptInterface public boolean clipPart(String s) { try { out.write(Base64.decode(s, Base64.DEFAULT)); return true; } catch (Exception e) { return false; } }
+    @JavascriptInterface public boolean clipEnd() { try { out.close(); out = null; ContentValues v = new ContentValues(); v.put(MediaStore.MediaColumns.IS_PENDING, 0); getContentResolver().update(part, v, null, null); clip = part; part = null; return true; } catch (Exception e) { clipStop(); return false; } }
+    @JavascriptInterface public void clipStop() { try { if (out != null) out.close(); } catch (Exception e) { /* no room left */ } out = null; if (part != null) try { getContentResolver().delete(part, null, null); } catch (Exception e) { /* gone already */ } part = null; }
+    @JavascriptInterface public void clipShare() { Uri u = clip; if (u == null) return; Intent i = new Intent(Intent.ACTION_SEND).setType("video/mp4").putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); i.setClipData(ClipData.newRawUri("One Way Trip", u)); main.post(() -> startActivity(Intent.createChooser(i, null))); }
+    private Uri part, clip; private OutputStream out;
   }
 }

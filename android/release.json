@@ -1,8 +1,8 @@
 {
- "code": 1,
- "name": "1.0",
- "note": "First version",
- "url": "https://github.com/willcoding11/one-way-trip/releases/download/app-v1/OneWayTrip.apk",
- "sha256": "284253b5f0b095764f96b7f9cb8ca3d59ae59ca59658f841cf9ce2fe18201144",
- "size": 21832298
+ "code": 2,
+ "name": "1.1",
+ "note": "Save recordings to your gallery",
+ "url": "https://github.com/willcoding11/one-way-trip/releases/download/app-v2/OneWayTrip.apk",
+ "sha256": "abd1c1aa145c81c39cac2e580b37db159c387711df63286f91ff2495f81fea5d",
+ "size": 18428584
 }

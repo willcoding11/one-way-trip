@@ -1,15 +1,15 @@
 {
- "id": "0b0a7c7ea869",
- "time": 1798594641136,
- "note": "Inspired by Dumbfire: a credit in the menu",
+ "id": "8e35eb6c14d1",
+ "time": 1798600312949,
+ "note": "Save recording: make a video of your run",
  "own": true,
  "app": {
-  "code": 1,
-  "name": "1.0",
-  "note": "First version",
-  "url": "https://github.com/willcoding11/one-way-trip/releases/download/app-v1/OneWayTrip.apk",
-  "sha256": "284253b5f0b095764f96b7f9cb8ca3d59ae59ca59658f841cf9ce2fe18201144",
-  "size": 21832298
+  "code": 2,
+  "name": "1.1",
+  "note": "Save recordings to your gallery",
+  "url": "https://github.com/willcoding11/one-way-trip/releases/download/app-v2/OneWayTrip.apk",
+  "sha256": "abd1c1aa145c81c39cac2e580b37db159c387711df63286f91ff2495f81fea5d",
+  "size": 18428584
  },
  "files": {
   "CREDITS.md": ["e17414316abfb5ab9a01d3c6f358473e56b130425b0c276ee25a8d9c37d505d0", 7116],
@@ -17,8 +17,9 @@
   "LICENSES.txt": ["19c7482c0e0bcdea72cac5198420f590300d56edb4352a35c7adec53e9b88db2", 10073],
   "app.css": ["cba4bd6f1bac0c8cbb14ed57ae871408f3a965bd364975e57ceb4f1563f6d871", 870],
   "arena.css": ["5970f0d565361a79a45e5d606a740a5725a9f62db569340236b55b07f692da02", 4079],
-  "game.js": ["ba7a982d5a3caacecb9c0b22afeb9beff39914ec6656b85acde6c37177c82c18", 1101259],
-  "index.html": ["8bbb4e74aedb540a4b213b71556ddca07904cf4832407fa71809ba78e1a5afb8", 9794],
+  "clip.css": ["b670148de8cdddd63bc7214351020031b95c32ea2513ac88be0cfcbd1fb81dc6", 3914],
+  "game.js": ["5f16de2e0b8eae7265bee943ceeef9b7bf2b1202b3681827bcffd181dfcd0582", 1135381],
+  "index.html": ["f16f242a80a2e0f8ff63015e22d6f297f26425b2009efdf7b6e941a240d9d436", 11425],
   "race.css": ["613252f73e725025eb5f5aee02b48e7e3025467c5a2f4cda3893fc2da19acd41", 17173],
   "style.css": ["25b958e5dd16a597a0d1549a9709c6a98bcd7851c7d173b6afbd12f1a6b1af97", 24730],
   "assets/app/missile.png": ["636b8b6e2abfb61de0e42cb1400f14fabe72504bedf988f3157dc19fa15dfe27", 1992],

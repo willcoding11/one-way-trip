@@ -201,7 +201,7 @@ export class Blast {
 
   // ---- camera: back and to the side of the hit, wherever there is room and a clear view
   camera(dt, view, result) {
-    const C = this.c.gfx.cam, W = this.c.world(), P = this.tank.position, tall = innerHeight > innerWidth, S = this.S1; if (this.state === 'reach' || !this.on) { C.position.copy(this.eye); return; }
+    const C = this.c.gfx.cam, W = this.c.world(), P = this.tank.position, tall = this.c.gfx.tall, S = this.S1; if (this.state === 'reach' || !this.on) { C.position.copy(this.eye); return; }
     if (this.state === 'show' && S.cam) { C.up.copy(UP); S.cam(C, dt, this.t, tall); C.updateProjectionMatrix(); this.eye.copy(C.position); this.look.copy(C.position).addScaledVector(C.getWorldDirection(a), C.position.distanceTo(P)); this.fov = C.fov; return; }
     const from = b.copy(P).setY(P.y + 2.2).clone(), D = (tall ? 22 : 15.5) * (S.back || 1);
     if (!this.seat) {

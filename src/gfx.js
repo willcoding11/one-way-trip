@@ -22,9 +22,13 @@ export class Gfx {
     this.scene.add(this.sky = this.makeSky()); this.lines = 372; this.theme = 'day';
     addEventListener('resize', () => this.resize()); this.resize();
   }
+  // box: [width, height, pixels across, pixels down] while the picture is not as large as the window
+  get vw() { return this.box?.[0] ?? innerWidth; }
+  get vh() { return this.box?.[1] ?? innerHeight; }
+  get tall() { return this.vh > this.vw; }
   resize() {
-    const w = innerWidth, h = innerHeight, k = Math.min(1, this.lines / Math.min(w, h) * (h > w ? 1.12 : 1));
-    this.r.setPixelRatio(1); this.r.setSize(Math.round(w * k), Math.round(h * k), false);
+    const w = this.vw, h = this.vh, k = Math.min(1, this.lines / Math.min(w, h) * (h > w ? 1.12 : 1));
+    this.r.setPixelRatio(1); this.r.setSize(this.box?.[2] ?? Math.round(w * k), this.box?.[3] ?? Math.round(h * k), false);
     this.cam.aspect = w / h; this.baseFov = w > h ? 68 : Math.min(84, 66 + (h / w - 1) * 17); this.cam.fov = this.baseFov; this.cam.updateProjectionMatrix();
   }
   hazeGLSL() {

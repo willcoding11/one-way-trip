@@ -1,0 +1,24 @@
+/* The screen that makes a video of the last run (src/clip.js). The picture itself is #view, put behind the hole in #cStage */
+[data-screen=clip] #clip{display:grid}
+#clip{grid-template:minmax(0,1fr) auto/minmax(0,1fr) 318px;gap:10px 16px;touch-action:none}
+#clip button{min-height:42px;font-size:21px;line-height:1;padding:0 12px;background:var(--line);white-space:nowrap;text-align:center}
+#clip button.on{background:var(--paper);color:var(--ink)}#clip button:disabled{opacity:.35}#clip button:hover:not(.on,.solid,:disabled){background:#4b4740}
+#cStage{position:relative;min-width:0;min-height:0}#cOver{position:absolute;pointer-events:none}#cStop{position:absolute;inset:0;cursor:pointer}
+#cSide{display:flex;flex-direction:column;justify-content:space-between;gap:7px;min-height:0}
+.cset small{display:block;color:var(--dim);font-size:16px;line-height:1;margin-bottom:3px}.cset>div{display:flex;gap:3px}.cset button{flex:1 1 0;min-width:0;padding:0 4px!important}#cSlow{font-variant-numeric:tabular-nums}
+#cEnd{display:flex;gap:10px}#clip #cBack{background:none;color:var(--dim);padding:0 14px 0 0;width:auto}#clip #cBack:hover{color:var(--yel)}#clip #cSave{flex:1;background:var(--yel);color:#000;font-size:26px;min-height:46px}#clip #cSave:hover{background:#fff}
+#cTime{grid-column:1/-1;display:flex;align-items:center;gap:14px}#cLen{min-width:62px;text-align:right;font-variant-numeric:tabular-nums}
+#clip #cPlay{position:relative;width:46px;height:46px;padding:0;flex:none;background:var(--line)}#cPlay::before{content:"";position:absolute;left:17px;top:13px;border:solid transparent;border-width:10px 0 10px 15px;border-left-color:var(--white)}#cPlay.on::before{border:0;width:14px;height:18px;left:16px;top:14px;background:linear-gradient(90deg,var(--white) 5px,transparent 5px 9px,var(--white) 9px)}
+#cBar{position:relative;flex:1;height:52px;margin:0 10px;touch-action:none;cursor:pointer}#cLine{position:absolute;inset:0;width:100%;height:100%}
+#cBar i{position:absolute;top:-3px;width:12px;height:38px;background:var(--yel);pointer-events:none}#cBar i::after{content:"";position:absolute;left:5px;top:12px;width:2px;height:14px;background:#000}#cA,#cC{margin-left:-12px}
+#cBar #cC,#cBar #cD{top:33px;height:21px;display:none}#cBar :is(#cC,#cD)::after{top:6px;height:9px}#cBar.slow :is(#cC,#cD){display:block}
+#cNow{position:absolute;top:-6px;width:4px;height:44px;margin-left:-2px;background:var(--white);box-shadow:0 0 0 2px var(--ink);pointer-events:none}
+#cOut{position:fixed;inset:0;display:none;place-items:center;background:rgba(12,11,10,.72);padding:var(--t) var(--r) var(--b) var(--l)}#clip[data-out] #cOut{display:grid}#cOut .panel{width:min(460px,100%);background:var(--ink)}
+#cSay{font:700 28px Pixelify;color:var(--white)}#cPct{font-size:28px;color:var(--white);font-variant-numeric:tabular-nums}#cGone{height:18px;margin:4px 18px 0;background:var(--line)}#cGone i{display:block;height:100%;background:var(--yel);transform:scaleX(0);transform-origin:0 0}#clip:not([data-out=work]) #cGone{display:none}
+#cNote{margin:8px 18px 0;color:var(--dim)}#cNote:empty{display:none}#cOut footer{display:flex;justify-content:flex-end;gap:10px;padding:16px 18px}#clip #cShare{background:var(--yel);color:#000}#clip #cShare[hidden],#clip #cWhole[hidden]{display:none}
+@media (min-width:1100px) and (min-height:620px){#clip{grid-template-columns:minmax(0,1fr) 360px;gap:20px 30px}#cSide{justify-content:flex-start;gap:20px}#cEnd{margin-top:auto}}
+@media (max-height:460px) and (orientation:landscape){.cset+.cset small{display:none}#cSide{gap:4px}}
+@media (orientation:portrait){
+  #clip{grid-template:minmax(0,1fr) auto auto/minmax(0,1fr);gap:14px}#cSide{order:2;gap:9px}#cTime{order:1;gap:8px;flex-wrap:wrap}#cBar{flex-basis:calc(100% - 90px)}#cWhole{order:2}#cLen{order:3;margin-left:auto}
+}
+@media (orientation:portrait) and (max-width:480px){#result .acts button{padding:11px 16px;font-size:23px}}

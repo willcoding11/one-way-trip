@@ -57,7 +57,7 @@ function make({ screen, go, note, snd, esc }) {
   snd.unlock(); if (N.hello()) wait(0.8).then(() => { if (screen() === 'home') note('Updated'); });
   return {
     on(s) { if (!started && (s === 'home' || s === 'room')) { started = true; N.started(); } N.flying(s === 'fly'); look(); },
-    failed() { N.failed(); }, copy(s) { N.copy(s); }, paste: () => N.paste(),
+    failed() { N.failed(); }, copy(s) { N.copy(s); }, async update() { appLater = false; if (!U.app) { note('Looking for the new app'); N.check(); for (let i = 0; i < 60 && !U.app; i++) await wait(0.1); } if (U.app) { note(''); show('app'); } else note('No connection'); }, paste: () => N.paste(),
     // everybody in a room should fly the same version: looks for a newer one first. It goes in before the room opens, and then this never comes back
     async fresh(code) { if (!pending()) U = { ...U, s: 'check' }; N.check(); await wait(0.05); for (let i = 0; i < 25 && U.s === 'check'; i++) await wait(0.1); if (pending()) await new Promise(done => { entering = { code: code || 'new', done }; if (open) fill(); else show('game'); }); }
   };

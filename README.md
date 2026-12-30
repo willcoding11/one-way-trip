@@ -68,6 +68,11 @@ Voice (`src/voice.js`): the mic button or V. Every two browsers have a sound con
 their own, set up over the room; nothing is recorded or passes a server. Tap a name in the
 lobby, or use the list in the pause menu, to mute somebody for yourself.
 
+Save recording (on the result screen, and in the pause menu of freestyle): the last flight is
+kept as data (`src/replay.js`), flown again by the game and cut in `src/clip.js`.
+`src/export.js` draws it picture by picture into an MP4 (`src/mp4.js`) on the device itself.
+Voices are never in it, and nothing is uploaded.
+
 ## Building
 
     npm install
