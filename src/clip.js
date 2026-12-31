@@ -5,7 +5,7 @@ import { Ghost } from './replay.js';
 import { moverBoxes } from './movers.js';
 import { BACK } from './free.js';
 import { fmt, num } from './format.js';
-import { exportClip, saveClip, shareClip, canShare } from './export.js';
+import { exportClip, saveClip, shareClip, canShare, copyClip, canCopy } from './export.js';
 
 const $ = id => document.getElementById(id), V = () => new Vector3(), clamp = (x, a, b) => Math.max(a, Math.min(b, x)), SEC = 120, MOST = 180 * SEC, UP = new Vector3(0, 1, 0), t1 = V(), t2 = V(), t3 = V(), u = V();
 const CAMS = [['normal', 'Normal'], ['close', 'Close'], ['side', 'Side'], ['tank', 'Tank']], SHAPES = [['wide', 'Wide'], ['tall', 'Tall']], SHOW = [['time', 'Time'], ['style', 'Style'], ['sound', 'Sound']];
@@ -158,8 +158,9 @@ export function makeClip(c) {
     draw(g, W, H, dt) { if (this.first) this.first = false; else { const k = rate(t, this.h); snd.slow = k < 0.99 ? k : 1; if (snd.tape) snd.tape.t += dt; advance(dt * k); } gfx.render(c.clock); g.imageSmoothingEnabled = false; g.drawImage(view, 0, 0, W, H); draw(g, W, H); return t < b; },
     audio: secs => snd.render(snd.tape, secs), get out() { return [snd.ctx, snd.out]; }
   };
-  const out = (state, say, note = '') => { $('clip').dataset.out = state; $('cSay').textContent = say; $('cNote').textContent = note; $('cStopIt').textContent = state === 'work' ? 'Cancel' : 'Done'; $('cShare').hidden = state !== 'done' || !canShare(file); $('cPct').textContent = ''; }, closeOut = () => { delete $('clip').dataset.out; file = null; box(); seek(a); run(true); layout(); }, stop = () => { if (job) job.off = true; };
+  const out = (state, say, note = '') => { $('clip').dataset.out = state; $('cSay').textContent = say; $('cNote').textContent = note; $('cStopIt').textContent = state === 'work' ? 'Cancel' : 'Done'; $('cShare').hidden = state !== 'done' || !canShare(file); $('cCopy').hidden = state !== 'done' || !canCopy(file); $('cCopy').textContent = 'Copy'; $('cPct').textContent = ''; }, closeOut = () => { delete $('clip').dataset.out; file = null; box(); seek(a); run(true); layout(); }, stop = () => { if (job) job.off = true; };
   $('cStopIt').onclick = () => { tap(); if (job) stop(); else closeOut(); }; $('cShare').onclick = async () => { tap(); const s = await shareClip(file); if (s) $('cNote').textContent = s; };
+  let copied = 0; $('cCopy').onclick = () => { tap(); if (!copyClip()) { $('cNote').textContent = 'The video is not in your gallery any more.'; return; } $('cCopy').textContent = 'Copied'; clearTimeout(copied); copied = setTimeout(() => { $('cCopy').textContent = 'Copy'; }, 1500); };
   async function save() {
     if (job) return; if (window.OWT && !window.OWT.clipStart) { run(false); return c.app.update(); } const no = window.OWT?.clipReady(); if (no) return out('fail', 'Not saved', no); const J = job = { off: false }; busy = true; snd.hush(); file = null; out('work', 'Saving'); const say = p => { $('cPct').textContent = `${Math.floor(p * 100)}%`; $('cGone').firstChild.style.transform = `scaleX(${p})`; }; say(0); let wake = null; navigator.wakeLock?.request('screen').then(w => { wake = w; if (!job) w.release(); }).catch(() => {});
     try {

@@ -76,5 +76,7 @@ export async function saveClip(b, J) {
   }
   const l = document.createElement('a'); l.href = URL.createObjectURL(b); l.download = b.name; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(l.href), 60000); return 'In your downloads.';
 }
+// browsers do not take a video on the clipboard, app 1.2 and newer does
+export const canCopy = b => !!b && !!N?.clipCopy, copyClip = () => N.clipCopy();
 export function canShare(b) { if (!b) return false; if (N) return true; try { return !!navigator.canShare?.({ files: [asFile(b)] }); } catch { return false; } }
 export async function shareClip(b) { if (N) { N.clipShare(); return ''; } try { await navigator.share({ files: [asFile(b)], title: 'One Way Trip' }); } catch (e) { if (e.name !== 'AbortError') return 'It could not be shared. It is in your downloads.'; } return ''; }

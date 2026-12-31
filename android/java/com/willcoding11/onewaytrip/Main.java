@@ -124,6 +124,8 @@ public final class Main extends Activity {
     @JavascriptInterface public boolean clipEnd() { try { out.close(); out = null; ContentValues v = new ContentValues(); v.put(MediaStore.MediaColumns.IS_PENDING, 0); getContentResolver().update(part, v, null, null); clip = part; part = null; return true; } catch (Exception e) { clipStop(); return false; } }
     @JavascriptInterface public void clipStop() { try { if (out != null) out.close(); } catch (Exception e) { /* no room left */ } out = null; if (part != null) try { getContentResolver().delete(part, null, null); } catch (Exception e) { /* gone already */ } part = null; }
     @JavascriptInterface public void clipShare() { Uri u = clip; if (u == null) return; Intent i = new Intent(Intent.ACTION_SEND).setType("video/mp4").putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); i.setClipData(ClipData.newRawUri("One Way Trip", u)); main.post(() -> startActivity(Intent.createChooser(i, null))); }
+    /** Android lets the app it is pasted into read the video. False: it is not there any more. */
+    @JavascriptInterface public boolean clipCopy() { try { getContentResolver().openFileDescriptor(clip, "r").close(); getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newUri(getContentResolver(), "One Way Trip", clip)); return true; } catch (Exception e) { return false; } }
     private Uri part, clip; private OutputStream out;
   }
 }

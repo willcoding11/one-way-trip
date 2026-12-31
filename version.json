@@ -1,15 +1,15 @@
 {
- "id": "8e35eb6c14d1",
- "time": 1798600312949,
- "note": "Save recording: make a video of your run",
+ "id": "8e8eb397f5f4",
+ "time": 1798746593441,
+ "note": "Copy a recording into a chat (new app)",
  "own": true,
  "app": {
-  "code": 2,
-  "name": "1.1",
-  "note": "Save recordings to your gallery",
-  "url": "https://github.com/willcoding11/one-way-trip/releases/download/app-v2/OneWayTrip.apk",
-  "sha256": "abd1c1aa145c81c39cac2e580b37db159c387711df63286f91ff2495f81fea5d",
-  "size": 18428584
+  "code": 3,
+  "name": "1.2",
+  "note": "Copy a recording into a chat",
+  "url": "https://github.com/willcoding11/one-way-trip/releases/download/app-v3/OneWayTrip.apk",
+  "sha256": "c9300e6c8d30b252df5e70750ebcf55f2d255155e7d8789070d648a7d7a9925b",
+  "size": 18428587
  },
  "files": {
   "CREDITS.md": ["e17414316abfb5ab9a01d3c6f358473e56b130425b0c276ee25a8d9c37d505d0", 7116],
@@ -17,9 +17,9 @@
   "LICENSES.txt": ["19c7482c0e0bcdea72cac5198420f590300d56edb4352a35c7adec53e9b88db2", 10073],
   "app.css": ["cba4bd6f1bac0c8cbb14ed57ae871408f3a965bd364975e57ceb4f1563f6d871", 870],
   "arena.css": ["5970f0d565361a79a45e5d606a740a5725a9f62db569340236b55b07f692da02", 4079],
-  "clip.css": ["b670148de8cdddd63bc7214351020031b95c32ea2513ac88be0cfcbd1fb81dc6", 3914],
-  "game.js": ["5f16de2e0b8eae7265bee943ceeef9b7bf2b1202b3681827bcffd181dfcd0582", 1135381],
-  "index.html": ["f16f242a80a2e0f8ff63015e22d6f297f26425b2009efdf7b6e941a240d9d436", 11425],
+  "clip.css": ["e223672a37eeedde32cf9ac6ec45d7c65e0743ced4dc067a6050193563c60d63", 3963],
+  "game.js": ["f84a03e8b7e06a131a779fbb97380eda73087f8bf0709aef7734b8e52d192f07", 1135742],
+  "index.html": ["f8ad477a172b1dc0f93fa7283bf8e53895c9ea1e8007196aefe93e3e8e3d4aec", 11464],
   "race.css": ["613252f73e725025eb5f5aee02b48e7e3025467c5a2f4cda3893fc2da19acd41", 17173],
   "style.css": ["25b958e5dd16a597a0d1549a9709c6a98bcd7851c7d173b6afbd12f1a6b1af97", 24730],
   "assets/app/missile.png": ["636b8b6e2abfb61de0e42cb1400f14fabe72504bedf988f3157dc19fa15dfe27", 1992],

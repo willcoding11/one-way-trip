@@ -15,7 +15,7 @@
 #cNow{position:absolute;top:-6px;width:4px;height:44px;margin-left:-2px;background:var(--white);box-shadow:0 0 0 2px var(--ink);pointer-events:none}
 #cOut{position:fixed;inset:0;display:none;place-items:center;background:rgba(12,11,10,.72);padding:var(--t) var(--r) var(--b) var(--l)}#clip[data-out] #cOut{display:grid}#cOut .panel{width:min(460px,100%);background:var(--ink)}
 #cSay{font:700 28px Pixelify;color:var(--white)}#cPct{font-size:28px;color:var(--white);font-variant-numeric:tabular-nums}#cGone{height:18px;margin:4px 18px 0;background:var(--line)}#cGone i{display:block;height:100%;background:var(--yel);transform:scaleX(0);transform-origin:0 0}#clip:not([data-out=work]) #cGone{display:none}
-#cNote{margin:8px 18px 0;color:var(--dim)}#cNote:empty{display:none}#cOut footer{display:flex;justify-content:flex-end;gap:10px;padding:16px 18px}#clip #cShare{background:var(--yel);color:#000}#clip #cShare[hidden],#clip #cWhole[hidden]{display:none}
+#cNote{margin:8px 18px 0;color:var(--dim)}#cNote:empty{display:none}#cOut footer{display:flex;justify-content:flex-end;gap:10px;padding:16px 18px}#clip #cShare{background:var(--yel);color:#000}#clip #cCopy{min-width:92px}#clip #cShare[hidden],#clip #cCopy[hidden],#clip #cWhole[hidden]{display:none}
 @media (min-width:1100px) and (min-height:620px){#clip{grid-template-columns:minmax(0,1fr) 360px;gap:20px 30px}#cSide{justify-content:flex-start;gap:20px}#cEnd{margin-top:auto}}
 @media (max-height:460px) and (orientation:landscape){.cset+.cset small{display:none}#cSide{gap:4px}}
 @media (orientation:portrait){
