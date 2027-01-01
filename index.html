@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="race.css">
 <link rel="stylesheet" href="arena.css">
+<link rel="stylesheet" href="tag.css">
 <link rel="stylesheet" href="clip.css">
 </head>
 <body data-screen="load">
@@ -26,6 +27,8 @@
   <div id="hint"><span class="hGo"><kbd>Space</kbd>Hold</span><span class="hSt"><kbd>&larr;</kbd><kbd>&uarr;</kbd><kbd>&darr;</kbd><kbd>&rarr;</kbd>Steer</span></div>
   <div id="speed">0<small> m/s</small></div>
   <div id="tags"></div>
+  <div id="tagbar" class="px"></div>
+  <div id="chase"><i></i><span class="px"></span></div>
   <div id="rank"></div>
 </div>
 <div id="note" class="px" role="status"></div>
@@ -58,8 +61,19 @@
 </main>
 
 <main id="free" class="scr">
-  <div class="panel"><header><h2>Freestyle</h2></header><div id="fRows"></div></div>
-  <button class="back" data-go="home">Back</button>
+  <h2 class="px">Freestyle</h2>
+  <div id="fAll">
+    <div id="fPick"><div id="fMode" role="group" aria-label="Game"></div><div id="fMap" role="group" aria-label="Map"></div></div>
+    <div id="fSide" class="panel">
+      <div id="fWho" class="seg" role="group" aria-label="Players"></div>
+      <div id="fBotsRow"><span>Bots</span><div id="fBots" class="seg" role="group" aria-label="Bots"></div></div>
+      <div id="fEnter"><label><span>Name</span><input id="fName" maxlength="12" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="Pilot"></label><label><span>Code</span><input id="fCode" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="if you have one"><button id="fJoin">Join</button></label></div>
+      <div id="fRoom"><div><small>Room code</small><b id="fShow"></b></div><div class="fOut"><button id="fShare" class="solid">Share link</button><button id="fMic" class="mic"></button></div><div id="fCrew"></div></div>
+      <p id="fMsg" role="status"></p>
+      <button id="fGo" class="solid">Start</button>
+    </div>
+  </div>
+  <button class="back" id="fBack">Back</button>
 </main>
 
 <main id="map" class="scr">

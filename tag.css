@@ -1,0 +1,41 @@
+/* the Freestyle screen: game and map on one side, players and Start on the other */
+#free{flex-direction:column;align-items:center;justify-content:center;gap:clamp(10px,2.2vh,22px);background:rgba(12,12,14,.55);--side:min(390px,33vw);--w:min((100vw - var(--l) - var(--r) - var(--side) - 60px)/2,(100vh - 340px)*1.25,440px)}
+#free h2{font-size:clamp(30px,5vh,54px);line-height:1}#free [hidden]{display:none!important}
+#fAll{display:flex;gap:28px;align-items:stretch}#fPick{display:flex;flex-direction:column;gap:22px}#fMode{display:flex;gap:24px}#fMap{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+#fMode .card span{left:6%;bottom:8%;font-size:calc(var(--w)*.135)}#fMode .card small{font:400 max(17px,calc(var(--w)*.062))/1 Jersey;margin-top:.35em}
+#fMode .card:not(.on) img{filter:brightness(.6) saturate(.7)}#fMode .on,#fMode .on:focus{box-shadow:0 0 0 5px var(--yel);transform:none}#fMode .on span{color:var(--yel)}#fMode .on small{color:var(--white)}#fMode .card:not(.on):is(:focus,:hover){box-shadow:0 0 0 4px var(--white)}
+#fMap button{background:var(--ink);border:3px solid #000;box-shadow:0 0 0 2px var(--line);font-size:22px;line-height:1;color:var(--dim);min-width:0}#fMap i{display:block;aspect-ratio:2/1;background:#2a2825 0 50%/300% auto;filter:brightness(.6) saturate(.7)}#fMap span{display:block;padding:7px 9px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#fMap .on{box-shadow:0 0 0 4px var(--yel);color:var(--yel)}#fMap .on i{filter:none}#fMap button:not(.on):not(:disabled):hover{box-shadow:0 0 0 3px var(--white)}
+#free :is(#fMode,#fMap) button:disabled{cursor:default;transform:none}#free :is(#fMode,#fMap) button:disabled:not(.on){opacity:.4;box-shadow:0 0 0 2px var(--line)}
+#fSide{width:var(--side);padding:16px 18px 18px;gap:13px}
+.seg{display:flex;gap:6px}.seg button{flex:1;text-align:center;background:#38352f;padding:10px 8px;font-size:23px;white-space:nowrap}.seg .on{background:var(--white);color:#000}@media (hover:hover){.seg button:not(.on):not(:disabled):hover{background:#57524a}}
+#fBotsRow{display:flex;align-items:center;gap:16px;font-size:23px}#fBots{flex:1}#fBots button{padding:7px}
+#fEnter{display:flex;flex-direction:column;gap:10px;font-size:22px}#fEnter label{display:flex;align-items:center;gap:10px}#fEnter label>span{width:2.6em}#fEnter input{flex:1;width:0;min-width:0;background:#0d0c0b;padding:9px 11px;color:var(--white);user-select:text;-webkit-user-select:text}#fCode{text-transform:uppercase}#fCode::placeholder{text-transform:none}#fJoin{flex:none;padding:9px 16px;font-size:22px;background:#38352f}#fJoin.solid{background:var(--yel)}
+#fRoom{display:flex;flex-direction:column;gap:11px}#fRoom small{display:block;font-size:20px;color:var(--dim);line-height:1}#fShow{display:block;font:400 clamp(46px,4.6vw,64px)/.9 Jersey;letter-spacing:.1em;color:var(--yel);user-select:text;-webkit-user-select:text}.fOut{display:flex;gap:8px}#fShare{flex:1;text-align:center}
+#fCrew{display:flex;flex-wrap:wrap;gap:6px 16px}#fCrew span{display:flex;align-items:center;gap:6px;font-size:22px;line-height:1}#fCrew canvas{height:30px;width:auto;image-rendering:pixelated;filter:brightness(1.4)}#fCrew b{font-weight:400}#fCrew .me b{text-decoration:underline;text-underline-offset:3px}#fCrew .off{opacity:.45}
+#fMsg{margin:auto 0 0;font-size:20px;line-height:1.05;color:var(--dim)}#fMsg.bad{color:#ff8a6c}#fMsg:empty{height:0}
+#fGo{width:100%;text-align:center;font:700 34px/1 Pixelify;padding:17px 10px 18px;background:#38352f}#fGo.solid{background:var(--yel)}#fGo.solid:hover{background:#fff}#fGo.solid:disabled{background:#38352f;color:var(--dim);font-size:25px}
+#free .back{align-self:center;color:var(--dim)}#free .back:hover{color:var(--yel)}
+.live[data-screen=free] #onAir{display:none!important}[data-screen=free] #note{top:var(--t)}
+
+/* tag in flight */
+#tagbar,#chase{display:none}.catch #tagbar{display:block;position:absolute;left:0;right:0;top:calc(var(--t) + 1.6vh + clamp(34px,6vmin,54px));text-align:center;font-size:clamp(22px,4.2vmin,34px);line-height:1}#tagbar.it{color:#ff6a4a}#tagbar.safe{color:#7ceaff}
+#msg.it{color:#ff6a4a;font-size:clamp(40px,8vmin,72px)}#msg.got{color:#8cf06a;font-size:clamp(30px,6vmin,56px)}
+.catch :is(#combo,#style,#pops,#split,#cMap),.catch #pause .onlyFree{display:none!important}
+#chase{position:absolute;left:0;top:0;color:#ff6a4a;font-size:22px;text-align:center}#chase i{position:absolute;left:-15px;top:-13px;width:30px;height:26px;background:currentColor;clip-path:polygon(100% 50%,0 0,26% 50%,0 100%)}#chase span{position:absolute;left:-40px;width:80px;top:16px}#chase.hunt{color:var(--yel)}
+#hud .tag.it{color:#ff6a4a!important}#hud .tag.safe{color:#7ceaff!important}
+.catch #rank span{min-width:4.2em}.catch #rank .me{color:var(--yel)}.catch #rank .it{color:#ff6a4a}.catch #rank .me span{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
+/* alone nobody is waited for; the way out of a room is Home */
+.solo #pNote,.solo #pause small,.race #pause [data-go=camp]{display:none!important}
+/* a single round of tag: the time as it, no points */
+#tally.one :is(.bar,.plus,.tr>strong){display:none}#tally.one .tr{grid-template-columns:1.4em calc(var(--h)*.66) minmax(0,1fr) auto}#tally.one .tr>small{display:block}
+
+@media (orientation:portrait){
+  #free{--w:min((100vw - var(--l) - var(--r) - 16px)/2,(100vh - 540px)*1.25);gap:14px}#fAll{flex-direction:column;align-items:center;gap:20px;width:100%}#fPick{gap:18px;max-width:100%}#fMode{gap:16px}#fMap{gap:12px}#fMap button{font-size:17px}#fMap span{padding:6px 3px 7px;text-align:center}#fSide{width:100%;padding:13px 14px 14px;gap:12px}
+  .catch #tagbar{top:calc(var(--t) + 50px);font-size:25px}
+}
+@media (max-height:480px) and (orientation:landscape){
+  #free{--side:min(310px,40vw);--w:min((100vw - var(--l) - var(--r) - var(--side) - 36px)/2,(100vh - var(--t) - var(--b) - 130px)*1.25);gap:10px}#free h2{font-size:28px}#free .back{position:absolute;left:var(--l);top:var(--t);padding:7px 16px;font-size:20px}#fAll{gap:20px}#fPick{gap:12px}#fMode{gap:14px}#fMap{gap:12px}#fMap button{font-size:17px}#fMap i{aspect-ratio:auto;height:38px}#fMap span{padding:4px 6px 5px}
+  #fSide{padding:10px 12px 12px;gap:8px}.seg button{padding:8px 6px;font-size:20px}#fBotsRow{font-size:20px}#fBots button{padding:6px}#fEnter{gap:6px;font-size:19px}#fEnter input{padding:6px 9px}#fJoin{padding:7px 12px;font-size:19px}#fMsg{font-size:17px;line-height:1}#fGo{font-size:28px;padding:11px 8px 12px}#fGo.solid:disabled{font-size:21px}#fShow{font-size:42px}#fRoom{gap:7px}#fRoom small{font-size:17px}#fShare{padding:8px;font-size:20px}#fCrew{gap:4px 12px}#fCrew span{font-size:19px}#fCrew canvas{height:22px}
+  .catch #tagbar{top:calc(var(--t) + 32px);font-size:22px}
+}

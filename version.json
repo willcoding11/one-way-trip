@@ -1,8 +1,7 @@
 {
- "id": "ce6a51498c7f",
- "time": 1798762369365,
- "note": "Departures shows both campaigns, each with its own picture",
- "own": true,
+ "id": "7cd727c134e2",
+ "time": 1798780363632,
+ "note": "No empty cards while the campaign pictures are unpacked",
  "app": {
   "code": 3,
   "name": "1.2",
@@ -16,12 +15,13 @@
   "LICENSE": ["feb9366c28780bf68ce5b99908a572bacf47a125b64d0b99daa1a0c3421eac9d", 1069],
   "LICENSES.txt": ["19c7482c0e0bcdea72cac5198420f590300d56edb4352a35c7adec53e9b88db2", 10073],
   "app.css": ["cba4bd6f1bac0c8cbb14ed57ae871408f3a965bd364975e57ceb4f1563f6d871", 870],
-  "arena.css": ["5970f0d565361a79a45e5d606a740a5725a9f62db569340236b55b07f692da02", 4079],
+  "arena.css": ["6b29657079b6a9a4b994ce39818305dfca7365281ea2d5dfed0d62488f4b2390", 3344],
   "clip.css": ["e223672a37eeedde32cf9ac6ec45d7c65e0743ced4dc067a6050193563c60d63", 3963],
-  "game.js": ["746de14241edc698a898de2b943c31bcbdbe3f50d2608115c138791fbf161375", 1136233],
-  "index.html": ["46b78f9d5cb7bcccf54e2ced82b4a94856dbc64208851c7dbe0a2246b4131a92", 11576],
+  "game.js": ["ae73b5308525d3b819d7d2377b6fec14222bf39042cb966392b63ca127042fd8", 1158958],
+  "index.html": ["41436a0a55e2690dd02e91e098f926914b936a2f4691fe6395f608df1511395a", 12722],
   "race.css": ["613252f73e725025eb5f5aee02b48e7e3025467c5a2f4cda3893fc2da19acd41", 17173],
   "style.css": ["65e13d4eeaf02d2ee6740c32f0696b5040f80dd3b9a96afc3af7742924b43f09", 26382],
+  "tag.css": ["53b5ab70f0471e49639ae2577adf74d8b1bcc6043b92f8b057e116c8bc31fe2b", 6758],
   "assets/app/missile.png": ["636b8b6e2abfb61de0e42cb1400f14fabe72504bedf988f3157dc19fa15dfe27", 1992],
   "assets/app/tank.png": ["0db62a9c414a1c9feb44290e06d6defa5655ace6568803e64bb3413b09f14f8c", 2071],
   "assets/campaigns/1.webp": ["0131e18b7578e9419c56d4fdcd3faffd928709dc949131e7f06fdd187591aba8", 94142],
@@ -30,6 +30,7 @@
   "assets/fonts/OFL.txt": ["05a9351df50f81d1964529cae5045b9a68c35fd4a69e4c8fce4507e202040721", 8799],
   "assets/fonts/jersey.woff2": ["d72b5ef26dec14d971433d065a490e20607bb91e86af9022b84e7f9829055a99", 10140],
   "assets/fonts/pixelify.woff2": ["bc4bd1723479ec3e4e92c5d76c7616b68d1b4956cf65db7d0d987d78c5df008d", 4792],
+  "assets/free-fly.webp": ["42c5935c5cafea22e2d6d4fb588727109890eb3210ddbd7c4570139c7d36633c", 65444],
   "assets/icon.png": ["85ff97ca55cdd097f8b095cf1d7895b8b409029e2516bab5801e968c6e2917ad", 931],
   "assets/levels/boneyard.bin": ["1ff3c3b50cc3773c2c92f6a482342f768a1a56a1538e4564809b90a0adff2b5b", 784616],
   "assets/levels/cinder.bin": ["7d0722c00ed05db976b51d00447a815290e1258bad935a4ed4570771ba4f36c6", 223619],
@@ -212,6 +213,7 @@
   "assets/sfx/turret.mp3": ["f8ba4320cdfdd872d12387d1eddf4e172876d2421f73879c7a386c70952ded90", 19376],
   "assets/sfx/violin.mp3": ["f5e99c8baa04f952d12cef6d9924e923983bb65df224546a6013500e5166fb98", 64567],
   "assets/sfx/whoosh.mp3": ["d56ac5514e64f1b3ada6a9e02a1b66897f8582a7255c6c37a75614eeb2a07ec0", 7149],
-  "assets/sfx/wind.mp3": ["fde5cac26dcc1724e1a233dc7015b58bb950c25099eab6781c981dfaa8958d04", 66499]
+  "assets/sfx/wind.mp3": ["fde5cac26dcc1724e1a233dc7015b58bb950c25099eab6781c981dfaa8958d04", 66499],
+  "assets/tag.webp": ["bb950991ef1a209cf023288f25cc82259d6456a58bcfbb53af4b556c74ef0959", 73146]
  }
 }

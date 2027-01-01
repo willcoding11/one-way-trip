@@ -1,0 +1,26 @@
+// Three real browsers in one room, one round of tag: node tools/tagrooms.mjs [folder for pictures]. Needs the internet: the connection service brings them together.
+import { stage, wait } from './rooms.mjs';
+const S = await stage({}), D = process.argv[2], ok = (c, t) => { if (!c) process.exitCode = 1; console.log(c ? 'ok  ' : 'FAIL', t); }, pic = (p, n) => D && p.shot(`${D}/${n}.png`);
+const st = p => p.run(`const r = o.race, R = r.net.R; return R && { phase: R.phase, T: +r.T.toFixed(2), it: R.it, by: R.by, tags: R.tags, me: r.net.self?.slot, m: R.members.map(m => ({ n: m.name, s: m.slot, held: +m.held.toFixed(1), safe: +(+m.safe || 0).toFixed(1) })), bar: $('tagbar').textContent, rank: $('rank').innerText.replace(/\\n/g, ' '), note: $('note').textContent }`);
+// holds a missile in the air at a place, or lets go of it
+const at = (p, x) => p.run(`window.at = ${JSON.stringify(x)}; window.hov ||= setInterval(() => { const s = o.s.sim; if (window.at && s?.state === 'fly') { s.pos.set(...window.at); s.vel.set(0, 0, 0); } }, 8);`);
+const open = p => p.run(`document.querySelector('[data-go=free]').click(); document.querySelector('#fWho [data-v=friends]').click()`);
+try {
+  const [A, B, C] = await Promise.all([S.page({ size: 'desk', name: 'Anna' }), S.page({ size: 'up', name: 'Ben' }), S.page({ size: 'side', name: 'Cleo' })]);
+  await open(A); await A.run(`document.querySelector('#fMode [data-v=tag]').click(); document.querySelector('#fMap [data-v=sky-islands]').click(); $('fGo').click()`);
+  const code = await A.until(`o.race.net.R?.code`, 25); await wait(0.5); ok(await A.run(`return $('fGo').disabled && o.s.screen === 'free'`), 'alone in the room: Start waits'); await pic(A, 'room-alone');
+  await open(B); await B.run(`$('fCode').value = '${code}'; $('fCode').oninput()`); await wait(0.2); await pic(B, 'code-up'); await B.run(`$('fJoin').click()`); await B.until(`o.race.net.R`, 25);
+  await wait(1); await pic(B, 'room-up'); await pic(A, 'room-desk'); await A.run(`$('fGo').click()`);
+  await Promise.all([A, B].map(p => p.until(`o.race.T > 0.5`, 40))); let a = await st(A), b = await st(B), c; ok(a.it === b.it, 'both see the same one as it'); await pic(A, 'start-desk'); await pic(B, 'start-up');
+  const P = { [a.me]: A, [b.me]: B }, it = P[a.it], run = it === A ? B : A; await at(A, [0, 420, 0]); await at(B, [30, 420, 0]); await A.until(`o.race.T > 7.5`, 10); a = await st(A); ok(a.tags === 1, '30 m apart: no tag');
+  await at(it, [it === A ? 22 : 8, 420, 0]); await A.until(`o.race.net.R.tags === 2`, 5, 'a tag'); await wait(0.25); await pic(it, 'tagged-got'); await pic(run, 'tagged-it'); a = await st(A); b = await st(B); console.log(`     ${a.bar} | ${b.bar} | ${a.rank}`); ok(a.it === b.it && P[a.it] === run, '8 m: the other one is it, on both screens');
+  const old = a.m.find(m => m.s === a.by); ok(old.safe > a.T + 1.5, 'the old one is protected'); await wait(1); await pic(it, 'safe-own'); await pic(run, 'safe-other'); await wait(0.5); a = await st(A); ok(a.tags === 2, `side by side and no tag-back at ${a.T}, protected until ${old.safe}`);
+  await A.until(`o.race.net.R.tags === 3`, 5, 'tagged back'); a = await st(A); ok(a.T > old.safe, `tagged back after that, at ${a.T}`);
+  await at(A, [0, 420, 0]); await at(B, [60, 420, 0]); await C.goto('?room=' + code); await C.until(`o.race.T > 1 && o.s.sim.state === 'fly'`, 60, 'Cleo flying'); await wait(1); c = await st(C); a = await st(A); ok(c.it === a.it && c.m.length === 3, 'somebody joined in the middle and sees who is it'); await pic(C, 'late-side');
+  await at(C, [500, 420, 0]); if (P[a.it] !== B) { await at(A, [56, 420, 0]); await A.until(`o.race.net.R.it === ${b.me}`, 12, 'Ben being it'); } await at(A, [0, 420, 0]);
+  const n = (await st(A)).tags; await B.run(`window.at = null; o.s.sim.vel.set(0, -90, 0)`); await B.until(`o.s.sim.state !== 'fly'`, 15, 'a crash'); await B.until(`o.s.sim.state === 'fly'`, 15, 'the next start'); await wait(0.5); a = await st(A); ok(a.tags === n && a.it === b.me, 'a crash: still it'); await at(B, [60, 420, 0]);
+  await B.run(`o.race.leave(); o.menu('home')`); await A.until(`o.race.net.R.it !== ${b.me} && o.race.net.R.it >= 0`, 12, 'a new it'); await wait(0.4); a = await st(A); c = await st(C); ok(a.it === c.it && a.m.length === 2, `it left: somebody else is it (${a.note || a.bar} / ${c.note || c.bar})`);
+  await A.run(`o.race.net.R.t0 -= 174 - o.race.T; o.race.net.push()`); await Promise.all([A, C].map(p => p.until(`o.s.screen === 'tally'`, 30))); await wait(3.5); await pic(A, 'tally-desk'); await pic(C, 'tally-side'); a = await st(A); ok(a.phase === 'done', 'the round ends: ' + a.m.map(m => `${m.n} ${m.held}`).join(', '));
+  await A.run(`$('tNext').click()`); await Promise.all([A, C].map(p => p.until(`o.race.net.R.phase === 'race' && o.race.T > 1`, 40))); a = await st(A); ok(a.m.every(m => m.held < 3), 'Play again: a new round from zero');
+  await A.close(); await C.until(`o.race.net.isHost || !o.race.net.R`, 60, 'a new host'); await wait(6); c = await st(C); console.log('     the host left:', JSON.stringify(c), await C.run(`return o.s.screen + ' ' + $('fMsg').textContent`)); await pic(C, 'hostleft-side');
+} catch (e) { process.exitCode = 1; console.log(e); } ok(!S.errors.length, 'no errors in the pages'); S.done(); process.exit();
