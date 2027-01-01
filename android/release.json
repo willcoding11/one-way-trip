@@ -1,8 +1,8 @@
 {
- "code": 3,
- "name": "1.2",
- "note": "Copy a recording into a chat",
- "url": "https://github.com/willcoding11/one-way-trip/releases/download/app-v3/OneWayTrip.apk",
- "sha256": "c9300e6c8d30b252df5e70750ebcf55f2d255155e7d8789070d648a7d7a9925b",
- "size": 18428587
+ "code": 4,
+ "name": "1.3",
+ "note": "Runs smoother on older phones",
+ "url": "https://github.com/willcoding11/one-way-trip/releases/download/app-v4/OneWayTrip.apk",
+ "sha256": "f5216d657b91d101f5515d93a8916ffb0c2e756863b573d7262195cc7b56497d",
+ "size": 18613067
 }

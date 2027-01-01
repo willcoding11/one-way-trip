@@ -22,7 +22,7 @@ let id = 0; const wait = new Map(); ws.onmessage = m => { const d = JSON.parse(m
 const send = (method, params = {}) => new Promise(r => { wait.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
 const run = async e => { const r = (await send('Runtime.evaluate', { expression: `(async()=>{${e}\n})()`, awaitPromise: true, returnByValue: true })).result; if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
 await send('Runtime.enable'); await send('Page.enable'); await send('Emulation.setDeviceMetricsOverride', wide ? { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false } : { width: 780, height: 360, deviceScaleFactor: 2, mobile: true }); if (!wide) await send('Emulation.setTouchEmulationEnabled', { enabled: true });
-await send('Page.addScriptToEvaluateOnNewDocument', { source: `{ let s = 7; Math.random = () => { s = s * 16807 % 2147483647; return s / 2147483647; }; } ${q ? `try { const k = 'one-way-trip.v1', d = JSON.parse(localStorage.getItem(k) || '{}'); d.set = { ...d.set, gfx: '${q}' }; d.v = 2; localStorage.setItem(k, JSON.stringify(d)); } catch {}` : ''}` });
+await send('Page.addScriptToEvaluateOnNewDocument', { source: `{ let s = 7; Math.random = () => { s = s * 16807 % 2147483647; return s / 2147483647; }; } ${q ? `try { const k = 'one-way-trip.v1', d = JSON.parse(localStorage.getItem(k) || '{}'); d.set = { ...d.set, gfx: '${q}' }; d.v = 2; localStorage.setItem(k, JSON.stringify(d)); localStorage.setItem('one-way-trip.light', 'ok'); } catch {}` : ''}` });
 
 for (const x of slow) {
   await send('Emulation.setCPUThrottlingRate', { rate: x }); bytes = 0;
