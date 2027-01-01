@@ -8,6 +8,7 @@ export const TINT = ['', '#7dff5a', '#ffd21a', '#ff4a2e']; // easy, hard, insane
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), QY = new THREE.Quaternion(), S = V(), P = V(), R = V(), B = new THREE.Matrix4(), NONE = new THREE.Matrix4().makeScale(0, 0, 0), SEEN = 620;
 const $ = id => document.getElementById(id);
 
+const RI = V(), UPW = V();
 export class Arena {
   constructor(gfx) { this.gfx = gfx; this.g = new THREE.Group(); this.g.visible = false; gfx.scene.add(this.g); this.on = false; }
   // one mesh for the whole tank, the colours in its corners
@@ -26,13 +27,14 @@ export class Arena {
     const C = T.map(q => new THREE.Color(TINT[q.level])), black = new THREE.Color('#000'); let k = 0; T.forEach((q, i) => { this.beams.setColorAt(i, C[i]); q.k = k; for (let j = 0; j < q.level; j++) { this.marks.setColorAt(k++, black); this.marks.setColorAt(k++, C[i]); } const h = level.world.ray(P.copy(sim.free.place(q, 0)).setY(q.at.y + 3), UP, 60); q.high = h ? h.distance + 1 : 60; });
     this.look = LOOKS[level.id]?.({ group: this.g, meta: level.meta, gfx: this.gfx, chunks: this.gfx.level.children }) || null;
   }
+  warm(level) { return LOOKS[level.id]?.warm?.(this.gfx, level.meta); }
   known(q) { return !q.secret || this.found.includes(q.name); }
   // the tank i as a place for the explosion
   put(tank, i, time) { const q = this.T[i]; this.sim.free.place(q, time); tank.position.copy(q.at); this.turn(q); tank.quaternion.copy(Q); }
   turn(q) { QY.setFromAxisAngle(UP, q.yaw || 0); if (q.axes) { const [x, y, z] = q.axes; Q.setFromRotationMatrix(B.makeBasis(S.set(...x), P.set(...y), R.set(...z))); const r = this.sim.meta.movers[q.mover].yaw || 0; Q.multiply(QY.setFromAxisAngle(UP, (q.yaw || 0) - r)); } else Q.copy(QY); }
   // hide: a tank that is blowing up right now, for whoever sees it
   update(clock) {
-    if (!this.on) return; const { free, time } = this.sim, cam = this.gfx.cam, eye = cam.position, right = V().setFromMatrixColumn(cam.matrixWorld, 0), up = V().setFromMatrixColumn(cam.matrixWorld, 1), blink = 1 + Math.sin(clock * 5) * 0.06;
+    if (!this.on) return; const { free, time } = this.sim, cam = this.gfx.cam, eye = cam.position, right = RI.setFromMatrixColumn(cam.matrixWorld, 0), up = UPW.setFromMatrixColumn(cam.matrixWorld, 1), blink = 1 + Math.sin(clock * 5) * 0.06;
     this.T.forEach((q, i) => {
       const live = free.alive(q), at = free.place(q, time), d = at.distanceTo(eye), show = live && this.known(q); this.turn(q); this.tanks.setMatrixAt(i, live ? M.compose(at, Q, S.setScalar(1)) : NONE);
       this.beams.setMatrixAt(i, show && d > 25 ? M.compose(P.copy(at).setY(at.y + 2), QY.identity(), S.set(1 + d / 300, q.high, 1 + d / 300)) : NONE);

@@ -4,17 +4,21 @@ import { THEMES, LEVELS } from './data.js';
 import { moverBoxes, arcState } from './movers.js';
 import { PAINT } from './themes4.js';
 import { fbm } from './noise.js';
+import { STEPS } from './quality.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const C = s => new THREE.Color(s);
+// paints, by number: the second byte of materials 20 to 24
+const PAL = [[0.807, 0.716, 0.527], [0.462, 0.036, 0.023], [0.694, 0.162, 0.023], [0.694, 0.397, 0.025], [0.05, 0.205, 0.076], [0.014, 0.212, 0.238], [0.024, 0.102, 0.332], [0.016, 0.03, 0.078], [0.791, 0.791, 0.745], [0.202, 0.223, 0.246], [0.023, 0.025, 0.03], [0.195, 0.068, 0.023], [0.485, 0.254, 0.098], [0.584, 0.188, 0.254], [0.815, 0.68, 0.381], [0.323, 0.072, 0.04], [0.651, 0.323, 0.072], [0.254, 0.188, 0.392], [0.644, 0.352, 0.042], [0.527, 0.117, 0.045], [0.159, 0.162, 0.051], [0.397, 0.624, 0.745], [0.112, 0.014, 0.021], [0.014, 0.036, 0.03]];
 export class Gfx {
   constructor(canvas) {
     this.canvas = canvas;
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false;
-    r.toneMapping = THREE.NoToneMapping;
+    r.toneMapping = THREE.NoToneMapping; r.debug.checkShaderErrors = false; // asking for errors waits for every shader
+    this.q = STEPS[0]; this.cheap = false; this.mats = new Set();
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(70, 1, 0.2, 3200);
-    this.u = { uTime: { value: 0 }, uMoss: { value: 0 }, uBias: { value: 0 }, uFog: { value: 400 }, uEase: { value: 0 }, uHaze: { value: C('#fff') }, uTop: { value: C('#fff') }, uMid: { value: C('#fff') }, uLow: { value: C('#fff') }, uSun: { value: new THREE.Vector3() }, uGrass: { value: C('#fff') }, uGrass2: { value: C('#fff') }, uRock: { value: C('#fff') }, uDrip: { value: C('#fff') }, uDirt: { value: C('#fff') }, uStone: { value: C('#fff') }, uBed: { value: C('#fff') }, uWater: { value: C('#fff') }, uWater2: { value: C('#fff') }, uGrid: { value: 0.2 }, uSnow: { value: 60 }, uGreen: { value: 1 }, uStars: { value: 0 }, uLava: { value: 0 }, uCalm: { value: 0 }, uShade: { value: 0 }, uBand: { value: 0 }, uPal: { value: Object.values(PAINT).map(C) }, uLn: { value: 0 }, uLp: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uLc: { value: Array.from({ length: 8 }, () => new THREE.Color()) }, uLightC: { value: C('#fff') } };
+    this.u = { uTime: { value: 0 }, uMoss: { value: 0 }, uBias: { value: 0 }, uFog: { value: 400 }, uEase: { value: 0 }, uHaze: { value: C('#fff') }, uTop: { value: C('#fff') }, uMid: { value: C('#fff') }, uLow: { value: C('#fff') }, uSun: { value: new THREE.Vector3() }, uGrass: { value: C('#fff') }, uGrass2: { value: C('#fff') }, uRock: { value: C('#fff') }, uDrip: { value: C('#fff') }, uDirt: { value: C('#fff') }, uStone: { value: C('#fff') }, uBed: { value: C('#fff') }, uWater: { value: C('#fff') }, uWater2: { value: C('#fff') }, uGrid: { value: 0.2 }, uSnow: { value: 60 }, uGreen: { value: 1 }, uStars: { value: 0 }, uLava: { value: 0 }, uCalm: { value: 0 }, uShade: { value: 0 }, uBand: { value: 0 }, uPaint: { value: PAL.map(c => new THREE.Vector3(...c)) }, uPal: { value: Object.values(PAINT).map(C) }, uLn: { value: 0 }, uLp: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uLc: { value: Array.from({ length: 8 }, () => new THREE.Color()) }, uLightC: { value: C('#fff') } };
     this.sun = new THREE.DirectionalLight('#fff', 3); this.sun.castShadow = true; this.scene.add(this.sun, this.sun.target);
     this.hemi = new THREE.HemisphereLight('#fff', '#555', 1); this.scene.add(this.hemi);
     this.flame = new THREE.PointLight('#ff8a30', 0, 26, 1.6); this.scene.add(this.flame);
@@ -26,8 +30,11 @@ export class Gfx {
   get vw() { return this.box?.[0] ?? innerWidth; }
   get vh() { return this.box?.[1] ?? innerHeight; }
   get tall() { return this.vh > this.vw; }
+  // the graphics chip, as far as the browser tells
+  name() { const g = this.r.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)); }
   resize() {
-    const w = this.vw, h = this.vh, k = Math.min(1, this.lines / Math.min(w, h) * (h > w ? 1.12 : 1));
+    this.stale = true; // has to be drawn again
+    const w = this.vw, h = this.vh, k = Math.min(1, this.lines / Math.min(w, h) * (h > w ? 1.12 : 1)) * (this.lines > 372 ? this.q.k ** 2 : this.q.k);
     this.r.setPixelRatio(1); this.r.setSize(this.box?.[2] ?? Math.round(w * k), this.box?.[3] ?? Math.round(h * k), false);
     this.cam.aspect = w / h; this.baseFov = w > h ? 68 : Math.min(84, 66 + (h / w - 1) * 17); this.cam.fov = this.baseFov; this.cam.updateProjectionMatrix();
   }
@@ -36,9 +43,11 @@ export class Gfx {
     vec3 skyCol(vec3 d){ float h=d.y; vec3 c=mix(uLow,uMid,smoothstep(0.0,0.22,h)); c=mix(c,uTop,smoothstep(0.15,0.75,h)); c=mix(uHaze,c,smoothstep(-0.05,0.09,h)); float s=max(0.,dot(d,uSun)); c+=uLightC*(pow(s,9.)*.13+pow(s,90.)*.2); return c; }
     vec3 haze(vec3 c, vec3 wp){ vec3 v=wp-cameraPosition; float d=length(v); float f=1.-exp(-pow(d/uFog,1.35)); vec3 k=mix(uHaze,skyCol(normalize(vec3(v.x,abs(v.y)*.4,v.z))),.45); return mix(c,k,f); }`;
   }
-  levelMaterial() {
-    const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
-    m.onBeforeCompile = s => {
+  // name: whoever adds to this shader gives it a name of its own
+  levelMaterial(name = 'level') {
+    const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); this.mats.add(m); m.addEventListener('dispose', () => this.mats.delete(m)); m.name = name; m.customProgramCacheKey = () => this.key(name);
+    m.onBeforeCompile = (s, cheap = this.cheap) => {
+      if (typeof cheap !== 'boolean') cheap = this.cheap; // three.js gives the renderer here
       Object.assign(s.uniforms, this.u);
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aMat; uniform float uBias; varying vec3 vW; varying vec3 vN; varying vec4 vM;`)
         .replace('#include <project_vertex>', `#include <project_vertex>
@@ -47,14 +56,20 @@ export class Gfx {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vW; varying vec3 vN; varying vec4 vM; ${this.hazeGLSL()}
       uniform vec3 uGrass,uGrass2,uRock,uDrip,uDirt,uStone,uBed,uWater,uWater2; uniform float uGrid,uSnow,uGreen,uMoss,uLava,uCalm,uEase,uShade,uBand; uniform vec3 uPal[${Object.keys(PAINT).length}]; uniform int uLn; uniform vec4 uLp[8]; uniform vec3 uLc[8];
+      ${cheap ? `#define CHEAP
+uniform highp sampler3D uNoise;` : ''}
       float h3(vec3 p){ p=fract(p*vec3(.1031,.11369,.13787)); p+=dot(p,p.yzx+19.19); return fract((p.x+p.y)*p.z); }
+      #ifdef CHEAP
+      float n3(vec3 p){ vec3 i=floor(p),f=p-i; f=f*f*(3.-2.*f); return textureLod(uNoise,(i+f+.5)/32.,0.).r; } // the same kind of noise out of a small 3D picture
+      #else
       float n3(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }
+      #endif
       float ln(float x,float w){ float f=fwidth(x); float d=abs(fract(x-.5)-.5); return (1.-smoothstep(w,w+f*1.1,d))*clamp(1.-f*2.6,0.,1.); }
-      const vec3 PAL[24]=vec3[24](vec3(0.807,0.716,0.527),vec3(0.462,0.036,0.023),vec3(0.694,0.162,0.023),vec3(0.694,0.397,0.025),vec3(0.050,0.205,0.076),vec3(0.014,0.212,0.238),vec3(0.024,0.102,0.332),vec3(0.016,0.030,0.078),vec3(0.791,0.791,0.745),vec3(0.202,0.223,0.246),vec3(0.023,0.025,0.030),vec3(0.195,0.068,0.023),vec3(0.485,0.254,0.098),vec3(0.584,0.188,0.254),vec3(0.815,0.680,0.381),vec3(0.323,0.072,0.040),vec3(0.651,0.323,0.072),vec3(0.254,0.188,0.392),vec3(0.644,0.352,0.042),vec3(0.527,0.117,0.045),vec3(0.159,0.162,0.051),vec3(0.397,0.624,0.745),vec3(0.112,0.014,0.021),vec3(0.014,0.036,0.030)); // paints, by number: the second byte of materials 20 to 24
+      uniform vec3 uPaint[24];
       vec2 face(vec3 p,vec3 n){ vec3 a=abs(n); return a.y>a.x&&a.y>a.z?p.xz:(a.x>a.z?p.zy:p.xy); }`)
         .replace('#include <color_fragment>', `
       float id=floor(vM.x+.5), ao=vM.w, glow=0.; vec3 gn=normalize(vN); if(!gl_FrontFacing) gn=-gn; vec3 col; vec2 fc=face(vW,gn); float dist=length(vW-cameraPosition);
-      float big=n3(vW*.045), mid=n3(vW*.17+7.), fine=n3(vW*vec3(.9,.55,.9)), ez=uEase*smoothstep(60.,320.,dist); mid=mix(mid,n3(vW*.03+3.)*.7+.15,ez); fine=mix(fine,.5,ez); // ease: seen from far away the patches are larger
+      float big=n3(vW*.045), mid=n3(vW*.17+7.), fine=n3(vW*vec3(.9,.55,.9)), ez=uEase*smoothstep(60.,320.,dist); if(ez>0.){ mid=mix(mid,n3(vW*.03+3.)*.7+.15,ez); fine=mix(fine,.5,ez); } // ease: seen from far away the patches are larger
       float gl=0.;
       if(id<.5){
         float up=gn.y+((mid-.5)*.34+(big-.5)*.2)*(1.-uCalm*.75);
@@ -70,8 +85,7 @@ export class Gfx {
         // caves: warm rock upstairs, cold rock downstairs, with patches of glowing moss
         if(uMoss>0.){ float hi=smoothstep(20.,52.,vW.y+(big-.5)*10.), cv=vM.z*uMoss; col*=mix(vec3(1.),mix(vec3(.62,1.02,1.12),vec3(1.42,1.02,.66),hi),cv);
           float mo=smoothstep(.66,.74,n3(vW*.075+21.)*.72+fine*.3)*cv; col=mix(col,mix(vec3(.12,.62,.55),vec3(.86,.6,.14),hi),mo*.85); glow=mo*.55; }
-        float dr=smoothstep(.42,.6,n3(vec3(fc*.13,3.)));
-        gl=max(ln(fc.x*.25,.006),ln(fc.y*.25,.006))*dr;
+        float gg=max(ln(fc.x*.25,.006),ln(fc.y*.25,.006)); if(dist<120.&&gg>0.) gl=gg*smoothstep(.42,.6,n3(vec3(fc*.13,3.)));
       } else if(id<4.5){
         vec3 b=id<1.5?uStone:id<2.5?uBed:id<3.5?vec3(.13,.125,.13):uStone*.8;
         float jt=max(ln(fc.x*.2,.008),ln(fc.y*.333,.01));
@@ -91,7 +105,7 @@ export class Gfx {
       else if(id<11.5){ col=vec3(1.,.72,.32); glow=2.2; }
       else if(id>29.5&&id<34.5){ if(id<31.5) col=mix(id<30.5?vec3(.95,.34,.52):vec3(1.,.62,.72),vec3(1.,.80,.84),smoothstep(.35,.75,mid*.6+fine*.4)*.8)*(.72+.45*fine); else col=mix(vec3(.30,.05,.85),vec3(.05,.50,.95),big); glow=id<31.5?.2:.8+.3*sin(uTime*1.3+big*20.); } // blossom, crystal
       else if(id>19.5&&id<24.5){ // 20 plain, 21 corrugated sheet, 22 masonry, 23 rusty plates, 24 leaded glass with light behind it
-        col=PAL[int(clamp(floor(vM.y*255.+.5),0.,23.))]; float near=1.-smoothstep(40.,130.,dist);
+        col=uPaint[int(clamp(floor(vM.y*255.+.5),0.,23.))]; float near=1.-smoothstep(40.,130.,dist);
         if(id<20.5) col*=.8+.24*mid+.14*fine;
         else if(id<21.5){ float k=abs(fract(fc.x*.62)-.5)*2.; col*=(.84+.24*mid)*mix(.86,.68+.36*smoothstep(.25,.75,k),near); col=mix(col,vec3(.16,.07,.035),smoothstep(.66,.8,n3(vec3(fc*vec2(.5,.16),4.)))*.6); }
         else if(id<22.5){ float r=floor(fc.y*.5); vec2 q=vec2(fc.x*.28+r*.5,fc.y*.5); float t=h3(vec3(floor(q),2.)); col*=.76+.2*mid+.22*t*near; col*=1.-.34*max(ln(q.x,.016),ln(q.y,.03)); }
@@ -112,9 +126,19 @@ export class Gfx {
       diffuseColor.rgb=col*mix(.45,1.,ao);`)
         .replace('#include <opaque_fragment>', `outgoingLight+=diffuseColor.rgb*glow; vec3 lt=vec3(0.); for(int i=0;i<8;i++){ if(i>=uLn) break; vec3 q=uLp[i].xyz-vW; float d=length(q), k=max(0.,1.-d/uLp[i].w); lt+=uLc[i]*k*k*(.3+.7*max(0.,dot(gn,q/max(d,.01)))); } outgoingLight+=diffuseColor.rgb*lt/(1.+.75*max(lt.r,max(lt.g,lt.b))); outgoingLight=haze(outgoingLight,vW);
       #include <opaque_fragment>`);
+      if (cheap) { s.uniforms.uNoise = { value: noise3() }; s.fragmentShader = s.fragmentShader.replace('#include <shadowmap_pars_fragment>', THREE.ShaderChunk.shadowmap_pars_fragment.replace(PCF, 'shadow = texture( shadowMap, shadowCoord.xyz );')); } // one look at the shadow map instead of five
     };
     return m;
   }
+  key(name, cheap = this.cheap) { return name + (cheap ? '-cheap' : ''); }
+  // draw as in this step of quality.js. The other shaders are made ready in the background first, so that the change does not stop the picture
+  async use(q) {
+    this.q = q; this.resize(); const n = this.turn = (this.turn || 0) + 1, on = () => { this.stale = true; this.cheap = q.cheap; for (const m of this.mats) m.needsUpdate = true; }; if (q.cheap === this.cheap) return; if (!this.level) return on();
+    const S = new THREE.Scene(), twins = [...this.mats].map(m => { const t = new THREE.MeshLambertMaterial({ side: m.side, transparent: m.transparent, opacity: m.opacity, depthWrite: m.depthWrite }), name = m.name; t.onBeforeCompile = s => m.onBeforeCompile(s, q.cheap); t.customProgramCacheKey = () => this.key(name, q.cheap); S.add(new THREE.Mesh(this.level.children[0].geometry, t)); return t; });
+    await this.r.compileAsync(S, this.cam, this.scene).catch(() => {}); if (n === this.turn) on(); setTimeout(() => { for (const t of twins) t.dispose(); }, 2000);
+  }
+  // makes the shader of a material ready before it is seen
+  warm(m) { const S = new THREE.Scene(), o = new THREE.Mesh(this.level.children[0].geometry, m); S.add(o); return Promise.race([this.r.compileAsync(S, this.cam, this.scene).catch(() => {}), new Promise(r => setTimeout(r, 8000))]); }
   makeSky() {
     const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: this.u, vertexShader: 'varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.); gl_Position=p.xyww; }',
       fragmentShader: `varying vec3 vD; ${this.hazeGLSL()}
@@ -136,7 +160,7 @@ export class Gfx {
   setLevel(meta, geo) {
     if (this.level) { this.scene.remove(this.level, this.ring); this.level.traverse(o => o.geometry?.dispose()); this.ring.geometry.dispose(); for (const m of this.movers) { this.scene.remove(m.g); m.g.traverse(o => o.geometry?.dispose()); } }
     this.setTheme(meta.theme); this.u.uBias.value = LEVELS.findIndex(l => l.id === meta.id) > 9 ? 3e-4 : 0;
-    const m = this.level = meta.arena ? this.pieces(geo, meta.arena.chunk) : new THREE.Mesh(geo, this.mat); if (m.isMesh) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; } this.scene.add(m);
+    const m = this.level = this.pieces(geo, meta.arena ? meta.arena.chunk : 160); this.scene.add(m);
     this.scene.add(this.ring = this.makeRing(meta));
     // one sun shadow map stretched over the whole level, drawn once
     const [a, b] = meta.box.map(v => new THREE.Vector3(...v)), c = a.clone().add(b).multiplyScalar(0.5), S = this.u.uSun.value, cam = this.sun.shadow.camera, away = meta.arena ? Math.max(900, a.distanceTo(b)) : 900;
@@ -144,7 +168,7 @@ export class Gfx {
     const M = new THREE.Matrix4().lookAt(this.sun.position, c, new THREE.Vector3(0, 1, 0)).setPosition(this.sun.position).invert(), B = new THREE.Box3();
     const P = geo.attributes.position, V = new THREE.Vector3(); for (let i = 0; i < P.count; i += 3) B.expandByPoint(V.fromBufferAttribute(P, i).applyMatrix4(M));
     Object.assign(cam, { left: B.min.x - 4, right: B.max.x + 4, bottom: B.min.y - 4, top: B.max.y + 4, near: Math.max(1, -B.max.z - 10), far: -B.min.z + 10 }); cam.updateProjectionMatrix();
-    const w = cam.right - cam.left, h = cam.top - cam.bottom, mx = Math.min(4096, this.r.capabilities.maxTextureSize), px = Math.max(w, h) / mx;
+    const w = cam.right - cam.left, h = cam.top - cam.bottom, mx = Math.min(this.q.shadow, this.r.capabilities.maxTextureSize), px = Math.max(w, h) / mx;
     this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; this.sun.shadow.mapSize.set(Math.max(512, Math.round(w / px)), Math.max(512, Math.round(h / px)));
     this.sun.shadow.bias = -0.0012; this.sun.shadow.normalBias = 0.35; this.r.shadowMap.needsUpdate = true;
     this.movers = (meta.movers || []).map(m => { const swing = m.type === 'swing' && !m.parts && moverBoxes(m, 0), n = swing ? 3 : m.type === 'train' ? m.cars : m.type === 'arc' ? 4 : m.type === 'roll' ? Math.ceil(m.path.slice(1).reduce((s, p, i) => s + Math.hypot(...p.map((v, k) => v - m.path[i][k])), 0) / m.gap) : m.parts?.length || m.arms || 1, g = new THREE.Group(), parts = []; for (let i = 0; i < n; i++) { const o = swing ? new THREE.Mesh(this.boxGeo(swing[i].h.map(v => v * 2), swing[i].m ?? 7), this.mat) : m.type === 'arc' ? this.bolt(m, i) : m.type === 'roll' ? this.boulder(m, i) : m.skin || m.at ? this.skin(m) : m.type === 'train' ? this.car(m, i === 0, i === n - 1) : m.look === 'clock' ? this.clockArm(m) : new THREE.Mesh(this.boxGeo(m.parts?.[i].size || m.size, (m.parts?.[i] || m).mat ?? 7, m.mat === 5 ? 200 : (m.parts?.[i] || m).tone), this.mat); o.matrixAutoUpdate = false; g.add(o); parts.push(o); } this.scene.add(g); return { m, g, parts }; });
@@ -153,13 +177,17 @@ export class Gfx {
     for (const d of this.doors || []) { this.scene.remove(d.g); d.g.geometry.dispose(); }
     this.doors = (meta.doors || []).map(d => { const g = this.shutter(d); g.visible = false; this.scene.add(g); return { g, k: 0, a: d.grow[0] }; });
   }
-  // a freestyle map is too big to draw as a whole: pieces of size metres that share the points, only those in the picture are drawn
+  // a map is too big to draw as a whole: pieces of size metres that share the points. Only those in the picture are drawn, the near ones first, so that what they hide costs nothing
   pieces(geo, size = 250) {
-    const I = geo.index.array, P = geo.attributes.position, M = new Map(), g = new THREE.Group(), S = 1 / 3, f = v => Math.floor(v / size);
-    for (let i = 0; i < I.length; i += 3) { const [a, b, c] = [I[i], I[i + 1], I[i + 2]], k = [P.getX(a) + P.getX(b) + P.getX(c), P.getY(a) + P.getY(b) + P.getY(c), P.getZ(a) + P.getZ(b) + P.getZ(c)].map(v => f(v * S)).join(); let l = M.get(k); if (!l) M.set(k, l = []); l.push(a, b, c); }
-    for (const l of M.values()) {
-      const q = new THREE.BufferGeometry(); for (const k in geo.attributes) q.setAttribute(k, geo.attributes[k]); q.setIndex(new THREE.BufferAttribute(P.count > 65535 ? new Uint32Array(l) : new Uint16Array(l), 1));
-      const B = new THREE.Box3(), V = new THREE.Vector3(); for (const i of l) B.expandByPoint(V.fromBufferAttribute(P, i)); q.boundingBox = B; q.boundingSphere = B.getBoundingSphere(new THREE.Sphere()); const m = new THREE.Mesh(q, this.mat); m.castShadow = m.receiveShadow = true; g.add(m);
+    const I = geo.index.array, P = geo.attributes.position, A = P.array, M = new Map(), g = new THREE.Group(), S = 1 / 3 / size, n = I.length / 3, of = new Uint16Array(n), L = [];
+    for (let t = 0, i = 0; t < n; t++, i += 3) {
+      const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3, k = (Math.floor((A[a] + A[b] + A[c]) * S) + 512) * 1048576 + (Math.floor((A[a + 1] + A[b + 1] + A[c + 1]) * S) + 512) * 1024 + Math.floor((A[a + 2] + A[b + 2] + A[c + 2]) * S) + 512;
+      let l = M.get(k); if (l === undefined) { M.set(k, l = L.length); L.push({ n: 0, at: 0 }); } of[t] = l; L[l].n += 3;
+    }
+    for (const l of L) l.i = P.count > 65535 ? new Uint32Array(l.n) : new Uint16Array(l.n); for (let t = 0, i = 0; t < n; t++) { const l = L[of[t]]; l.i[l.at++] = I[i++]; l.i[l.at++] = I[i++]; l.i[l.at++] = I[i++]; }
+    for (const { i: l } of L) {
+      const q = new THREE.BufferGeometry(); for (const k in geo.attributes) q.setAttribute(k, geo.attributes[k]); q.setIndex(new THREE.BufferAttribute(l, 1));
+      const B = new THREE.Box3(), V = new THREE.Vector3(); for (const i of l) B.expandByPoint(V.fromBufferAttribute(P, i)); q.boundingBox = B; q.boundingSphere = B.getBoundingSphere(new THREE.Sphere()); const m = new THREE.Mesh(q, this.mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; g.add(m);
     }
     return g;
   }
@@ -225,7 +253,6 @@ export class Gfx {
     const o = new THREE.Mesh(mergeGeometries(G), this.mat), p = new THREE.Mesh(this.boxGeo([L - 1.6, 0.3, H - 3.6], 6), this.glass); p.position.x = -0.8; o.add(p); return o;
   }
   updateMovers(t) {
-    const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3();
     for (const o of this.movers) {
       if (o.m.type === 'arc') { const s = arcState(o.m, t), n = s > 1 ? (t * 22 | 0) % 3 : s && (t * 14 | 0) % 2 ? 3 : -1; if (!o.set) { o.set = true; const [q] = moverBoxes({ ...o.m, phase: 0 }, 0); o.parts.forEach(p => { p.matrix.makeBasis(X.set(...q.q[0]), Y.set(...q.q[1]), Z.set(...q.q[2])).setPosition(...q.c); p.matrixWorldNeedsUpdate = true; }); } o.parts.forEach((p, i) => { p.visible = i === n; }); continue; }
       const b = moverBoxes(o.m, t), one = o.m.at && o.m.c;
@@ -246,9 +273,17 @@ export class Gfx {
   }
   // the eight lamps that matter from here. The next in line fades in, so none of them pops
   light() {
-    const l = this.lamps || [], u = this.u, at = new THREE.Vector3(0, 0, -24).applyQuaternion(this.cam.quaternion).add(this.cam.position); for (const q of l) q.d = Math.max(0, q.p.distanceTo(at) - q.r * 0.7); if (l.length > 8) l.sort((a, b) => a.d - b.d);
+    const l = this.lamps || [], u = this.u, at = X.set(0, 0, -24).applyQuaternion(this.cam.quaternion).add(this.cam.position); for (const q of l) q.d = Math.max(0, q.p.distanceTo(at) - q.r * 0.7); if (l.length > 8) l.sort((a, b) => a.d - b.d);
     const n = u.uLn.value = Math.min(8, l.length), far = l[8]?.d ?? 1e9; for (let i = 0; i < n; i++) { const q = l[i]; u.uLp.value[i].set(q.p.x, q.p.y, q.p.z, q.r); u.uLc.value[i].copy(q.c).multiplyScalar(Math.min(1, (far - q.d) / 14)); }
   }
-  render(t) { this.light(); this.u.uTime.value = t; this.hemi.intensity = this.ambP * (1 + this.lift); this.r.render(this.stage || this.scene, this.cam); }
+  // light steps leave out what the haze hides anyway. By layers: visible belongs to the looks. Not while the shadows are drawn, they need everything
+  reach() {
+    const far = this.q.far && !this.r.shadowMap.needsUpdate ? this.q.far * this.u.uFog.value : 0; if (!far && !this.short) return; this.short = far > 0;
+    for (const c of this.level?.children || []) { const s = c.geometry.boundingSphere; c.layers.mask = far && s.center.distanceTo(this.cam.position) - s.radius > far ? 2 : 1; }
+  }
+  render(t) { this.light(); this.reach(); this.u.uTime.value = t; this.hemi.intensity = this.ambP * (1 + this.lift); this.r.render(this.stage || this.scene, this.cam); }
 }
+const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), PCF = /shadow = \([^;]*\) \* 0\.2;/;
+let noise; // 32 x 32 x 32 chance values, for the light shaders
+const noise3 = () => { if (noise) return noise; const d = new Uint8Array(32768); let s = 7; for (let i = 0; i < d.length; i++) { s = s * 16807 % 2147483647; d[i] = s >> 8; } noise = new THREE.Data3DTexture(d, 32, 32, 32); noise.format = THREE.RedFormat; noise.minFilter = noise.magFilter = THREE.LinearFilter; noise.wrapS = noise.wrapT = noise.wrapR = THREE.RepeatWrapping; noise.unpackAlignment = 1; noise.needsUpdate = true; return noise; };
 const lerpY = (a, b, t) => a + (b - a) * t;

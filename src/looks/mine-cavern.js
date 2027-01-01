@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), READY = new WeakMap(), MATS = new WeakMap();
+const bytes = s => { const t = atob(s), a = new Uint8Array(t.length); for (let i = 0; i < a.length; i++) a[i] = t.charCodeAt(i); return a; }, READY = new WeakMap(), MATS = new WeakMap();
 const G3 = `uniform highp sampler3D uCave; uniform vec3 uC0,uC1; uniform float uC2;
   vec3 lit(vec3 p){ vec3 c=texture(uCave,((p-uC0)/uC2+.5)/uC1).rgb; return c*c*2.5; }`;
 
@@ -17,9 +17,9 @@ function prepare(meta) {
 
 // the material of all levels with this cave's light and its own surfaces
 function material(gfx, cave) {
-  const m = gfx.levelMaterial(), base = m.onBeforeCompile; m.customProgramCacheKey = () => 'mine-cavern';
-  m.onBeforeCompile = s => {
-    base(s); Object.assign(s.uniforms, cave.u);
+  const m = gfx.levelMaterial('mine-cavern'), base = m.onBeforeCompile;
+  m.onBeforeCompile = (s, cheap) => {
+    base(s, cheap); Object.assign(s.uniforms, cave.u);
     s.fragmentShader = s.fragmentShader.replace('varying vec3 vW;', `varying vec3 vW; ${G3} uniform vec3 uHue[8];`)
       .replace('diffuseColor.rgb=col*mix(.45,1.,ao);', `
       vec3 V=normalize(cameraPosition-vW); int hue=int(vM.y*255.+.5); hue=hue>7?7:hue;
@@ -69,8 +69,12 @@ const NOISE = 'float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758
 const DUST = `${G3} uniform float uTime; varying vec4 vC;
   void main(){ vec3 p=mod(position+vec3(uTime*.6,-uTime*.4,0.)-cameraPosition,90.)-45.; vC=vec4(lit(cameraPosition+p)*.8+.15,smoothstep(45.,25.,length(p))*smoothstep(4.,9.,length(p))*.55); vec4 q=viewMatrix*vec4(cameraPosition+p,1.); gl_Position=projectionMatrix*q; gl_PointSize=clamp(46./-q.z,1.,3.); }`;
 
+function shared(gfx, cave) { let mat = MATS.get(gfx); if (!mat || mat.cave !== cave) { mat?.m.dispose(); MATS.set(gfx, mat = { cave, m: material(gfx, cave) }); } return mat; }
+// behind the loading screen: its shader is long, without this the first picture stands still
+look.warm = (gfx, meta) => gfx.warm(shared(gfx, prepare(meta)).m);
+
 export default function look({ group, meta, gfx, chunks }) {
-  const cave = prepare(meta), all = [...chunks]; let mat = MATS.get(gfx); if (!mat || mat.cave !== cave) { mat?.m.dispose(); MATS.set(gfx, mat = { cave, m: material(gfx, cave) }); }
+  const cave = prepare(meta), all = [...chunks], mat = shared(gfx, cave);
   // each piece of scenery knows which caves it is part of
   for (const c of all) {
     c.material = mat.m; c.castShadow = c.receiveShadow = false; if (c.userData.mine !== undefined) continue; const I = c.geometry.index.array, P = c.geometry.attributes.position; let z = 0;
