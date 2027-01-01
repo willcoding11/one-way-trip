@@ -19,7 +19,7 @@ class Pool {
       this.m.setMatrixAt(i, M.compose(P.set(p.x, p.y, p.z), this.cam ? Q.setFromAxisAngle(ZA, p.r[2] * 0.12).premultiply(CQ) : Q.setFromEuler(E.set(...p.r)), S.setScalar(Math.max(0.001, s))));
       const c = p.cols, x = u * (c.length - 1), k = Math.min(c.length - 1, Math.floor(x * 1.35 + 0.2)); this.m.setColorAt(i, c[k]);
     }
-    this.m.count = j; this.m.instanceMatrix.needsUpdate = true; if (this.m.instanceColor) this.m.instanceColor.needsUpdate = true;
+    this.m.count = j; if (j) for (const [b, k] of [[this.m.instanceMatrix, 16], [this.m.instanceColor, 3]]) { b.clearUpdateRanges(); b.addUpdateRange(0, j * k); b.needsUpdate = true; } // only what is used goes to the graphics card
   }
 }
 const cols = a => a.map(x => new THREE.Color(x));
@@ -37,14 +37,14 @@ export class Fx {
     this.solid = new Pool(scene, 160, new THREE.MeshLambertMaterial({ emissive: '#2a2826' })); this.stream = [];
     // fin tip trails
     this.trails = [0, 1].map(() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(26 * 3), 3).setUsage(THREE.DynamicDrawUsage)); const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: '#e8eeee', transparent: true, opacity: 0.55 })); l.frustumCulled = false; l.visible = false; g.setDrawRange(0, 5); scene.add(l); return l; });
-    this.acc = 0;
+    this.acc = 0; this.share = 1; // fewer and larger flames on slow devices
   }
   clear() { this.fire.p.length = this.smoke.p.length = this.solid.p.length = this.stream.length = 0; for (const t of this.trails) t.on = false; }
   // exhaust between last and current tail position, so fast flight leaves an unbroken tail
   // braking: the motor coughs instead of pushing
   exhaust(prev, tail, dir, vel, pal, dt) {
-    this.acc += dt * 150; const n = Math.floor(this.acc); this.acc -= n; const c = FLAMES[pal] || FLAMES.fire;
-    for (let i = 0; i < n; i++) { const k = (i + Math.random()) / n; this.fire.add({ x: prev.x + (tail.x - prev.x) * k, y: prev.y + (tail.y - prev.y) * k, z: prev.z + (tail.z - prev.z) * k, vx: vel.x * 0.74 - dir.x * 10 + R(1.6), vy: vel.y * 0.74 - dir.y * 10 + R(1.6), vz: vel.z * 0.74 - dir.z * 10 + R(1.6), s0: 0.52 * R(1.15, 0.8), s1: 0.12, k: 1.6, life: R(0.33, 0.2), cols: c, drag: 1.5 }); }
+    this.acc += dt * 150 * this.share; const fat = this.share ** -0.5; const n = Math.floor(this.acc); this.acc -= n; const c = FLAMES[pal] || FLAMES.fire;
+    for (let i = 0; i < n; i++) { const k = (i + Math.random()) / n; this.fire.add({ x: prev.x + (tail.x - prev.x) * k, y: prev.y + (tail.y - prev.y) * k, z: prev.z + (tail.z - prev.z) * k, vx: vel.x * 0.74 - dir.x * 10 + R(1.6), vy: vel.y * 0.74 - dir.y * 10 + R(1.6), vz: vel.z * 0.74 - dir.z * 10 + R(1.6), s0: 0.52 * fat * R(1.15, 0.8), s1: 0.12 * fat, k: 1.6, life: R(0.33, 0.2), cols: c, drag: 1.5 }); }
     if (pal === 'fizz') for (let i = 0; i < n / 5; i++) this.fire.add({ x: tail.x, y: tail.y, z: tail.z, vx: vel.x * 0.8 - dir.x * 13 + R(5), vy: vel.y * 0.8 - dir.y * 13 + R(5), vz: vel.z * 0.8 - dir.z * 13 + R(5), s0: R(0.26, 0.12), s1: 0.1, life: R(0.9, 0.5), cols: c, drag: 0.8, g: 16 }); // drops
   }
   scorch(p, n) { for (let i = 0; i < 2; i++) this.fire.add({ ...xyz(p), vx: R(9), vy: R(9, 1), vz: R(9), s0: 0.22, s1: 0.05, life: R(0.4, 0.2), cols: SPARK, g: 18 }); if (Math.random() < 0.4) this.smoke.add({ ...xyz(p), vx: R(3), vy: R(4, 1), vz: R(3), s0: 0.3, s1: 1.3, life: 0.7, fade: 0.5, cols: SMOKE, drag: 2 }); }

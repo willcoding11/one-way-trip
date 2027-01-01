@@ -2,6 +2,7 @@
 import { fmt, num, dec, NO_TIME } from './format.js';
 import * as THREE from 'three';
 import { Gfx } from './gfx.js';
+import { Quality, guess } from './quality.js';
 import { Fx, FLAMES } from './fx.js';
 import { Skim } from './skim.js';
 import { Missile, emoteById, groundSpot, makeTank, skinById } from './missile.js';
@@ -34,6 +35,9 @@ const gfx = new Gfx($('view')), fx = new Fx(gfx.scene, gfx.cam), water = new Ski
 let screen = 'load', prevScreen = 'home', sim = null, level = null, lv = null, acc = 0, clock = 0, last = performance.now(), paused = false, deadT = 0, doneT = 0, shake = 0, menuT = 0, nextIdle = 5, splits = [], roomT = 0, roomV = 0, nearWas = 99, offT = 9, slow = 1, frozen = false;
 const pp = V(), pn = V(), rp = V(), rn = V(), right = V(), tail = V(), lastTail = V(), dir = V(), t1 = V(), t2 = V(), t3 = V(), boomAt = V();
 
+// how much is drawn, in steps. The step Auto found is kept for this device, not with the progress
+const STEP = 'one-way-trip.gfx', kept = (() => { try { const v = localStorage.getItem(STEP); return v === null ? NaN : +v; } catch { return NaN; } })();
+const quality = new Quality(kept >= 0 && kept < 5 ? kept : guess(gfx.name(), navigator, matchMedia('(pointer: coarse)').matches), (q, i) => { gfx.use(q); fx.share = q.fx; if (quality.auto) try { localStorage.setItem(STEP, i); } catch { /* private mode */ } });
 const missile = new Missile(gfx.scene, {
   cue(s, vol, id) { if (quiet()) return; snd.play(s, vol * (GAIN[s] || 1), 1, 0, 'emote'); },
   puff(p, s) { fx.cig(p, s); }, aim: () => sim ? groundSpot(level.world, rp, sim.vel, t3.set(-Math.sin(sim.view), 0, -Math.cos(sim.view))) : groundSpot(level.world, spot.p, NONE, t3.set(-Math.sin(spot.yaw), 0, -Math.cos(spot.yaw))),
@@ -92,11 +96,12 @@ async function fetchLevel(id) {
 }
 const frame = () => new Promise(r => { const t = setTimeout(r, 120); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r); }); });
 async function useLevel(id, name) {
-  const n = ++loads; blast.quiet(); if (level?.id !== id) {
+  const n = ++loads; blast.quiet(); quality.rest(); if (level?.id !== id) {
     show('load'); $('lName').textContent = name; $('lErr').textContent = ''; await frame();
     let l; try { l = await fetchLevel(id); } catch (e) { $('lErr').textContent = 'Could not load this route. Check the connection and reload the page.'; throw e; }
     if (n !== loads) throw new Error('stale'); level = l; gfx.setLevel(level.meta, level.geo); const t = level.meta.target; tank.position.set(...t.p); tank.rotation.y = t.yaw || 0;
     const g = level.world.ray(t1.set(t.p[0], t.p[1] + 3, t.p[2]), t2.set(0, -1, 0), 14); if (g) tank.position.y = g.point.y + 1.28;
+    await arena.warm(level); if (n !== loads) throw new Error('stale');
   }
   fx.clear(); water.look(gfx.u); blast.reset(); arena.clear(); lv = levelOf(id); document.body.classList.toggle('free', !!level.meta.arena);
 }
@@ -199,10 +204,11 @@ function flap(el, i) { const w = el.textContent, A = 'ABCDEFGHIKLMNOPRSTUW'; let
 const shop = makeShop({ D, save, missile, fx, snd, num, input, boom(id) { if (id) blast.preview(id, t1.copy(spot.p).setY(spot.p.y - 1.4), spot.yaw + 0.7); else { blast.reset(); fx.clear(); } }, look() { race.look?.(); }, puffAt() { fx.puff(t1.copy(spot.p).setY(spot.p.y - 1.4), 7, 3, 0.8, 1); } });
 function openShop(back) { shop.open(back); return sim ? menu('shop') : show('shop'); } // Back and Escape call back()
 // settings
-function apply() { const s = D.set; snd.volume(s.vol / 100); input.plane = s.plane; const n = s.sharp ? 900 : 372; if (gfx.lines !== n) { gfx.lines = n; gfx.resize(); } }
+function apply() { const s = D.set; snd.volume(s.vol / 100); input.plane = s.plane; const n = s.sharp ? 900 : 372; if (gfx.lines !== n) { gfx.lines = n; gfx.resize(); } quality.mode(s.gfx); }
 function fillSet() {
   const s = D.set; for (const [i, k, u] of [['sVol', 'vol', ''], ['sVoice', 'voice', '']]) { const e = $(i); e.value = s[k]; e.nextElementSibling.textContent = s[k] + u; e.oninput = () => { s[k] = +e.value; e.nextElementSibling.textContent = s[k] + u; apply(); save.write(); }; }
-  document.querySelectorAll('.tg').forEach(b => { const k = b.dataset.set, w = () => { b.lastChild.textContent = s[k] ? 'On' : 'Off'; b.lastChild.className = s[k] ? '' : 'off'; }; w(); b.onclick = () => { s[k] = !s[k]; w(); apply(); save.write(); fillKeys(); snd.play('click', 0.28); }; }); fillKeys();
+  document.querySelectorAll('.tg').forEach(b => { const k = b.dataset.set, w = () => { b.lastChild.textContent = s[k] ? 'On' : 'Off'; b.lastChild.className = s[k] ? '' : 'off'; }; w(); b.onclick = () => { s[k] = !s[k]; w(); apply(); save.write(); fillKeys(); snd.play('click', 0.28); }; });
+  { const b = $('sGfx'), G = ['auto', 'low', 'high'], w = () => { b.lastChild.textContent = { low: 'Low', high: 'High' }[s.gfx] || 'Auto'; }; w(); b.onclick = () => { s.gfx = G[(G.indexOf(s.gfx) + 1) % 3]; w(); apply(); save.write(); snd.play('click', 0.28); }; } fillKeys();
 }
 function fillKeys() {
   const p = D.set.plane; $('keys').innerHTML = $('keys2').innerHTML = (input.touch ? [['Left thumb', `turns the nose, pull ${p ? 'down' : 'up'} to raise it`], ['Go', 'hold it to burn'], ['Emote', 'tap: the last one, hold: pick'], ['Restart', 'at once'], ['Microphone', 'on and off in a room']] : [['Left, right', 'turn the nose, A and D too'], [p ? 'Down' : 'Up', `nose up, ${p ? 'S' : 'W'} too`], [p ? 'Up' : 'Down', `nose down, ${p ? 'W' : 'S'} too`], ['Space', 'hold it to burn'], ['E', 'last emote, hold to pick with WASD'], ['R', 'restart at once'], ['M', 'map in freestyle'], ['V', 'mic on and off in a room'], ['Esc', 'pause']]).map(a => `<span><b>${a[0]}</b> ${a[1]}</span>`).join('');
@@ -367,19 +373,23 @@ function fly(dt) {
 }
 function shadowAt(p) { const S = t2.copy(gfx.u.uSun.value).negate(), h = level.world.ray(p, S, 70); shadow.visible = !!h; if (!h) return; shadow.position.copy(h.point).addScaledVector(h.normal, 0.06); t1.copy(h.point).add(h.normal); shadow.up.copy(UP); shadow.lookAt(t1); const k = 1 - h.distance / 70; shadow.scale.set(0.65, sim ? 0.9 : 1.3, 1); shadow.material.opacity = 0.42 * k; }
 const blocked = p => { t1.set(...p).sub(sim.pos); const l = t1.length(); return !!level.world.ray(sim.pos, t1.divideScalar(l || 1), l); };
+const put = (e, s) => { if (e.textContent !== s) e.textContent = s; }; // the same text again costs a layout too
 const S3 = V(), guideP = V(); let guide = 0, guideT = 0;
 function hud(dt) {
-  if (screen !== 'fly') return; const s = sim; if (s.free) comboTick(dt); if (race.on) race.tags(); $('time').textContent = fmt(race.on ? race.face(s.time) : s.time); if (shownStyle !== s.style) { shownStyle = Math.min(s.style, shownStyle + Math.max(1, Math.ceil((s.style - shownStyle) * Math.min(1, dt * 14)))); $('style').lastChild.textContent = num(shownStyle); }
-  $('speed').firstChild.textContent = Math.round(s.vel.length()); $('speed').classList.toggle('low', s.wet > 0 && s.vel.length() < WET.speed + 6);
+  if (screen !== 'fly') return; const s = sim; if (s.free) comboTick(dt); if (race.on) race.tags(); put($('time'), fmt(race.on ? race.face(s.time) : s.time)); if (shownStyle !== s.style) { shownStyle = Math.min(s.style, shownStyle + Math.max(1, Math.ceil((s.style - shownStyle) * Math.min(1, dt * 14)))); $('style').lastChild.textContent = num(shownStyle); }
+  put($('speed').firstChild, String(Math.round(s.vel.length()))); $('speed').classList.toggle('low', s.wet > 0 && s.vel.length() < WET.speed + 6);
   if (splitT > 0 && (splitT -= dt) <= 0) $('split').textContent = ''; if (s.free?.out && s.state === 'fly') msg('EDGE OF THE MAP', 0.3); else if (s.warn > 0.1 && s.state === 'fly') msg(`TURN BACK ${dec(Math.max(0, T.outside - s.warn), 1)}`, 0.1, 'warn'); else if (msgT > 0 && (msgT -= dt) <= 0) msg('');
   // marker: the furthest point of the route it can see from here without a gap in between, then the tank. The number is the way still to go
   const m = $('mark'), R = level.meta.route, len = R.at(-1).s; if (!D.set.guide || s.state !== 'fly' || s.free) { m.style.display = 'none'; return; }
   if ((guideT -= dt) < 0) { guideT = 0.12; const doors = s.doors.list.length; let q = Math.min(len, s.progS + 26); if (doors) while (q > s.progS + 5 && blocked(at(R, q).p)) q -= 4; /* round a corner only as far as it can see */ for (let k = q, miss = 0; k < Math.min(len, s.progS + 320) && miss < 2; k += 11) { t1.set(...at(R, k).p).sub(s.pos); const l = t1.length(); if (level.world.ray(s.pos, t1.divideScalar(l || 1), l)) miss += doors ? 2 : 1; else { miss = 0; q = k; } } guide = q > len - 14 ? len : q; }
   const lastLeg = guide >= len, P = lastLeg ? s.target : t1.set(...at(R, guide).p); if (guideP.distanceToSquared(P) > 160 * 160) guideP.copy(P); const d = guideP.lerp(P, 1 - Math.exp(-dt * 9)).distanceTo(s.pos); S3.copy(guideP); gfx.cam.updateMatrixWorld(); S3.applyMatrix4(gfx.cam.matrixWorldInverse); const back = S3.z > 0; S3.applyMatrix4(gfx.cam.projectionMatrix); let x = S3.x, y = S3.y; if (back) { x = -x; y = -y; const l = Math.max(Math.abs(x), Math.abs(y), 1e-3); x /= l; y /= l; } x = clamp(x, -0.9, 0.9); y = clamp(y, input.touch ? -0.15 : -0.78, innerHeight < 480 ? 0.4 : 0.6);
   t2.copy(rp).addScaledVector(rn, 1.6).project(gfx.cam); const up = t2.y + 0.16; if (y < up && y > t2.y - 0.9) y += (up - y) * clamp(2 - Math.abs(x - t2.x) / 0.09, 0, 1); // sits above the nose, not on the body
-  m.style.display = lastLeg && d < 24 ? 'none' : 'block'; m.className = lastLeg ? 'tgt' : ''; m.style.transform = `translate(${Math.round((x + 1) / 2 * innerWidth)}px,${Math.round((1 - y) / 2 * innerHeight)}px)`; m.lastChild.textContent = `${Math.round(lastLeg ? d : len - s.progS)} m`;
+  m.style.display = lastLeg && d < 24 ? 'none' : 'block'; if (m.className !== (lastLeg ? 'tgt' : '')) m.className = lastLeg ? 'tgt' : ''; m.style.transform = `translate(${Math.round((x + 1) / 2 * innerWidth)}px,${Math.round((1 - y) / 2 * innerHeight)}px)`; put(m.lastChild, `${Math.round(lastLeg ? d : len - s.progS)} m`);
 }
-function loop(now) { requestAnimationFrame(loop); const dt = Math.min(0.1, (now - last) / 1000); last = now; if (manual || clip.busy) return; update(dt); if (level) gfx.render(clock); race.draw(dt); }
+function loop(now) { requestAnimationFrame(loop); const ms = now - last, dt = Math.min(0.1, ms / 1000); last = now; if (manual || clip.busy) return; update(dt);
+  const idle = gfx.q.cheap && sim && !race.on && !clip.on && STILL.includes(screen) && !gfx.stale; // nothing moves behind these: slow devices draw it once
+  if (level && !idle) { gfx.render(clock); gfx.stale = !STILL.includes(screen); if (!clip.on && screen !== 'load') quality.tick(ms); } race.draw(dt); }
+const STILL = ['pause', 'map', 'settings', 'help'];
 let manual = false;
 const clip = makeClip({ gfx, water, fx, snd, missile, launcher, arena, blast, rec, D, app, rp, rn, right, dir, lastTail, show, effect, fly, flightSound, lens, doShake, found: () => freeBest(level.id).found, get lv() { return lv; }, get level() { return level; }, get sim() { return sim; }, set sim(v) { sim = v; }, get clock() { return clock; },
   still() { shake = deadT = 0; offT = 9; nearWas = 99; roomT = 0; }, tick(dt) { clock += dt; if (sim.state === 'dead') deadT += dt; }, row() { offT = sim.thrusting ? 0 : offT + DT; },
@@ -391,4 +401,4 @@ apply(); snd.preload();
 (async () => { const s = await fetchLevel('green-halt'); level = null; await useLevel('green-halt', 'One Way Trip'); setSpot(s.meta); missile.setSkin(D.skin); fillHome(); const code = new URLSearchParams(location.search).get('room'); if (code === 'new') { race.url(''); go('room'); } else if (code) race.open(code); else show('home'); })().catch(e => { console.error(e); app?.failed(); if (!$('lErr').textContent) $('lErr').textContent = window.DecompressionStream ? 'Something went wrong while loading. Reload the page to try again.' : 'This browser is too old for the game. Please update it.'; });
 requestAnimationFrame(loop);
 // handle for the automated flight test
-window.owt = { TAG, clip, rec, race, launcher, get s() { return { sim, screen, level, D }; }, play, go, menu, gfx, missile, fx, blast, spot, setSpot, input, snd, step(dt) { update(dt); gfx.render(clock); race.draw(dt); }, set manual(v) { manual = v; }, set pilot(f) { pilot = f; }, set frozen(v) { frozen = v; }, arena, freeStart, view(p, l) { gfx.cam.position.set(...p); gfx.cam.lookAt(...l); gfx.render(clock); } };
+window.owt = { TAG, quality, clip, rec, race, launcher, get s() { return { sim, screen, level, D }; }, play, go, menu, gfx, missile, fx, blast, spot, setSpot, input, snd, step(dt) { update(dt); gfx.render(clock); race.draw(dt); }, set manual(v) { manual = v; }, set pilot(f) { pilot = f; }, set frozen(v) { frozen = v; }, arena, freeStart, view(p, l) { gfx.cam.position.set(...p); gfx.cam.lookAt(...l); gfx.render(clock); } };
