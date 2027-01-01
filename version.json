@@ -1,7 +1,7 @@
 {
- "id": "8dffe9f10cf3",
- "time": 1798785596033,
- "note": "Tag in Freestyle, alone against bots or with friends",
+ "id": "22d3ad283ae6",
+ "time": 1798847244898,
+ "note": "Auto restart after a crash, in the settings",
  "own": true,
  "app": {
   "code": 4,
@@ -18,8 +18,8 @@
   "app.css": ["cba4bd6f1bac0c8cbb14ed57ae871408f3a965bd364975e57ceb4f1563f6d871", 870],
   "arena.css": ["6b29657079b6a9a4b994ce39818305dfca7365281ea2d5dfed0d62488f4b2390", 3344],
   "clip.css": ["e223672a37eeedde32cf9ac6ec45d7c65e0743ced4dc067a6050193563c60d63", 3963],
-  "game.js": ["e4ecb78294ba40a863a417355cfcb41e767e7f2f53f7af40e9fabee2d036d15c", 1164992],
-  "index.html": ["bf323b74340388d6f3e0fc1fe9a51a31f3846842625caadd88196709be19169b", 12781],
+  "game.js": ["cb937f54dda8480087ef059121703293f50ca261de43c8972b029f0fd4af61bb", 1165044],
+  "index.html": ["1451e24bfec08f1202c122fa20861dc3006b725400f5b4571daff95c6ec061c5", 12854],
   "race.css": ["613252f73e725025eb5f5aee02b48e7e3025467c5a2f4cda3893fc2da19acd41", 17173],
   "style.css": ["65e13d4eeaf02d2ee6740c32f0696b5040f80dd3b9a96afc3af7742924b43f09", 26382],
   "tag.css": ["3d34be83879cc6c91e7a4a81f82859e9f8f5cfc6118142e0af50b422ad78d8bf", 6799],

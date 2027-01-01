@@ -20,7 +20,9 @@ Android app: [OneWayTrip.apk](https://github.com/willcoding11/one-way-trip/relea
 There is one motor, and it pushes where the nose points. Nothing else slows you
 down, holds you up or turns you: tap the burn, and burn against your own drift to
 turn or stop. "Invert up and down" in the settings turns the stick round. The mouse
-only looks around a little and is never needed. Progress is kept in the browser.
+only looks around a little and is never needed. With "Auto restart" in the settings a
+route starts again from its beginning after every crash, not from the last checkpoint.
+Progress is kept in the browser.
 
 ## Style
 
