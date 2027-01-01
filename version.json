@@ -1,6 +1,6 @@
 {
- "id": "59a89409fb5d",
- "time": 1798761883650,
+ "id": "ce6a51498c7f",
+ "time": 1798762369365,
  "note": "Departures shows both campaigns, each with its own picture",
  "own": true,
  "app": {
@@ -18,7 +18,7 @@
   "app.css": ["cba4bd6f1bac0c8cbb14ed57ae871408f3a965bd364975e57ceb4f1563f6d871", 870],
   "arena.css": ["5970f0d565361a79a45e5d606a740a5725a9f62db569340236b55b07f692da02", 4079],
   "clip.css": ["e223672a37eeedde32cf9ac6ec45d7c65e0743ced4dc067a6050193563c60d63", 3963],
-  "game.js": ["0a13dbc594b88df81a663aca89ddaa6bf50ef08da494ed709ea77fda53a63d04", 1136240],
+  "game.js": ["746de14241edc698a898de2b943c31bcbdbe3f50d2608115c138791fbf161375", 1136233],
   "index.html": ["46b78f9d5cb7bcccf54e2ced82b4a94856dbc64208851c7dbe0a2246b4131a92", 11576],
   "race.css": ["613252f73e725025eb5f5aee02b48e7e3025467c5a2f4cda3893fc2da19acd41", 17173],
   "style.css": ["65e13d4eeaf02d2ee6740c32f0696b5040f80dd3b9a96afc3af7742924b43f09", 26382],

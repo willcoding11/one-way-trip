@@ -184,7 +184,7 @@ const delivered = camp => { const all = LEVELS.filter(l => campOf(l) === camp); 
 let campAt = 0; // the campaign looked at last
 function fillCamps() {
   const N = $('cards'), cur = campAt || campOf(nextLevel()); N.textContent = '';
-  CAMPAIGNS.forEach((name, i) => { const [all, n] = delivered(i + 1), b = document.createElement('button'); b.className = 'card' + (i + 1 === cur ? ' cur' : ''); b.innerHTML = `<img src="assets/campaigns/${i + 1}.webp" alt=""><b class="px">${i + 1}</b><span class="px">Campaign ${i + 1}<small>${name}</small></span><i class="px">${n}/${all.length}</i>`; b.onclick = () => { snd.play('click', 0.28); fillBoard(i + 1); show('board'); }; N.append(b); });
+  CAMPAIGNS.forEach((name, i) => { const [all, n] = delivered(i + 1), b = document.createElement('button'); b.className = 'card' + (i + 1 === cur ? ' cur' : ''); b.innerHTML = `<b class="px">${i + 1}</b><span class="px">Campaign ${i + 1}<small>${name}</small></span><i class="px">${n}/${all.length}</i>`; b.prepend(campArt[i]); b.onclick = () => { snd.play('click', 0.28); fillBoard(i + 1); show('board'); }; N.append(b); });
 }
 function fillBoard(camp) {
   const [all, n] = delivered(campAt = camp); $('bName').innerHTML = `Campaign ${camp}<small>${CAMPAIGNS[camp - 1]}</small>`; $('bCount').textContent = `${n} of ${all.length} delivered`;
@@ -383,7 +383,7 @@ const clip = makeClip({ gfx, water, fx, snd, missile, launcher, arena, blast, re
   back(to) { snap(); acc = 0; if (to === 'pause') { doneT = 99; cam.snap = true; rp.copy(sim.pos); rn.copy(sim.nose); fly(0); } show(to); } });
 
 // ---- start
-const campArt = CAMPAIGNS.map((_, i) => Object.assign(new Image(), { src: `assets/campaigns/${i + 1}.webp` })); // there before Departures is opened
+const campArt = CAMPAIGNS.map((_, i) => Object.assign(new Image(), { alt: '', decoding: 'sync', src: `assets/campaigns/${i + 1}.webp` })); // there before Departures is opened
 apply(); snd.preload();
 (async () => { const s = await fetchLevel('green-halt'); level = null; await useLevel('green-halt', 'One Way Trip'); setSpot(s.meta); missile.setSkin(D.skin); fillHome(); const code = new URLSearchParams(location.search).get('room'); if (code === 'new') { race.url(''); go('room'); } else if (code) race.open(code); else show('home'); })().catch(e => { console.error(e); app?.failed(); if (!$('lErr').textContent) $('lErr').textContent = window.DecompressionStream ? 'Something went wrong while loading. Reload the page to try again.' : 'This browser is too old for the game. Please update it.'; });
 requestAnimationFrame(loop);
