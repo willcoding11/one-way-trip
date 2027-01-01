@@ -38,7 +38,7 @@ const missile = new Missile(gfx.scene, {
   bang(p) { fx.boom(p, false, p.y); if (!quiet()) snd.play('crash', 0.42, rnd(0.94, 1.05), sim ? pan(p) : 0); if (sim) shake = Math.max(shake, 0.4); },
   end() { if (screen === 'fly' && sim?.landed && !sim.composed) { sim.composed = true; sim.award('COMPOSED', 50); } }, stop() { snd.cut('emote'); }
 });
-const NONE = V(), quiet = () => ['home', 'free', 'board', 'settings', 'room'].includes(screen);
+const NONE = V(), quiet = () => ['home', 'free', 'camp', 'board', 'settings', 'room'].includes(screen);
 const GAIN = { clap: 3, sip: 2.4, lighter: 1.8, guitar: 1.6, thud: 0.7, crash: 0.7, exhale: 1.4 };
 const tank = makeTank(); gfx.scene.add(tank);
 const launcher = new Launcher(gfx.scene); launcher.root.visible = false;
@@ -61,7 +61,7 @@ const input = new Input($('view'), {
     if (screen === 'pause' && (c === 'Escape' || c === 'KeyP') && performance.now() - pausedAt > 250) return go('resume');
     if ((screen === 'pause' || screen === 'result') && c === 'KeyR') return go('restart');
     if (screen === 'result' && c === 'Escape') return go('board');
-    if (c === 'Escape' && ['board', 'shop', 'settings', 'help', 'free'].includes(screen) || c === 'Escape' && screen === 'room' && !race.net.R) return go(screen === 'settings' || screen === 'help' ? 'back' : 'home');
+    if (c === 'Escape' && ['camp', 'board', 'shop', 'settings', 'help', 'free'].includes(screen) || c === 'Escape' && screen === 'room' && !race.net.R) return go(screen === 'settings' || screen === 'help' ? 'back' : screen === 'board' ? 'camp' : 'home');
     if (c === 'ArrowDown' || c === 'ArrowUp' || c === 'ArrowLeft' || c === 'ArrowRight') {
       const b = [...$(screen)?.querySelectorAll('button:not(:disabled),input,a') || []].filter(e => e.offsetParent); if (!b.length || document.activeElement?.type === 'range' && /Left|Right/.test(c)) return;
       const i = b.indexOf(document.activeElement), d = /Down|Right/.test(c) ? 1 : -1, tile = j => b[j]?.classList.contains('good'); b[/Down|Up/.test(c) && tile(i) && tile(i + d * 3) ? i + d * 3 : (i + d + b.length) % b.length].focus(); // the shop's tiles stand in threes
@@ -159,7 +159,7 @@ function ringTick(dt) { if (!RING.down) return; if (!input.ring || !canEmote()) 
 
 // ---- screens
 for (const b of document.querySelectorAll('.list button')) b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') b.focus({ preventScroll: true }); });
-function show(s) { if (screen === 'shop' && s !== 'shop') shop.left(); screen = s; if (input.touch) document.activeElement?.blur(); document.body.dataset.screen = s; hints(); input.active = s === 'fly' && !race.watching; if (s !== 'fly') { ringUp(false); snd.hush(); } if (s !== 'load' && s !== 'fly' && !input.touch) $(s).querySelector(s === 'shop' ? '.good.sel' : s === 'board' ? '.row.cur' : 'button')?.focus({ preventScroll: false }); app?.on(s); }
+function show(s) { if (screen === 'shop' && s !== 'shop') shop.left(); screen = s; if (input.touch) document.activeElement?.blur(); document.body.dataset.screen = s; hints(); input.active = s === 'fly' && !race.watching; if (s !== 'fly') { ringUp(false); snd.hush(); } if (s !== 'load' && s !== 'fly' && !input.touch) $(s).querySelector(s === 'shop' ? '.good.sel' : s === 'board' ? '.row.cur' : s === 'camp' ? '.card.cur' : 'button')?.focus({ preventScroll: false }); app?.on(s); }
 // the next one without a time, first in the campaign that was played last
 const nextLevel = () => { const last = LEVELS.find(l => l.id === D.last), open = LEVELS.filter(l => !D.best[l.id]); return open.find(l => last && campOf(l) === campOf(last)) || open[0] || last || LEVELS[0]; };
 async function menu(s) { sim = null; blast.reset(); input.clear(); missile.stop(); if (document.body.dataset.menu !== '1' || level?.id !== 'green-halt') { await useLevel('green-halt', 'One Way Trip'); } fx.clear(); water.clear(); missile.setSkin(D.skin); menuT = 0; camSnap = true; nextIdle = rnd(3, 5); show(s); }
@@ -175,14 +175,20 @@ async function go(to) {
   if (to === 'map') { if (!sim?.free) return; if (screen === 'fly') { pausedAt = performance.now(); input.clear(); snd.hush(); } fillMap(); return show('map'); }
   if (to === 'free') { if (ARENAS.length === 1) return play(ARENAS[0].id); fillFree(); }
   if (to === 'pause') return show('pause');
-  if (to === 'board') fillBoard(campOf(sim && lv || nextLevel())); if (to === 'shop') shop.open(); if (to === 'settings') fillSet(); if (to === 'help') fillKeys(); if (to === 'home') fillHome();
+  if (to === 'camp') fillCamps(); if (to === 'board') fillBoard(campOf(sim && lv || nextLevel())); if (to === 'shop') shop.open(); if (to === 'settings') fillSet(); if (to === 'help') fillKeys(); if (to === 'home') fillHome();
   if (sim && to !== 'settings' && to !== 'help') return menu(to); show(to);
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
 function fillHome() { $('nextName').textContent = nextLevel().name; }
+const delivered = camp => { const all = LEVELS.filter(l => campOf(l) === camp); return [all, all.filter(l => D.best[l.id]).length]; };
+let campAt = 0; // the campaign looked at last
+function fillCamps() {
+  const N = $('cards'), cur = campAt || campOf(nextLevel()); N.textContent = '';
+  CAMPAIGNS.forEach((name, i) => { const [all, n] = delivered(i + 1), b = document.createElement('button'); b.className = 'card' + (i + 1 === cur ? ' cur' : ''); b.innerHTML = `<img src="assets/campaigns/${i + 1}.webp" alt=""><b class="px">${i + 1}</b><span class="px">Campaign ${i + 1}<small>${name}</small></span><i class="px">${n}/${all.length}</i>`; b.onclick = () => { snd.play('click', 0.28); fillBoard(i + 1); show('board'); }; N.append(b); });
+}
 function fillBoard(camp) {
-  const all = LEVELS.filter(l => campOf(l) === camp), n = all.filter(l => D.best[l.id]).length; $('bCount').textContent = `${n} of ${all.length} delivered`;
-  const T = $('camps'); T.textContent = ''; CAMPAIGNS.forEach((name, i) => { const b = document.createElement('button'); b.textContent = name; b.className = i + 1 === camp ? 'on' : ''; b.setAttribute('aria-pressed', i + 1 === camp); b.onclick = () => { snd.play('click', 0.28); fillBoard(i + 1); }; T.append(b); }); const R = $('rows'); R.textContent = ''; const cur = nextLevel();
+  const [all, n] = delivered(campAt = camp); $('bName').innerHTML = `Campaign ${camp}<small>${CAMPAIGNS[camp - 1]}</small>`; $('bCount').textContent = `${n} of ${all.length} delivered`;
+  const R = $('rows'); R.textContent = ''; const next = nextLevel(), cur = all.includes(next) ? next : all.find(l => !D.best[l.id]) || all[0];
   R.scrollTop = 0; all.forEach((l, k) => { const i = LEVELS.indexOf(l), b = document.createElement('button'), r = D.best[l.id]; b.className = 'row' + (l === cur ? ' cur' : ''); b.innerHTML = `<span class="no">${i + 1}</span><img class="shot" src="assets/maps/${l.id}-s.jpg" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><span class="nm">${l.name}</span><span class="via">${l.via}</span><span class="n best">${r?.t ? fmt(r.t) : NO_TIME}</span><span class="n sty">${r ? num(r.style) : ''}</span><i class="medal m${r?.t ? medalFor(l, r.t) : 0}"></i>`; b.onclick = () => play(l.id); R.append(b); flap(b.querySelector('.nm'), k); });
 }
 // split-flap letters settling, once per visit

@@ -42,13 +42,19 @@
 
 <main id="home" class="scr">
   <h1 class="px"><span>ONE WAY</span> <span>TRIP</span></h1>
-  <nav class="list"><button data-go="play">Launch<small id="nextName"></small></button><button data-go="free">Freestyle</button><button data-go="board">Departures</button><button data-go="room">Race friends</button><button data-go="shop">Shop</button><button data-go="settings">Settings</button><button data-go="full" class="fs">Full screen</button></nav>
+  <nav class="list"><button data-go="play">Launch<small id="nextName"></small></button><button data-go="free">Freestyle</button><button data-go="camp">Departures</button><button data-go="room">Race friends</button><button data-go="shop">Shop</button><button data-go="settings">Settings</button><button data-go="full" class="fs">Full screen</button></nav>
   <a id="insp" href="https://store.steampowered.com/app/4944600" target="_blank" rel="noopener">Inspired by <u>Dumbfire</u></a>
 </main>
 
-<main id="board" class="scr">
-  <div class="panel"><header><h2>Departures</h2><div class="tabs" id="camps"></div><span id="bCount"></span></header><div id="rows"></div></div>
+<main id="camp" class="scr">
+  <h2 class="px">Departures</h2>
+  <nav id="cards"></nav>
   <button class="back" data-go="home">Back</button>
+</main>
+
+<main id="board" class="scr">
+  <div class="panel"><header><h2 id="bName"></h2><span id="bCount"></span></header><div id="rows"></div></div>
+  <button class="back" data-go="camp">Back</button>
 </main>
 
 <main id="free" class="scr">
@@ -122,7 +128,7 @@
   <div id="tBits" aria-hidden="true"></div>
 </main>
 
-<main id="pause" class="scr"><h2 class="px" id="pName"></h2><p id="pNote" class="px">The race goes on.</p><nav class="list"><button data-go="resume">Resume</button><button data-go="restart">Restart</button><button data-go="map" class="onlyFree">Map</button><button data-go="clip" id="pClip" style="display:none">Save recording</button><button data-go="help">How to fly</button><button data-go="settings">Settings</button><button data-go="board">Departures</button><button data-go="full" class="fs">Full screen</button><button data-go="end">End race for all</button><button data-go="home">Home<small>leaves the race</small></button></nav><div id="pVoice"></div></main>
+<main id="pause" class="scr"><h2 class="px" id="pName"></h2><p id="pNote" class="px">The race goes on.</p><nav class="list"><button data-go="resume">Resume</button><button data-go="restart">Restart</button><button data-go="map" class="onlyFree">Map</button><button data-go="clip" id="pClip" style="display:none">Save recording</button><button data-go="help">How to fly</button><button data-go="settings">Settings</button><button data-go="camp">Departures</button><button data-go="full" class="fs">Full screen</button><button data-go="end">End race for all</button><button data-go="home">Home<small>leaves the race</small></button></nav><div id="pVoice"></div></main>
 
 <main id="result" class="scr">
   <div class="ticket">
