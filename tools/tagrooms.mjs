@@ -1,7 +1,7 @@
 // Three real browsers in one room, one round of tag: node tools/tagrooms.mjs [folder for pictures]. Needs the internet: the connection service brings them together.
 import { stage, wait } from './rooms.mjs';
 const S = await stage({}), D = process.argv[2], ok = (c, t) => { if (!c) process.exitCode = 1; console.log(c ? 'ok  ' : 'FAIL', t); }, pic = (p, n) => D && p.shot(`${D}/${n}.png`);
-const st = p => p.run(`const r = o.race, R = r.net.R; return R && { phase: R.phase, T: +r.T.toFixed(2), it: R.it, by: R.by, tags: R.tags, me: r.net.self?.slot, m: R.members.map(m => ({ n: m.name, s: m.slot, held: +m.held.toFixed(1), safe: +(+m.safe || 0).toFixed(1) })), bar: $('tagbar').textContent, rank: $('rank').innerText.replace(/\\n/g, ' '), note: $('note').textContent }`);
+const st = p => p.run(`const r = o.race, R = r.net.R; return R && { phase: R.phase, T: +r.T.toFixed(3), it: R.it, by: R.by, tags: R.tags, me: r.net.self?.slot, m: R.members.map(m => ({ n: m.name, s: m.slot, held: +m.held.toFixed(1), safe: +(+m.safe || 0).toFixed(3) })), bar: $('tagbar').textContent, rank: $('rank').innerText.replace(/\\n/g, ' '), note: $('note').textContent }`);
 // holds a missile in the air at a place, or lets go of it
 const at = (p, x) => p.run(`window.at = ${JSON.stringify(x)}; window.hov ||= setInterval(() => { const s = o.s.sim; if (window.at && s?.state === 'fly') { s.pos.set(...window.at); s.vel.set(0, 0, 0); } }, 8);`);
 const open = p => p.run(`document.querySelector('[data-go=free]').click(); document.querySelector('#fWho [data-v=friends]').click()`);

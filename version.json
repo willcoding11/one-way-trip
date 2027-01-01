@@ -1,15 +1,15 @@
 {
- "id": "78a29195fd6a",
- "time": 1798780970498,
+ "id": "8dffe9f10cf3",
+ "time": 1798785596033,
  "note": "Tag in Freestyle, alone against bots or with friends",
  "own": true,
  "app": {
-  "code": 3,
-  "name": "1.2",
-  "note": "Copy a recording into a chat",
-  "url": "https://github.com/willcoding11/one-way-trip/releases/download/app-v3/OneWayTrip.apk",
-  "sha256": "c9300e6c8d30b252df5e70750ebcf55f2d255155e7d8789070d648a7d7a9925b",
-  "size": 18428587
+  "code": 4,
+  "name": "1.3",
+  "note": "Runs smoother on older phones",
+  "url": "https://github.com/willcoding11/one-way-trip/releases/download/app-v4/OneWayTrip.apk",
+  "sha256": "f5216d657b91d101f5515d93a8916ffb0c2e756863b573d7262195cc7b56497d",
+  "size": 18613067
  },
  "files": {
   "CREDITS.md": ["e17414316abfb5ab9a01d3c6f358473e56b130425b0c276ee25a8d9c37d505d0", 7116],
@@ -18,7 +18,7 @@
   "app.css": ["cba4bd6f1bac0c8cbb14ed57ae871408f3a965bd364975e57ceb4f1563f6d871", 870],
   "arena.css": ["6b29657079b6a9a4b994ce39818305dfca7365281ea2d5dfed0d62488f4b2390", 3344],
   "clip.css": ["e223672a37eeedde32cf9ac6ec45d7c65e0743ced4dc067a6050193563c60d63", 3963],
-  "game.js": ["bbbb99c8764d071609ff360667091fef4bcf435cba782ef830dadda2b7549958", 1164152],
+  "game.js": ["e4ecb78294ba40a863a417355cfcb41e767e7f2f53f7af40e9fabee2d036d15c", 1164992],
   "index.html": ["bf323b74340388d6f3e0fc1fe9a51a31f3846842625caadd88196709be19169b", 12781],
   "race.css": ["613252f73e725025eb5f5aee02b48e7e3025467c5a2f4cda3893fc2da19acd41", 17173],
   "style.css": ["65e13d4eeaf02d2ee6740c32f0696b5040f80dd3b9a96afc3af7742924b43f09", 26382],

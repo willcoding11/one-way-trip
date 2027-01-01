@@ -37,7 +37,15 @@ const pp = V(), pn = V(), rp = V(), rn = V(), right = V(), tail = V(), lastTail 
 
 // how much is drawn, in steps. The step Auto found is kept for this device, not with the progress
 const STEP = 'one-way-trip.gfx', kept = (() => { try { const v = localStorage.getItem(STEP); return v === null ? NaN : +v; } catch { return NaN; } })();
-const quality = new Quality(kept >= 0 && kept < 5 ? kept : guess(gfx.name(), navigator, matchMedia('(pointer: coarse)').matches), (q, i) => { gfx.use(q); fx.share = q.fx; if (quality.auto) try { localStorage.setItem(STEP, i); } catch { /* private mode */ } });
+// The first time on this device the light shader is a trial, in case its graphics driver dies on it: a mark is set and given 8 s to reach the disk, then the shader is used,
+// and 300 drawn pictures later it is known to work. A mark that is still there at the start means it did not: then only the picture gets smaller
+const TRY = 'one-way-trip.light', note = v => { try { if (v) localStorage.setItem(TRY, v); else localStorage.removeItem(TRY); } catch { /* private mode */ } };
+let light = (() => { try { return { ok: 'ok', try: 'died' }[localStorage.getItem(TRY)] || ''; } catch { return 'ok'; } })(), drawn = 0; // '', wait, try, ok or died
+const look = () => gfx.use(quality.q.cheap && light !== 'ok' && light !== 'try' ? { ...quality.q, cheap: false } : quality.q);
+const trial = () => { light = 'wait'; note('try'); setTimeout(() => { light = 'try'; note('try'); drawn = 0; look(); quality.fresh(); }, 8000); };
+const drew = () => { if (light === 'try' && gfx.cheap && !gfx.r.getContext().isContextLost() && ++drawn > 300) { light = 'ok'; note('ok'); } };
+const leave = () => { if (light === 'wait' || light === 'try') note(''); }; addEventListener('pagehide', leave); document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); });
+const quality = new Quality(kept >= 0 && kept < 5 ? kept : guess(gfx.name(), navigator, matchMedia('(pointer: coarse)').matches), (q, i) => { quality.q = q; if (q.cheap && !light) trial(); look(); fx.share = q.fx; if (quality.auto) try { localStorage.setItem(STEP, i); } catch { /* private mode */ } });
 const missile = new Missile(gfx.scene, {
   cue(s, vol, id) { if (quiet()) return; snd.play(s, vol * (GAIN[s] || 1), 1, 0, 'emote'); },
   puff(p, s) { fx.cig(p, s); }, aim: () => sim ? groundSpot(level.world, rp, sim.vel, t3.set(-Math.sin(sim.view), 0, -Math.cos(sim.view))) : groundSpot(level.world, spot.p, NONE, t3.set(-Math.sin(spot.yaw), 0, -Math.cos(spot.yaw))),
@@ -388,7 +396,7 @@ function hud(dt) {
 }
 function loop(now) { requestAnimationFrame(loop); const ms = now - last, dt = Math.min(0.1, ms / 1000); last = now; if (manual || clip.busy) return; update(dt);
   const idle = gfx.q.cheap && sim && !race.on && !clip.on && STILL.includes(screen) && !gfx.stale; // nothing moves behind these: slow devices draw it once
-  if (level && !idle) { gfx.render(clock); gfx.stale = !STILL.includes(screen); if (!clip.on && screen !== 'load') quality.tick(ms); } race.draw(dt); }
+  if (level && !idle) { gfx.render(clock); drew(); gfx.stale = !STILL.includes(screen); if (!clip.on && screen !== 'load' && light !== 'wait') quality.tick(ms); } race.draw(dt); }
 const STILL = ['pause', 'map', 'settings', 'help'];
 let manual = false;
 const clip = makeClip({ gfx, water, fx, snd, missile, launcher, arena, blast, rec, D, app, rp, rn, right, dir, lastTail, show, effect, fly, flightSound, lens, doShake, found: () => freeBest(level.id).found, get lv() { return lv; }, get level() { return level; }, get sim() { return sim; }, set sim(v) { sim = v; }, get clock() { return clock; },

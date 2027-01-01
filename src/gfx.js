@@ -57,10 +57,10 @@ export class Gfx {
       varying vec3 vW; varying vec3 vN; varying vec4 vM; ${this.hazeGLSL()}
       uniform vec3 uGrass,uGrass2,uRock,uDrip,uDirt,uStone,uBed,uWater,uWater2; uniform float uGrid,uSnow,uGreen,uMoss,uLava,uCalm,uEase,uShade,uBand; uniform vec3 uPal[${Object.keys(PAINT).length}]; uniform int uLn; uniform vec4 uLp[8]; uniform vec3 uLc[8];
       ${cheap ? `#define CHEAP
-uniform highp sampler3D uNoise;` : ''}
+uniform highp sampler2D uNoise;` : ''}
       float h3(vec3 p){ p=fract(p*vec3(.1031,.11369,.13787)); p+=dot(p,p.yzx+19.19); return fract((p.x+p.y)*p.z); }
       #ifdef CHEAP
-      float n3(vec3 p){ vec3 i=floor(p),f=p-i; f=f*f*(3.-2.*f); return textureLod(uNoise,(i+f+.5)/32.,0.).r; } // the same kind of noise out of a small 3D picture
+      float n3(vec3 p){ vec3 i=floor(p),f=p-i; f=f*f*(3.-2.*f); vec2 c=textureLod(uNoise,(i.xy+mod(i.z,256.)*vec2(37.,17.)+f.xy+.5)/256.,0.).rg; return mix(c.r,c.g,f.z); } // the same kind of noise out of a small picture: green is the layer above red. No 3D picture, weak drivers crash on it
       #else
       float n3(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }
       #endif
@@ -126,7 +126,7 @@ uniform highp sampler3D uNoise;` : ''}
       diffuseColor.rgb=col*mix(.45,1.,ao);`)
         .replace('#include <opaque_fragment>', `outgoingLight+=diffuseColor.rgb*glow; vec3 lt=vec3(0.); for(int i=0;i<8;i++){ if(i>=uLn) break; vec3 q=uLp[i].xyz-vW; float d=length(q), k=max(0.,1.-d/uLp[i].w); lt+=uLc[i]*k*k*(.3+.7*max(0.,dot(gn,q/max(d,.01)))); } outgoingLight+=diffuseColor.rgb*lt/(1.+.75*max(lt.r,max(lt.g,lt.b))); outgoingLight=haze(outgoingLight,vW);
       #include <opaque_fragment>`);
-      if (cheap) { s.uniforms.uNoise = { value: noise3() }; s.fragmentShader = s.fragmentShader.replace('#include <shadowmap_pars_fragment>', THREE.ShaderChunk.shadowmap_pars_fragment.replace(PCF, 'shadow = texture( shadowMap, shadowCoord.xyz );')); } // one look at the shadow map instead of five
+      if (cheap) { s.uniforms.uNoise = { value: noise2() }; s.fragmentShader = s.fragmentShader.replace('#include <shadowmap_pars_fragment>', THREE.ShaderChunk.shadowmap_pars_fragment.replace(PCF, 'shadow = texture( shadowMap, shadowCoord.xyz );')); } // one look at the shadow map instead of five
     };
     return m;
   }
@@ -284,6 +284,6 @@ uniform highp sampler3D uNoise;` : ''}
   render(t) { this.light(); this.reach(); this.u.uTime.value = t; this.hemi.intensity = this.ambP * (1 + this.lift); this.r.render(this.stage || this.scene, this.cam); }
 }
 const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), PCF = /shadow = \([^;]*\) \* 0\.2;/;
-let noise; // 32 x 32 x 32 chance values, for the light shaders
-const noise3 = () => { if (noise) return noise; const d = new Uint8Array(32768); let s = 7; for (let i = 0; i < d.length; i++) { s = s * 16807 % 2147483647; d[i] = s >> 8; } noise = new THREE.Data3DTexture(d, 32, 32, 32); noise.format = THREE.RedFormat; noise.minFilter = noise.magFilter = THREE.LinearFilter; noise.wrapS = noise.wrapT = noise.wrapR = THREE.RepeatWrapping; noise.unpackAlignment = 1; noise.needsUpdate = true; return noise; };
+let noise; // 256 x 256 chance values, for the light shaders
+const noise2 = () => { if (noise) return noise; const n = 256, d = new Uint8Array(n * n * 2); let s = 7; for (let i = 0; i < n * n; i++) { s = s * 16807 % 2147483647; d[i * 2] = s >> 8; } for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) d[(y * n + x) * 2 + 1] = d[((y + 17) % n * n + (x + 37) % n) * 2]; noise = new THREE.DataTexture(d, n, n, THREE.RGFormat); noise.minFilter = noise.magFilter = THREE.LinearFilter; noise.wrapS = noise.wrapT = THREE.RepeatWrapping; noise.unpackAlignment = 1; noise.needsUpdate = true; return noise; };
 const lerpY = (a, b, t) => a + (b - a) * t;
