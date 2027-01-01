@@ -1,6 +1,6 @@
 {
- "id": "9a1f0134b564",
- "time": 1798780526558,
+ "id": "78a29195fd6a",
+ "time": 1798780970498,
  "note": "Tag in Freestyle, alone against bots or with friends",
  "own": true,
  "app": {
@@ -18,11 +18,11 @@
   "app.css": ["cba4bd6f1bac0c8cbb14ed57ae871408f3a965bd364975e57ceb4f1563f6d871", 870],
   "arena.css": ["6b29657079b6a9a4b994ce39818305dfca7365281ea2d5dfed0d62488f4b2390", 3344],
   "clip.css": ["e223672a37eeedde32cf9ac6ec45d7c65e0743ced4dc067a6050193563c60d63", 3963],
-  "game.js": ["67067c8d953e2f8efa59792b2f54b16aa7b042ea2781846c651a0c3ca09c4573", 1164108],
+  "game.js": ["bbbb99c8764d071609ff360667091fef4bcf435cba782ef830dadda2b7549958", 1164152],
   "index.html": ["bf323b74340388d6f3e0fc1fe9a51a31f3846842625caadd88196709be19169b", 12781],
   "race.css": ["613252f73e725025eb5f5aee02b48e7e3025467c5a2f4cda3893fc2da19acd41", 17173],
   "style.css": ["65e13d4eeaf02d2ee6740c32f0696b5040f80dd3b9a96afc3af7742924b43f09", 26382],
-  "tag.css": ["53b5ab70f0471e49639ae2577adf74d8b1bcc6043b92f8b057e116c8bc31fe2b", 6758],
+  "tag.css": ["3d34be83879cc6c91e7a4a81f82859e9f8f5cfc6118142e0af50b422ad78d8bf", 6799],
   "assets/app/missile.png": ["636b8b6e2abfb61de0e42cb1400f14fabe72504bedf988f3157dc19fa15dfe27", 1992],
   "assets/app/tank.png": ["0db62a9c414a1c9feb44290e06d6defa5655ace6568803e64bb3413b09f14f8c", 2071],
   "assets/campaigns/1.webp": ["0131e18b7578e9419c56d4fdcd3faffd928709dc949131e7f06fdd187591aba8", 94142],

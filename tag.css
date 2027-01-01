@@ -25,8 +25,8 @@
 #chase{position:absolute;left:0;top:0;color:#ff6a4a;font-size:22px;text-align:center}#chase i{position:absolute;left:-15px;top:-13px;width:30px;height:26px;background:currentColor;clip-path:polygon(100% 50%,0 0,26% 50%,0 100%)}#chase span{position:absolute;left:-40px;width:80px;top:16px}#chase.hunt{color:var(--yel)}
 #hud .tag.it{color:#ff6a4a!important}#hud .tag.safe{color:#7ceaff!important}
 .catch #rank span{min-width:4.2em}.catch #rank .me{color:var(--yel)}.catch #rank .it{color:#ff6a4a}.catch #rank .me span{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
-/* alone nobody is waited for; the way out of a room is Home */
-.solo #pNote,.solo #pause small,.race #pause [data-go=camp]{display:none!important}
+/* alone nobody is waited for or heard; the way out of a room is Home */
+.solo :is(#cMic,#onAir,#pVoice),.solo #pNote,.solo #pause small,.race #pause [data-go=camp]{display:none!important}
 /* a single round of tag: the time as it, no points */
 #tally.one :is(.bar,.plus,.tr>strong){display:none}#tally.one .tr{grid-template-columns:1.4em calc(var(--h)*.66) minmax(0,1fr) auto}#tally.one .tr>small{display:block}
 

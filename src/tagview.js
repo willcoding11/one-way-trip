@@ -53,7 +53,7 @@ export class TagView {
   hide() { if (this.arrow) $('chase').style.display = 'none'; this.arrow = false; }
   point(g, cam, hunt) {
     if (!g) return this.hide(); S.copy(g.pos).applyMatrix4(cam.matrixWorldInverse); const back = S.z > 0; S.applyMatrix4(cam.projectionMatrix); let x = S.x, y = S.y; if (!back && Math.abs(x) < 0.94 && Math.abs(y) < 0.94) return this.hide();
-    if (back) { x = -x; y = -y; } const k = 1 / Math.max(Math.abs(x), Math.abs(y), 1e-3); x *= k; y *= k; const a = Math.atan2(y * innerHeight, x * innerWidth), px = 92 / innerWidth, e = $('chase'); x = clamp(x, px - 1, 1 - px); y = clamp(y, this.c.input.touch ? -0.15 : -0.78, innerHeight < 480 ? 0.35 : 0.55);
+    if (back) { x = -x; y = -y; } const k = 1 / Math.max(Math.abs(x), Math.abs(y), 1e-3); x *= k; y *= k; const a = Math.atan2(y * innerHeight, x * innerWidth), px = 92 / innerWidth, e = $('chase'); x = clamp(x, px - 1, 1 - px); const low = innerHeight < 480, tall = innerHeight > innerWidth; y = clamp(y, this.c.input.touch ? low ? 0.1 : -0.15 : -0.78, low ? 0.35 : tall ? 0.18 : 0.55);
     if (!this.arrow) e.style.display = 'block'; this.arrow = true; e.style.transform = `translate(${Math.round((x + 1) / 2 * innerWidth)}px,${Math.round((1 - y) / 2 * innerHeight)}px)`; e.firstChild.style.transform = `rotate(${(-a).toFixed(2)}rad)`;
     const t = `${Math.round(g.pos.distanceTo(this.c.rp) / 5) * 5} m`, c = hunt ? 'hunt' : ''; if (this.dist !== t) e.lastChild.textContent = this.dist = t; if (e.className !== c) e.className = c;
   }
