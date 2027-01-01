@@ -383,6 +383,7 @@ const clip = makeClip({ gfx, water, fx, snd, missile, launcher, arena, blast, re
   back(to) { snap(); acc = 0; if (to === 'pause') { doneT = 99; cam.snap = true; rp.copy(sim.pos); rn.copy(sim.nose); fly(0); } show(to); } });
 
 // ---- start
+const campArt = CAMPAIGNS.map((_, i) => Object.assign(new Image(), { src: `assets/campaigns/${i + 1}.webp` })); // there before Departures is opened
 apply(); snd.preload();
 (async () => { const s = await fetchLevel('green-halt'); level = null; await useLevel('green-halt', 'One Way Trip'); setSpot(s.meta); missile.setSkin(D.skin); fillHome(); const code = new URLSearchParams(location.search).get('room'); if (code === 'new') { race.url(''); go('room'); } else if (code) race.open(code); else show('home'); })().catch(e => { console.error(e); app?.failed(); if (!$('lErr').textContent) $('lErr').textContent = window.DecompressionStream ? 'Something went wrong while loading. Reload the page to try again.' : 'This browser is too old for the game. Please update it.'; });
 requestAnimationFrame(loop);
